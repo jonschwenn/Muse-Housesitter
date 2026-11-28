@@ -73,8 +73,21 @@ def lab(tmp_path, monkeypatch):
         "exit 0\n",
     )
 
+    # ss: log the query; print FAKE_SS_OUTPUT (a listener) if set; fail
+    # when FAKE_SS_FAIL=1, as a missing or broken ss would; print
+    # FAKE_SS_STDERR to stderr (real ss can do that and still exit 0).
+    write_shim(
+        shim / "ss",
+        'printf "%s\\n" "$*" >> "$FAKE_SS_LOG"\n'
+        'if [ "${FAKE_SS_FAIL:-0}" = "1" ]; then exit 1; fi\n'
+        'if [ -n "${FAKE_SS_STDERR:-}" ]; then printf "%s\\n" "$FAKE_SS_STDERR" >&2; fi\n'
+        'if [ -n "${FAKE_SS_OUTPUT:-}" ]; then printf "%s\\n" "$FAKE_SS_OUTPUT"; fi\n'
+        "exit 0\n",
+    )
+
     env = {
         "PATH": str(shim) + os.pathsep + os.environ["PATH"],
+        "FAKE_SS_LOG": str(tmp_path / "ss.log"),
         "HOUSESITTER_TEST_ROOT": str(root),
         "FAKE_USER": USER,
         "FAKE_HOME": str(home),
@@ -83,10 +96,19 @@ def lab(tmp_path, monkeypatch):
         "FAKE_UID": "1000",
         "FAKE_EUID": "1000",
         "FAKE_GROUPS": USER,
+        # Pin the ss stand-in's knobs so inherited settings cannot leak in.
+        "FAKE_SS_OUTPUT": "",
+        "FAKE_SS_STDERR": "",
+        "FAKE_SS_FAIL": "0",
     }
     for key, value in env.items():
         monkeypatch.setenv(key, value)
-    return {"root": root, "home": home, "sudo_log": sudo_log}
+    return {
+        "root": root,
+        "home": home,
+        "sudo_log": sudo_log,
+        "ss_log": tmp_path / "ss.log",
+    }
 
 
 def run_script(*argv, stdin=""):
@@ -230,6 +252,232 @@ def test_install_quiet_when_sdk_supports_dropins(lab):
     assert proc.returncode == 0, proc.stderr
     assert "Muse SDK not found" not in proc.stderr
     assert "predates drop-in commands" not in proc.stderr
+
+
+def test_install_repeats_old_sdk_as_a_next_step_before_restart(lab):
+    # First-install feedback: the up-front warning scrolled away. Say it
+    # again, plainly, with the next steps and before install-commands,
+    # which on a real run prints the musegadget restart step itself.
+    _fake_sdk(lab["root"], "BUILTINS = ('system.run', 'file.write')\n")
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    line = "next step: update the Muse SDK first (re-run its install.sh)"
+    assert line in out
+    assert out.index("next step: as alice, create") < out.index(line)
+    assert out.index(line) < out.index("install-commands --exec")
+    assert out.index(line) < out.index("next step: sudo systemctl restart musegadget")
+    assert sudo_calls(lab) == ""
+
+
+def test_real_upgrade_puts_old_sdk_step_before_the_restart_step(lab):
+    # A real (not dry) run: install-commands runs and prints its own
+    # restart step. The sudo shim runs nothing; the installed binary is a
+    # stand-in that prints what install-commands prints.
+    prefix = lab["root"] / "opt" / "housesitter"
+    binary = prefix / "bin" / "housesitter"
+    binary.parent.mkdir(parents=True)
+    binary.write_text(
+        '#!/bin/sh\n'
+        'if [ "$1" = "install-commands" ]; then\n'
+        '  echo "restart with: sudo systemctl restart musegadget"; exit 0\n'
+        'fi\n'
+        'echo "housesitter 0.1.0"\n',
+        encoding="utf-8",
+    )
+    binary.chmod(0o755)
+    _fake_sdk(lab["root"], "BUILTINS = ('system.run',)\n")
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    line = "next step: update the Muse SDK first"
+    assert line in out
+    assert out.index(line) < out.index("restart with: sudo systemctl restart musegadget")
+    assert "would run:" not in out
+
+
+def test_upgrade_repeats_old_sdk_as_a_next_step(lab):
+    make_installed_housesitter(lab["root"] / "opt" / "housesitter")
+    _fake_sdk(lab["root"], "BUILTINS = ('system.run',)\n")
+    proc = run_script("upgrade", "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "next step: update the Muse SDK first" in proc.stdout
+
+
+def test_install_notes_missing_sdk_after_install(lab):
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "next step: install the Muse SDK (none found in" in proc.stdout
+    assert "update the Muse SDK" not in proc.stdout
+
+
+def test_install_no_sdk_note_when_sdk_supports_dropins(lab):
+    _fake_sdk(lab["root"], 'DEFAULT = "/etc/musegadget/commands.d"\n')
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "Muse SDK" not in proc.stdout
+
+
+LISTENER = "LISTEN 0      5      0.0.0.0:8080      0.0.0.0:*"
+
+
+@pytest.mark.parametrize("dashboard", [False, True])
+def test_install_warns_when_dashboard_port_is_listening(lab, monkeypatch, dashboard):
+    monkeypatch.setenv("FAKE_SS_OUTPUT", LISTENER)
+    argv = ["install", "--run-as", USER, "--dry-run"]
+    if dashboard:
+        argv.insert(3, "--with-dashboard")
+    proc = run_script(*argv)
+    assert proc.returncode == 0, proc.stderr
+    assert "something already listens on port 8080; it may stop" in proc.stderr
+    assert "housesitter.dashboard.port" in proc.stderr
+    assert "-Hltn sport = :8080" in lab["ss_log"].read_text(encoding="utf-8")
+    assert sudo_calls(lab) == ""
+    assert not (lab["root"] / "opt").exists()
+
+
+def test_install_quiet_when_dashboard_port_is_free(lab):
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "something already listens" not in proc.stderr
+    assert "could not check" not in proc.stderr
+    assert lab["ss_log"].read_text(encoding="utf-8").strip() == "-Hltn sport = :8080"
+
+
+def test_install_notes_when_port_cannot_be_checked(lab, monkeypatch):
+    monkeypatch.setenv("FAKE_SS_FAIL", "1")
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "could not check whether port 8080 is free" in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "stdout, stderr",
+    [
+        ("", "Cannot open netlink socket: Operation not permitted"),
+        (LISTENER, "Cannot open netlink socket: Operation not permitted"),
+        ("garbage that is not a listener row", ""),
+    ],
+    ids=["stderr-only", "stderr-and-listener", "unexpected-stdout"],
+)
+def test_failed_ss_that_exits_zero_is_not_a_free_port(lab, monkeypatch, stdout, stderr):
+    # Real ss can print a diagnostic and still exit 0 with no rows.
+    monkeypatch.setenv("FAKE_SS_OUTPUT", stdout)
+    monkeypatch.setenv("FAKE_SS_STDERR", stderr)
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "could not check whether port 8080 is free" in proc.stderr
+    assert "something already listens" not in proc.stderr
+    assert "Cannot open netlink" not in proc.stderr
+    assert sudo_calls(lab) == ""
+
+
+def _write_run_as_config(lab, text):
+    config = lab["home"] / ".config" / "housesitter" / "config.json"
+    config.parent.mkdir(parents=True)
+    config.write_text(text, encoding="utf-8")
+
+
+def test_port_check_uses_a_readable_run_as_config(lab, monkeypatch):
+    _write_run_as_config(lab, '{"housesitter": {"dashboard": {"port": 9090}}}')
+    monkeypatch.setenv("FAKE_SS_OUTPUT", LISTENER.replace("8080", "9090"))
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "something already listens on port 9090" in proc.stderr
+    assert "sport = :9090" in lab["ss_log"].read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not json",
+        "[]",
+        '{"housesitter": []}',
+        '{"housesitter": {"dashboard": {"port": "9090"}}}',
+        '{"housesitter": {"dashboard": {"port": true}}}',
+        '{"housesitter": {"dashboard": {"port": 0}}}',
+        '{"housesitter": {"dashboard": {"port": 65536}}}',
+        '{"housesitter": {"dashboard": {"port": 1e400}}}',
+        '{"housesitter": {"dashboard": {"port": NaN}}}',
+        '{"housesitter": {"dashboard": {"port": 9090.0}}}',
+        '{"housesitter": {"dashboard": {"port": ' + "9" * 5000 + "}}}",
+        '{"housesitter": {"dashboard": {"port": "80; touch /tmp/x\\n"}}}',
+    ],
+    ids=["not-json", "list", "section-list", "string", "bool", "zero",
+         "too-big", "inf", "nan", "float", "huge-int", "injection"],
+)
+def test_port_check_falls_back_to_default_on_a_bad_config(lab, text):
+    _write_run_as_config(lab, text)
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert lab["ss_log"].read_text(encoding="utf-8").strip() == "-Hltn sport = :8080"
+
+
+def test_port_check_ignores_an_oversized_config(lab):
+    # Over config.py's 1 MiB cap: not read into memory, default port used.
+    _write_run_as_config(
+        lab,
+        '{"housesitter": {"dashboard": {"port": 9090}}, "pad": "'
+        + "x" * (1024 * 1024) + '"}',
+    )
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert lab["ss_log"].read_text(encoding="utf-8").strip() == "-Hltn sport = :8080"
+
+
+@pytest.mark.parametrize("deadline", ["real", "pass-through"])
+def test_port_check_does_not_block_on_a_fifo_config(lab, deadline):
+    # The run-as account may control its config: a FIFO there must not
+    # hang the installer waiting for a writer. "pass-through" replaces
+    # timeout(1) with a stand-in that runs the command with no deadline,
+    # so the open itself must not block (the outer 20 s limit catches it).
+    if deadline == "pass-through":
+        write_shim(
+            lab["home"].parents[1] / "shim" / "bin" / "timeout",
+            'while [ $# -gt 0 ]; do\n'
+            '  case "$1" in -k) shift 2 ;; -*) shift ;; [0-9]*) shift; break ;; *) break ;; esac\n'
+            'done\n'
+            'exec "$@"\n',
+        )
+    config = lab["home"] / ".config" / "housesitter" / "config.json"
+    config.parent.mkdir(parents=True)
+    os.mkfifo(str(config))
+    proc = subprocess.run(
+        ["bash", str(SCRIPT), "install", "--run-as", USER, "--dry-run"],
+        capture_output=True, text=True, timeout=20,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert lab["ss_log"].read_text(encoding="utf-8").strip() == "-Hltn sport = :8080"
+    assert stat.S_ISFIFO(config.lstat().st_mode)
+
+
+@pytest.mark.parametrize("target", ["/dev/zero", "/dev/null"])
+def test_port_check_ignores_a_config_symlinked_to_a_device(lab, target):
+    config = lab["home"] / ".config" / "housesitter" / "config.json"
+    config.parent.mkdir(parents=True)
+    config.symlink_to(target)
+    proc = subprocess.run(
+        ["bash", str(SCRIPT), "install", "--run-as", USER, "--dry-run"],
+        capture_output=True, text=True, timeout=20,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert lab["ss_log"].read_text(encoding="utf-8").strip() == "-Hltn sport = :8080"
+
+
+def test_port_check_never_needs_sudo_to_read_config(lab):
+    # Another account's config may be unreadable (Bookworm homes are 700):
+    # the check reads only what this account can, and never via sudo.
+    _write_run_as_config(lab, '{"housesitter": {"dashboard": {"port": 9090}}}')
+    config = lab["home"] / ".config" / "housesitter" / "config.json"
+    config.chmod(0)
+    try:
+        proc = run_script("install", "--run-as", USER, "--dry-run")
+    finally:
+        config.chmod(0o600)
+    assert proc.returncode == 0, proc.stderr
+    if os.geteuid() != 0:
+        assert "sport = :8080" in lab["ss_log"].read_text(encoding="utf-8")
+    assert sudo_calls(lab) == ""
 
 
 def test_install_dry_run_restarts_musegadget_with_flag(lab):
