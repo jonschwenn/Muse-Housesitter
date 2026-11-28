@@ -3593,13 +3593,16 @@ def test_check_role_verdicts(tmp_path, changes, expected):
         Canned(raw=(
             b"HTTP/1.1 200 OK\r\nContent-Length: " + b"0" * 4301
             + b"\r\nConnection: close\r\n\r\n")),
-        # A small body nested deeper than the JSON decoder can recurse.
+        # Nested deeper than any supported Python's JSON decoder can recurse
+        # (the limit varies by version), in a member the role check ignores:
+        # only the parse failure keeps this from reading as View Only.
         Canned(status=200, body=(
-            b'{"meta": {"rc": "ok"}, "data": [' + b"[" * 1200
-            + b"]" * 1200 + b"]}")),
+            b'{"meta": {"rc": "ok"}, "data": [{"site_role": "readonly", '
+            b'"unused": ' + b"[" * 500_000 + b"]" * 500_000 + b"}]}")),
         Canned(status=200, body=(
-            b'{"meta": {"rc": "ok"}, "data": [{"site_role": '
-            + b'{"a": ' * 5000 + b"1" + b"}" * 5000 + b"}]}")),
+            b'{"meta": {"rc": "ok"}, "data": [{"site_role": "readonly", '
+            b'"unused": ' + b'{"a": ' * 500_000 + b"1" + b"}" * 500_000
+            + b"}]}")),
     ],
 )
 def test_check_role_unverified_never_fails_the_check(tmp_path, canned):

@@ -1242,10 +1242,18 @@ def test_chunked_response_still_validates_content_length(lengths):
     assert excinfo.value.code == "upstream_unexpected"
 
 
-@pytest.mark.parametrize("body", [
-    b"[" * 1200 + b"]" * 1200,
-    b'{"a": ' * 5000 + b"1" + b"}" * 5000,
-])
+# The depth the JSON decoder accepts varies by Python: about 1,000 on 3.9,
+# over 20,000 on 3.14 and later. This is past all of them, and the bodies stay
+# under the 8 MiB body limit.
+TOO_DEEP = 500_000
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"[" * TOO_DEEP + b"]" * TOO_DEEP,
+     b'{"a": ' * TOO_DEEP + b"1" + b"}" * TOO_DEEP],
+    ids=["arrays", "objects"],
+)
 def test_response_json_maps_deep_nesting_to_unexpected(body):
     from housesitter.core.http import Response
 
