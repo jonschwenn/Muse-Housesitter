@@ -34,6 +34,9 @@ Behaviour notes:
 * Each login mints a fresh random cookie and ``X-CSRF-Token``, like a
   real controller (see ``core/http.py`` for how the client keeps them).
 * ``GET /`` answers 200: flavour detection probes it before logging in.
+* ``GET /proxy/network/api/s/<site>/self`` answers the account's own
+  record (``self_view_only.json``, or ``self_admin.json`` with
+  ``--admin-role``), which ``doctor --check`` reads for the role line.
 """
 
 from __future__ import annotations
@@ -59,6 +62,7 @@ FIXTURE_DIR = (
 _SITE_STAT_RE = re.compile(
     r"^/proxy/network/api/s/([A-Za-z0-9_-]{1,64})/stat/(sysinfo|device|sta)$"
 )
+_SITE_SELF_RE = re.compile(r"^/proxy/network/api/s/([A-Za-z0-9_-]{1,64})/self$")
 # Which invented fixture file answers each stat endpoint. "typical" is the
 # small house in unifi_os_*.json; "empty" answers no APs and no clients;
 # "large" replays the bulk-client sta fixture. Every set reuses the existing
@@ -140,6 +144,10 @@ class Handler(BaseHTTPRequestHandler):
             name = self.server.fixture_files[match.group(2)]
             self._send_json(json.loads(_fixture(name).decode("utf-8")))
             return
+        if _SITE_SELF_RE.match(self.path or "") is not None:
+            name = "self_admin.json" if self.server.admin_role else "self_view_only.json"
+            self._send_json(json.loads(_fixture(name).decode("utf-8")))
+            return
         self._send_json({"error": "not found"}, status=404)
 
     def do_POST(self):
@@ -185,8 +193,11 @@ class Handler(BaseHTTPRequestHandler):
     do_PATCH = do_PUT
 
 
-def build_server(cert_path, key_path, bind, port, fixture_set="typical", reject_login=False):
-    # type: (str, str, str, int, str, bool) -> ThreadingHTTPServer
+def build_server(
+    cert_path, key_path, bind, port, fixture_set="typical", reject_login=False,
+    admin_role=False,
+):
+    # type: (str, str, str, int, str, bool, bool) -> ThreadingHTTPServer
     # Test data only, and login accepts any secret: never reachable off-host.
     if not ipaddress.ip_address(bind).is_loopback:
         raise SystemExit("fake_unifi: --bind must be a loopback address")
@@ -195,6 +206,7 @@ def build_server(cert_path, key_path, bind, port, fixture_set="typical", reject_
     server = ThreadingHTTPServer((bind, port), Handler)
     server.fixture_files = _FIXTURE_SETS[fixture_set]
     server.reject_login = reject_login
+    server.admin_role = admin_role
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert_path, key_path)
     server.socket = context.wrap_socket(server.socket, server_side=True)
@@ -218,9 +230,15 @@ def main(argv=None):
         action="store_true",
         help="answer every login with 401 (bad-password evidence).",
     )
+    parser.add_argument(
+        "--admin-role",
+        action="store_true",
+        help="answer the self record as an admin (role-problem evidence).",
+    )
     args = parser.parse_args(argv)
     server = build_server(
-        args.cert, args.key, args.bind, args.port, args.fixture_set, args.reject_login
+        args.cert, args.key, args.bind, args.port, args.fixture_set, args.reject_login,
+        args.admin_role,
     )
     host, port = server.socket.getsockname()[:2]
     print(f"fake_unifi: listening on https://{host}:{port}", flush=True)

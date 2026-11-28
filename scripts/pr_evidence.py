@@ -71,7 +71,8 @@ VOLATILE = "<volatile>"
 #
 #   "fake": {"fixture_set": "typical",              # typical|empty|large
 #            "reject_login": false,                 # 401 on every login
-#            "bad_fingerprint": false},             # pin a wrong fingerprint
+#            "bad_fingerprint": false,              # pin a wrong fingerprint
+#            "admin_role": false},                  # self record is an admin
 #   "steps": [{"argv": [...]}, ...]                 # sharing one HOME
 #   "render": "data-counts"                        # optional: project every
 #                                                 # list inside "data" to an
@@ -336,7 +337,7 @@ def validate_fake_spec(spec: object, scenario_id: str) -> dict:
     """Check a scenario's "fake" block; authoring bugs fail loudly."""
     if not isinstance(spec, dict):
         raise ValueError(f"scenario {scenario_id!r}: 'fake' must be an object")
-    unknown = set(spec) - {"fixture_set", "reject_login", "bad_fingerprint"}
+    unknown = set(spec) - {"fixture_set", "reject_login", "bad_fingerprint", "admin_role"}
     if unknown:
         raise ValueError(
             f"scenario {scenario_id!r}: unknown 'fake' keys: {sorted(unknown)}"
@@ -347,13 +348,14 @@ def validate_fake_spec(spec: object, scenario_id: str) -> dict:
             f"scenario {scenario_id!r}: 'fixture_set' must be one of "
             f"{list(FIXTURE_SETS)}, got {fixture_set!r}"
         )
-    for key in ("reject_login", "bad_fingerprint"):
+    for key in ("reject_login", "bad_fingerprint", "admin_role"):
         if key in spec and type(spec[key]) is not bool:
             raise ValueError(f"scenario {scenario_id!r}: {key!r} must be a bool")
     return {
         "fixture_set": fixture_set,
         "reject_login": bool(spec.get("reject_login", False)),
         "bad_fingerprint": bool(spec.get("bad_fingerprint", False)),
+        "admin_role": bool(spec.get("admin_role", False)),
     }
 
 
@@ -519,6 +521,8 @@ def run_fake(head_tree: Path, spec: dict, cert_path: str, key_path: str):
     ]
     if spec["reject_login"]:
         argv.append("--reject-login")
+    if spec.get("admin_role"):
+        argv.append("--admin-role")
     try:
         proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError as exc:

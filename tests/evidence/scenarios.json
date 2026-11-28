@@ -1,5 +1,11 @@
 {
-  "volatile_keys": ["collected_at", "saved", "more.params.id"],
+  "volatile_keys": [
+    "collected_at",
+    "saved",
+    "more.params.id",
+    "data.modules.tls.port",
+    "data.modules.tls.fingerprint_sha256"
+  ],
   "scenarios": [
     {
       "id": "version",
@@ -89,6 +95,18 @@
       "argv": ["invoke", "housesitter.unifi_wifi.snapshot"],
       "fake": {"fixture_set": "typical", "bad_fingerprint": true},
       "expect_exit": 1
+    },
+    {
+      "id": "unifi-wifi-doctor-check",
+      "title": "Doctor check against the fake controller (View Only account)",
+      "argv": ["doctor", "--check"],
+      "fake": {"fixture_set": "typical"}
+    },
+    {
+      "id": "unifi-wifi-doctor-check-admin",
+      "title": "Doctor check with an admin account (counted role problem)",
+      "argv": ["doctor", "--check"],
+      "fake": {"fixture_set": "typical", "admin_role": true}
     },
     {
       "id": "unifi-wifi-snapshot-large",

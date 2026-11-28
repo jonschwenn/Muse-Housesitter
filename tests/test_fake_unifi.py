@@ -382,3 +382,22 @@ def test_fake_unifi_reject_login(tmp_path):
         assert len(sta["data"]) == 16
     finally:
         _stop(proc)
+
+
+def test_fake_unifi_serves_self_record(tmp_path):
+    require_test_tool(openssl is not None, "openssl is not installed")
+    fixtures = ROOT / "tests" / "fixtures" / "unifi_wifi"
+    for name, extra, fixture in (
+        ("view-only", (), "self_view_only.json"),
+        ("admin", ("--admin-role",), "self_admin.json"),
+    ):
+        proc, port, _ = _boot(tmp_path, name, *extra)
+        try:
+            status, record = _tls_get(port, "/proxy/network/api/s/default/self")
+            assert status == 200
+            assert record == json.loads((fixtures / fixture).read_text())
+            # Only the per-site path: the bare and nested forms are 404.
+            assert _tls_get(port, "/proxy/network/api/self")[0] == 404
+            assert _tls_get(port, "/proxy/network/api/s/default/self/x")[0] == 404
+        finally:
+            _stop(proc)
