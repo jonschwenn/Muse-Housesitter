@@ -1081,3 +1081,183 @@ class TestResponseFramingRecheck:
         assert response.status == 200
         assert response.body == b"{}"
         assert leftover == []
+
+
+
+@pytest.mark.parametrize(
+    "length, body",
+    [(b"0" * 4301, None), (b"0" * 30 + b"2", None), (b"9" * 19, None),
+     (b"1" + b"0" * 4300, None), (b"0" * 17 + b"2", b"{}")],
+    ids=["4301-zeros", "padded-31", "19-nines", "4301-digits", "padded-18"],
+)
+def test_overlong_content_length_is_read_or_malformed(length, body):
+    """Many digits never escape as ValueError (Python's int digit cap).
+
+    Up to 18 characters (leading zeros included) is read as a length;
+    anything longer is a malformed response, even if it is all zeros.
+    """
+    raw = (b"HTTP/1.1 200 OK\r\nContent-Length: " + length
+           + b"\r\nConnection: close\r\n\r\n{}")
+    routes = {("GET", "/stat/sta"): Canned(raw=raw)}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            if body is not None:
+                assert client.request("GET", "/stat/sta").body == body
+                return
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+    assert excinfo.value.__context__ is None
+
+
+
+def test_overlong_content_length_is_malformed_even_when_chunked():
+    raw = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
+           b"Content-Length: " + b"9" * 19 + b"\r\nConnection: close\r\n\r\n"
+           b"2\r\n{}\r\n0\r\n\r\n")
+    routes = {("GET", "/stat/sta"): Canned(raw=raw)}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+
+
+
+@pytest.mark.parametrize("header", [b"Content-Length: 1, 1", b"Content-Length: 1,1"])
+def test_body_longer_than_declared_is_malformed(header):
+    """A length http.client cannot use is read to close: extra bytes fail."""
+    raw = b"HTTP/1.1 200 OK\r\n" + header + b"\r\nConnection: close\r\n\r\n{}"
+    routes = {("GET", "/stat/sta"): Canned(raw=raw)}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+    assert excinfo.value.__context__ is None
+
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        b"Transfer-Encoding: gzip, chunked\r\n",
+        b"Transfer-Encoding: chunked, chunked\r\n",
+        b"Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n",
+        b"Transfer-Encoding: identity\r\n",
+        b"Transfer-Encoding: chunked \r\n",
+        b"Transfer-Encoding: chunked\t\r\n",
+    ],
+    ids=["gzip-chunked", "chunked-twice-joined", "chunked-two-lines", "identity",
+         "chunked-trailing-space", "chunked-trailing-tab"],
+)
+def test_transfer_coding_http_client_would_not_decode_is_malformed(headers):
+    raw = b"HTTP/1.1 200 OK\r\n" + headers + b"Connection: close\r\n\r\n{}"
+    routes = {("GET", "/stat/sta"): Canned(raw=raw)}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+
+
+def test_exact_chunked_any_case_is_read():
+    raw = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: CHUNKED\r\n"
+           b"Connection: close\r\n\r\n2\r\n{}\r\n0\r\n\r\n")
+    routes = {("GET", "/stat/sta"): Canned(raw=raw)}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            assert client.request("GET", "/stat/sta").body == b"{}"
+
+
+def test_comma_joined_exact_length_on_keep_alive_fails_fast():
+    """http.client cannot use "2, 2" and would wait for EOF: refuse it.
+
+    The peer keeps the connection open well past the assertion bound, so
+    an implementation that read to EOF before refusing would time out.
+    """
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    release = threading.Event()
+
+    def serve():
+        conn, _ = listener.accept()
+        with conn:
+            conn.settimeout(10)
+            data = b""
+            while b"\r\n\r\n" not in data:
+                chunk = conn.recv(65536)
+                if not chunk:
+                    return
+                data += chunk
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2, 2\r\n\r\n{}")
+            release.wait(8)
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        client = Client("http", "127.0.0.1", port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=10)
+        started = time.monotonic()
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta", deadline_s=6)
+        elapsed = time.monotonic() - started
+    finally:
+        release.set()
+        thread.join(10)
+        listener.close()
+    assert excinfo.value.code == "upstream_unexpected"
+    assert elapsed < 2.0
+
+
+@pytest.mark.parametrize(
+    "lengths",
+    [[b"-1"], [b"1", b"2"], [b"abc"], [b"2, 2"], [b"9" * 19]],
+    ids=["negative", "disagreeing-lines", "not-decimal", "comma", "overlong"],
+)
+def test_chunked_response_still_validates_content_length(lengths):
+    headers = b"".join(b"Content-Length: " + value + b"\r\n" for value in lengths)
+    raw = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n" + headers
+           + b"Connection: close\r\n\r\n2\r\n{}\r\n0\r\n\r\n")
+    routes = {("GET", "/stat/sta"): Canned(raw=raw)}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+
+
+# The depth the JSON decoder accepts varies by Python: about 1,000 on 3.9,
+# over 20,000 on 3.14 and later. This is past all of them, and the bodies stay
+# under the 8 MiB body limit.
+TOO_DEEP = 500_000
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"[" * TOO_DEEP + b"]" * TOO_DEEP,
+     b'{"a": ' * TOO_DEEP + b"1" + b"}" * TOO_DEEP],
+    ids=["arrays", "objects"],
+)
+def test_response_json_maps_deep_nesting_to_unexpected(body):
+    from housesitter.core.http import Response
+
+    with pytest.raises(UpstreamError) as excinfo:
+        Response(status=200, headers={}, body=body).json()
+    assert excinfo.value.code == "upstream_unexpected"
+    assert excinfo.value.__context__ is None

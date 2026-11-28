@@ -2498,7 +2498,7 @@ class TestDescribeDoctorMatrix:
         assert data["modules"] == [
             {
                 "id": "stdio_probe", "enabled": True, "check": None,
-                "problem": None,
+                "problem": None, "tls": [],
             }
         ]
         assert isinstance(data["sudo"]["in_sudo_group"], bool)
@@ -2689,6 +2689,7 @@ class TestSlowWorkCompletesBeforeDelivery:
                 "enabled": True,
                 "check": ["check-ok-example"],
                 "problem": None,
+                "tls": [],
             }
         ]
 

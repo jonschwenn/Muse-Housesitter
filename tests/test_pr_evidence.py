@@ -1338,6 +1338,27 @@ def test_fake_scenarios_are_deterministic(tmp_path):
             # Snapshots carry collected_at and saved ids, so the redaction
             # must have fired: without it this equality would prove nothing.
             assert first_text.count(pr_evidence.VOLATILE) >= 2, scenario["id"]
+        elif scenario["id"] in (
+            "unifi-wifi-doctor-check",
+            "unifi-wifi-doctor-check-admin",
+        ):
+            # The per-run certificate and port must be blanked, or the
+            # equality above would only hold by luck of a shared cert.
+            blank = f'"{pr_evidence.VOLATILE}"'
+            assert f'"fingerprint_sha256": {blank}' in first_text
+            assert f'"port": {blank}' in first_text
+            # pin_matches is true only when the probe returned the pinned
+            # fingerprint, so a null fingerprint (blanked to the same
+            # marker) or a probe error cannot pass here.
+            assert '"pin_matches": true' in first_text
+            assert '"pin_matches": false' not in first_text
+            assert '"pin_matches": null' not in first_text
+            if scenario["id"] == "unifi-wifi-doctor-check":
+                assert "account role: View Only (verified from the API)" in first_text
+                assert '"problem": "check_problem"' not in first_text
+            else:
+                assert "problem: the account is not View Only" in first_text
+                assert '"problem": "check_problem"' in first_text
         else:
             assert "upstream_auth" in first_text or "upstream_tls" in first_text
 
@@ -1971,3 +1992,27 @@ def test_stepped_scenario_reports_sdk_size_and_every_step(tmp_path):
         expected.extend(["housesitter", *step["argv"]])
     assert entry["command"] == expected
     assert evidence_checks.validate_results(doc, {stepped["id"]}) == []
+
+
+def test_fake_spec_admin_role_is_a_validated_bool():
+    spec = pr_evidence.validate_fake_spec({"admin_role": True}, "probe")
+    assert spec["admin_role"] is True
+    assert pr_evidence.validate_fake_spec({}, "probe")["admin_role"] is False
+    with pytest.raises(ValueError):
+        pr_evidence.validate_fake_spec({"admin_role": "yes"}, "probe")
+
+
+def test_doctor_check_scenarios_blank_run_specific_tls_values():
+    scenarios, volatile = pr_evidence.load_scenarios(ROOT)
+    ids = {item["id"] for item in scenarios}
+    assert {"unifi-wifi-doctor-check", "unifi-wifi-doctor-check-admin"} <= ids
+    envelope = {"data": {"modules": [{"tls": [
+        {"port": 54321, "fingerprint_sha256": "AB:CD", "pinned": True}
+    ]}]}}
+    blanked = pr_evidence.blank_volatile(envelope, set(volatile))
+    (finding,) = blanked["data"]["modules"][0]["tls"]
+    assert finding == {
+        "port": pr_evidence.VOLATILE,
+        "fingerprint_sha256": pr_evidence.VOLATILE,
+        "pinned": True,
+    }

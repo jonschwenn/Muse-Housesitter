@@ -51,8 +51,11 @@ PR #1 predates the tooling and has no evidence.
   same fake and fixtures; the base tree's fake and fixtures are never used.
   This gives both sides identical input, including fixtures added by the PR.
   The fake options are `fixture_set` (`typical`, `empty`, or `large`),
-  `reject_login` (every login gets 401), and `bad_fingerprint` (pin a wrong
-  certificate fingerprint in config).
+  `reject_login` (every login gets 401), `bad_fingerprint` (pin a wrong
+  certificate fingerprint in config), and `admin_role` (the account's
+  `self` record is an admin, for the doctor role line). The `doctor --check`
+  scenarios blank `data.modules[].tls[]` `port` and `fingerprint_sha256`,
+  which change with each run's port and throwaway certificate.
 - Each run gets a fresh `HOME` and a minimal environment: the variables the
   SDK gives drop-in commands, plus `PYTHONPATH` and `PYTHONDONTWRITEBYTECODE`.
   Fake scenarios write `config.json` and the `unifi_password` secrets file
@@ -517,8 +520,12 @@ Use this checklist. Every item gets *yes*, *no (finding)*, or *n/a (why)*.
 - [ ] Every entry in `http_allow` is a read, or a login/logout that the API needs.
 - [ ] No entry is broader than it needs to be (no `.*`, no wildcard methods).
 - [ ] Nothing shells out, writes outside the data dir, or opens sockets
-      directly. The one exception is the dashboard server's listening
-      socket (below).
+      directly. There are two exceptions. One is the dashboard server's
+      listening socket (below). The other is the core's handshake-only
+      certificate probe in `core/http.py` (D43). It runs only for
+      `doctor --check`, dials only a peer an allowed request already
+      reached, and sends no application bytes. Module code never opens
+      either.
 
 **Secrets**
 - [ ] Secrets come only from `ctx.secret`.

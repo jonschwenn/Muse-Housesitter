@@ -34,13 +34,14 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import ipaddress
 import os
 import re
 import socket
 import ssl
 import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -168,7 +169,8 @@ class Response:
         # __context__; see Client.request for the same pattern.
         try:
             return json.loads(self.body.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            # RecursionError: a small body nested thousands of levels deep.
             error = UpstreamError("upstream_unexpected", "response is not JSON")
         raise error
 
@@ -293,12 +295,19 @@ class _WatchedMixin:
     """
 
     _watch: _DeadlineWatch | None = None
+    _on_tcp: Callable[[Any], None] | None = None
 
     def _note(self) -> None:
         watch = self._watch
         sock = self.sock
         if watch is not None and sock is not None:
             watch.track(sock)
+
+    def _tcp_up(self) -> None:
+        """Report the connected TCP socket before any TLS handshake."""
+        hook = self._on_tcp
+        if hook is not None and self.sock is not None:
+            hook(self.sock)
 
 
 class _WatchedHTTPConnection(_WatchedMixin, http.client.HTTPConnection):
@@ -314,6 +323,7 @@ class _WatchedHTTPSConnection(_WatchedMixin, http.client.HTTPSConnection):
         # handshake that only ever drips.
         http.client.HTTPConnection.connect(self)
         self._note()
+        self._tcp_up()
         if self._tunnel_host:
             server_hostname = self._tunnel_host
         else:
@@ -334,10 +344,148 @@ class _PinnedHTTPSConnection(_WatchedMixin, http.client.HTTPSConnection):
     def connect(self) -> None:
         super(http.client.HTTPSConnection, self).connect()
         self._note()
+        self._tcp_up()
         self.sock = self._context.wrap_socket(
             self.sock, server_hostname=self._override_hostname
         )
         self._note()
+
+
+def _sent_sni(name: str) -> str | None:
+    """The SNI name ``ssl`` puts on the wire for ``name``.
+
+    Mirrors CPython: the name is IDNA-encoded, and no SNI is sent when
+    OpenSSL parses it as a bare IP address. Brackets and an IPv6 zone
+    (``%eth0``) are not an IP address to OpenSSL, so such names are sent
+    as written.
+    """
+    try:
+        wire = name.encode("idna").decode("ascii")
+    except (UnicodeError, ValueError):
+        wire = name
+    if "%" not in wire:
+        try:
+            ipaddress.ip_address(wire)
+        except ValueError:
+            return wire
+        return None
+    return wire
+
+
+def format_fingerprint(der: bytes) -> str:
+    """SHA-256 of a DER certificate as colon-separated uppercase hex."""
+    digest = hashlib.sha256(der).hexdigest().upper()
+    return ":".join(digest[i:i + 2] for i in range(0, len(digest), 2))
+
+
+def presented_certificate_sha256(
+    address: str,
+    port: int,
+    *,
+    server_hostname: str | None = None,
+    scope_id: int = 0,
+    timeout_s: float = 10.0,
+) -> str:
+    """Return the SHA-256 fingerprint of the leaf certificate at ``address``.
+
+    Used by ``doctor --check`` so the owner can compare the fingerprint
+    with the one the console shows before pinning it. ``address`` must
+    be a numeric IP address (the peer a module check actually connected
+    to), so no name lookup ever runs and the handshake reaches the same
+    address the check reached. ``scope_id`` is that peer's IPv6
+    interface index (0 for IPv4 and global IPv6). ``server_hostname`` is
+    the SNI name the check sent; ``None`` sends none.
+
+    This is a TLS handshake only: no verification (the point is to see
+    an unverified certificate), and **no application bytes**, so no HTTP
+    request, path, header, cookie, or credential is ever sent.
+    ``timeout_s`` is one hard total bound for connect plus handshake: the
+    socket is handed to the same watchdog as :meth:`Client.request`
+    before it connects. Failures are :class:`UpstreamError` with fixed
+    text: ``timeout``, ``upstream_unreachable``, or ``upstream_tls``.
+    """
+    if not isinstance(address, str) or not address or _BAD_TARGET_RE.search(address):
+        raise ValueError("invalid address")
+    try:
+        literal = ipaddress.ip_address(address)
+    except ValueError:
+        literal = None
+    if literal is None:
+        raise ValueError("address must be a numeric IP address")
+    if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        raise ValueError("invalid port")
+    if (
+        isinstance(scope_id, bool)
+        or not isinstance(scope_id, int)
+        or not 0 <= scope_id <= 0xFFFFFFFF
+    ):
+        raise ValueError("invalid scope_id")
+    if server_hostname is not None and (
+        not isinstance(server_hostname, str)
+        or not server_hostname
+        or _BAD_TARGET_RE.search(server_hostname)
+    ):
+        raise ValueError("invalid server_hostname")
+    if (
+        isinstance(timeout_s, bool)
+        or not isinstance(timeout_s, (int, float))
+        or timeout_s == float("inf")
+    ):
+        raise ValueError("timeout_s must be a finite number")
+    if not timeout_s > 0:
+        raise UpstreamError("timeout", "deadline already passed")
+    family = socket.AF_INET6 if literal.version == 6 else socket.AF_INET
+    sockaddr: tuple = (str(literal), port)
+    if family == socket.AF_INET6:
+        sockaddr = (str(literal), port, 0, scope_id)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    start = time.monotonic()
+    watch = _DeadlineWatch(timeout_s)
+    sock: Any = None
+    der: bytes | None = None
+    error: UpstreamError | None = None
+    watch.start()
+    try:
+        try:
+            sock = socket.socket(family, socket.SOCK_STREAM)
+        except OSError:
+            error = UpstreamError("upstream_unreachable", "cannot reach upstream")
+        if error is None:
+            # Tracked before connect, so the watch also bounds a connect
+            # that never completes.
+            watch.track(sock)
+            try:
+                sock.settimeout(max(0.001, timeout_s - (time.monotonic() - start)))
+                sock.connect(sockaddr)
+            except socket.timeout:
+                error = UpstreamError("timeout", "connection timed out")
+            except OSError:
+                error = UpstreamError("upstream_unreachable", "cannot reach upstream")
+        if error is None:
+            try:
+                sock.settimeout(max(0.001, timeout_s - (time.monotonic() - start)))
+                sock = context.wrap_socket(sock, server_hostname=server_hostname)
+                der = sock.getpeercert(binary_form=True)
+            except socket.timeout:
+                error = UpstreamError("timeout", "TLS handshake timed out")
+            except (ssl.SSLError, OSError, ValueError):
+                error = UpstreamError("upstream_tls", "TLS handshake failed")
+    finally:
+        watch.close()
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+    if watch.expired:
+        raise UpstreamError("timeout", "deadline exceeded")
+    if error is not None:
+        raise error
+    if not der:
+        raise UpstreamError("upstream_tls", "no certificate presented")
+    return format_fingerprint(der)
 
 
 class Client:
@@ -397,6 +545,12 @@ class Client:
         self._cookies: dict[str, str] = {}
         self._csrf_token: str | None = None
         self._closed = False
+        # Called with each HTTPS peer this client opens a TCP connection
+        # to (numeric address, port, IPv6 scope, SNI name sent). Only an
+        # allowed request ever connects, so a refused one reports nothing.
+        # Set only by a context that records peers (``doctor --check``);
+        # otherwise nothing is kept.
+        self.peer_sink: Callable[[dict], None] | None = None
 
     def __enter__(self) -> Client:
         return self
@@ -449,6 +603,29 @@ class Client:
             return ssl.create_default_context()
         except OSError:
             raise UpstreamError("upstream_tls", "TLS system setup failed") from None
+
+    def _record_peer(self, sock: Any) -> None:
+        """Report the address a TLS connection reached (before TLS)."""
+        sink = self.peer_sink
+        if sink is None:
+            return
+        try:
+            peer = sock.getpeername()
+        except OSError:
+            return
+        if not isinstance(peer, tuple) or len(peer) < 2:
+            return
+        entry = {
+            "address": str(peer[0]),
+            "port": int(peer[1]),
+            # IPv6 interface index: a link-local peer is unreachable
+            # without it, and two interfaces may share one address.
+            "scope_id": int(peer[3]) if len(peer) >= 4 else 0,
+            # The SNI name TLS actually sent: none for an IP literal, so
+            # two spellings of one address are one peer.
+            "server_hostname": _sent_sni(self.tls.server_hostname or self.host),
+        }
+        sink(entry)
 
     def _connection(self, timeout: float) -> http.client.HTTPConnection:
         if self.scheme == "http":
@@ -544,6 +721,8 @@ class Client:
 
         connection = self._connection(budget())
         connection._watch = watch
+        if self.scheme == "https":
+            connection._on_tcp = self._record_peer
         if watch is not None:
             watch.start()
 
@@ -651,11 +830,19 @@ class Client:
                     status=response.status,
                 )
             raw_headers = response.getheaders()
+            chunked = bool(getattr(response, "chunked", False))
+            self._check_framing(raw_headers, chunked)
             merged: dict[str, str] = {}
             for name, value in raw_headers:
                 key = name.lower()
                 merged[key] = value if key not in merged else merged[key] + ", " + value
-            expected = self._body_length(upper, response.status, merged)
+            expected = self._body_length(upper, response.status, raw_headers, chunked)
+            if expected is not None and getattr(response, "length", None) != expected:
+                # http.client framed the body differently from the length
+                # validated here (it could not use the header): malformed.
+                raise UpstreamError(
+                    "upstream_unexpected", "upstream sent an invalid Content-Length"
+                )
             chunks: list[bytes] = []
             received = 0
             while True:
@@ -695,6 +882,11 @@ class Client:
                 # was truncated (FIN, RST, or a clean TLS close mid-body).
                 # A fired watch means the deadline caused the short read.
                 raise classify("upstream_unexpected", "upstream closed the connection")
+            if expected is not None and received > expected:
+                # More bytes than the framing declared: http.client could
+                # not use the header (a comma-joined value, say) and read
+                # to close. The extra bytes are not the declared body.
+                raise classify("upstream_unexpected", "upstream response is malformed")
             if watch is not None and watch.expired:
                 raise UpstreamError("timeout", "deadline exceeded")
             self._remember_auth(raw_headers)
@@ -705,29 +897,49 @@ class Client:
             connection.close()
 
     @staticmethod
-    def _body_length(method: str, status: int, headers: Mapping[str, str]) -> int | None:
+    def _check_framing(raw_headers: list[tuple[str, str]], chunked: bool) -> None:
+        """Refuse a ``Transfer-Encoding`` that ``http.client`` did not decode.
+
+        ``chunked`` is what ``http.client`` itself chose for this response.
+        It decodes chunks only for one header whose value is exactly
+        ``chunked`` (any case, no padding). For anything else (``gzip,
+        chunked``, ``chunked `` with a trailing space, two header lines) it
+        returns raw bytes, so this client must not treat the body as
+        framed: the response is malformed.
+        """
+        codings = [value for name, value in raw_headers if name.lower() == "transfer-encoding"]
+        if codings and (len(codings) != 1 or not chunked):
+            raise UpstreamError(
+                "upstream_unexpected", "upstream sent an unsupported Transfer-Encoding"
+            )
+
+    @staticmethod
+    def _body_length(
+        method: str,
+        status: int,
+        raw_headers: list[tuple[str, str]],
+        chunked: bool,
+    ) -> int | None:
         """Return the framed body length, or ``None`` when unknown.
 
-        ``Content-Length`` must be decimal and non-negative, and every
-        repeated value must agree; anything else is a malformed upstream
-        response. Chunked framing, HEAD, and the statuses that forbid a
-        body (1xx, 204, 304) carry no length check: ``http.client``
-        defines their bodies as empty.
+        Every ``Content-Length`` header is validated first, whatever framing
+        governs the body (chunked included): one decimal, non-negative value
+        per header line, at most 18 characters, every line agreeing.
+        Anything else is a malformed upstream response. Then chunked
+        framing, HEAD, and the statuses that forbid a body (1xx, 204, 304)
+        carry no length: ``http.client`` defines their bodies itself.
         """
-        if method == "HEAD" or status == 204 or status == 304 or 100 <= status < 200:
-            return None
-        transfer = headers.get("transfer-encoding", "")
-        if "chunked" in {token.strip().lower() for token in transfer.split(",")}:
-            return None
-        raw = headers.get("content-length")
-        if raw is None:
-            return None
         values = []
-        for part in raw.split(","):
-            text = part.strip()
-            if re.fullmatch(r"[0-9]+", text) is None:
-                # Raised here, not in an except block, so no upstream
-                # bytes can land on __context__; the message is fixed text.
+        for name, value in raw_headers:
+            if name.lower() != "content-length":
+                continue
+            text = value.strip()
+            # Fixed text, raised outside any except block, so no upstream
+            # bytes can land on __context__. Over 18 characters is far past
+            # the body limit, and long enough that int() may refuse it
+            # (Python's digit cap) while http.client ignores the header
+            # and reads to close.
+            if len(text) > 18 or re.fullmatch(r"[0-9]+", text) is None:
                 raise UpstreamError(
                     "upstream_unexpected", "upstream sent an invalid Content-Length"
                 )
@@ -736,6 +948,10 @@ class Client:
             raise UpstreamError(
                 "upstream_unexpected", "upstream sent an invalid Content-Length"
             )
+        if method == "HEAD" or status == 204 or status == 304 or 100 <= status < 200:
+            return None
+        if chunked or not values:
+            return None
         return values[0]
 
     def _remember_auth(self, raw_headers: list[tuple[str, str]]) -> None:

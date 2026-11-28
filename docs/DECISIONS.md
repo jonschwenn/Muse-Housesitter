@@ -949,3 +949,52 @@ Recheck Wonder after the plan or quota changes.
 
 - **2026-11-18.** Compared Spark, Wonder and Ember on four tasks. Kept Spark
   at high effort and adopted the new Codex writing and review defaults.
+
+### D43. Doctor checks the UniFi role and shows the presented certificate (2026-11-28, Jon)
+- **Decision.** `housesitter doctor --check` does two more things.
+  - **Account role.** `unifi_wifi` reads `GET {prefix}self`, a new
+    allow-listed read used only by `check()`. It reports one fixed line:
+    View Only verified, not View Only (a `problem:` line), or not verified,
+    with steps to confirm the role in the console. A module check line that
+    starts with `problem: ` sets that module's `problem` to
+    `check_problem`, and doctor counts it.
+  - **Certificate.** For each HTTPS peer a module check actually
+    connected to (the first four), the core does one unverified TLS
+    handshake to that same numeric address, with the SNI name TLS sent,
+    sending no application bytes.
+    It reports the leaf fingerprint and whether it matches the pin, in
+    `data.modules[].tls[]`. All checks and probes in one doctor run share
+    doctor's own deadline.
+- **Why.** The install cannot assume the account is View Only, and the
+  owner needs the presented fingerprint before pinning it. Until now that
+  meant running `openssl` by hand. The role line keeps judgement light: a
+  fixed verdict on two fields, with no upstream text repeated (rule 8). The
+  handshake runs only when the owner or Muse runs doctor (rule 3) and
+  writes nothing (rule 1).
+- **Rejected.**
+  - Failing the check, or raising, on a wrong role. That would drop the
+    other lines and show only a code.
+  - Trusting `role`. Consoles may call any local account "admin".
+  - Printing the fingerprint only inside the `upstream_tls` error. That is
+    still **Planned**. It would not help when verification passes, and
+    errors carry fixed text only.
+  - Probing from module code. Modules do network I/O only through
+    `Context`.
+  - Probing the configured host name. A second name lookup could not be
+    bounded by the deadline and could reach a different backend, so
+    `pin_matches` might describe another machine.
+  - Recording endpoints when a session is created. A request the
+    allow-list refuses never connects, so it must not be probed.
+- **Known limit.** The `self` field names (`site_role`, `is_super`) are not
+  yet verified on a real console (spec U5). The fingerprint comes from an
+  unverified second handshake to the same address, so it can differ from
+  what the check saw (several TLS servers behind one address, or a
+  certificate that changed in between), and the owner must still confirm
+  it against the console.
+- **Identifiers.** `fingerprint_sha256` is an identifier field: a
+  console's own self-signed certificate names one house across reports. It
+  is left out under `identifiers: "none"`. The owner reads it with the
+  default `"full"`.
+- **Review rule.** The REVIEW.md gate 3 item on direct sockets names this
+  probe as the one core exception besides the dashboard listener.
+- **Status.** Approved by Jon on 2026-11-28. A two-way door.
