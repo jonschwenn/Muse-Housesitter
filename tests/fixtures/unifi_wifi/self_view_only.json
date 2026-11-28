@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "admin_id": "100000000000000000000001",
+      "name": "housesitter-readonly",
+      "email": "housesitter@example.invalid",
+      "is_super": false,
+      "role": "readonly",
+      "site_role": "readonly",
+      "permissions": [],
+      "last_site_name": "default"
+    }
+  ]
+}

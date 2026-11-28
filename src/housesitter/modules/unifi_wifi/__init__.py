@@ -8,6 +8,8 @@ read (plus login/logout, which the API needs).
 
 from __future__ import annotations
 
+import json
+import math
 from datetime import datetime, timezone
 from typing import Any
 
@@ -197,6 +199,9 @@ class UniFiWifi(sdk.Module):
         sdk.Allow(
             "GET", r"/api/s/" + _SITE_PATTERN + r"/stat/sysinfo"
         ),
+        # doctor only: the logged-in account's own role on this site.
+        sdk.Allow("GET", r"/proxy/network/api/s/" + _SITE_PATTERN + r"/self"),
+        sdk.Allow("GET", r"/api/s/" + _SITE_PATTERN + r"/self"),
         sdk.Allow(
             "GET", r"/api/s/" + _SITE_PATTERN + r"/stat/device"
         ),
@@ -238,13 +243,14 @@ class UniFiWifi(sdk.Module):
     )
 
     def check(self, ctx: sdk.Context) -> list:
-        """Read-only doctor check: login, sysinfo, logout."""
+        """Read-only doctor check: login, sysinfo, own role, logout."""
         flavor, session, logout_path = _connect(ctx)
         try:
             _read_stat(session, _stat_path(flavor, ctx, "sysinfo"))
+            role = _role_finding(session, _self_path(flavor, ctx))
         finally:
             _logout(session, logout_path, ctx)
-        return ["login ok", "site ok", "logout ok"]
+        return ["login ok", "site ok", role, "logout ok"]
 
     def snapshot(self, ctx: sdk.Context, params: dict) -> sdk.Result:
         """Log in, read sysinfo/devices/clients, log out, save."""
@@ -501,6 +507,60 @@ def _stat_path(flavor: str, ctx: sdk.Context, endpoint: str) -> str:
     return (prefix % ctx.config["site"]) + "/stat/" + endpoint
 
 
+def _self_path(flavor: str, ctx: sdk.Context) -> str:
+    if flavor == _UNIFI_OS:
+        prefix = _SITE_PREFIX_OS
+    else:
+        prefix = _SITE_PREFIX_CLASSIC
+    return (prefix % ctx.config["site"]) + "/self"
+
+
+# Fixed doctor text. Upstream role strings are never echoed (rule 8).
+_ROLE_VIEW_ONLY = "account role: View Only (verified from the API)"
+_ROLE_NOT_VIEW_ONLY = (
+    "problem: the account is not View Only. In the UniFi console, open "
+    "Admins & Users, select the Housesitter account, and set its Network "
+    "role to View Only."
+)
+_ROLE_UNVERIFIED = (
+    "account role: not verified from the API. In the UniFi console, open "
+    "Admins & Users, select the Housesitter account, and confirm its "
+    "Network role reads View Only."
+)
+# site_role values known to grant changes. Anything else that is not
+# exactly "readonly" stays unverified rather than guessed at.
+_WRITE_ROLES = frozenset({"admin", "owner", "super_admin", "superadmin"})
+
+
+def _role_finding(session: Any, path: str) -> str:
+    """One fixed line about the logged-in account's role on this site.
+
+    Reads the site's ``self`` record and looks only at ``site_role`` and
+    ``is_super``; every other field (name, email, ids) is ignored. Either
+    positive sign of write access is a problem, whatever the other field
+    holds: ``is_super: true``, or a known write role in ``site_role``.
+    View Only needs ``site_role == "readonly"`` and ``is_super`` false,
+    JSON ``null``, or absent. Any failure or other value is "not
+    verified", never a failure of the whole check: the owner confirms in
+    the console instead.
+    """
+    try:
+        record = _read_self(session, path)
+    except (sdk.CommandError, sdk.UpstreamError):
+        return _ROLE_UNVERIFIED
+    if len(record) != 1 or not isinstance(record[0], dict):
+        return _ROLE_UNVERIFIED
+    site_role = record[0].get("site_role")
+    is_super = record[0].get("is_super")
+    if is_super is True:
+        return _ROLE_NOT_VIEW_ONLY
+    if isinstance(site_role, str) and site_role in _WRITE_ROLES:
+        return _ROLE_NOT_VIEW_ONLY
+    if site_role == "readonly" and (is_super is None or is_super is False):
+        return _ROLE_VIEW_ONLY
+    return _ROLE_UNVERIFIED
+
+
 def _login_path(flavor: str) -> str:
     if flavor == _UNIFI_OS:
         return _LOGIN_OS
@@ -635,6 +695,66 @@ def _read_stat(session: Any, path: str) -> list:
             "upstream_unexpected",
             "The controller answered in an unexpected way.",
         )
+    return data
+
+
+class _NotStrictJson(ValueError):
+    """The self body is not strict JSON (NaN, Infinity, or an overflow)."""
+
+
+def _reject_constant(_name: str) -> Any:
+    raise _NotStrictJson("non-finite constant")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise _NotStrictJson("non-finite number")
+    return value
+
+
+def _unique_members(pairs: list) -> dict:
+    """An object hook that refuses a key given twice (ambiguous JSON)."""
+    out: dict = {}
+    for key, value in pairs:
+        if key in out:
+            raise _NotStrictJson("duplicate member")
+        out[key] = value
+    return out
+
+
+def _read_self(session: Any, path: str) -> list:
+    """GET the site ``self`` record as strict JSON and return its ``data``.
+
+    Stricter than :func:`_read_stat`: the role line may say "verified",
+    so a body that is not strict JSON anywhere (``NaN``, ``Infinity``,
+    a number that overflows to infinity, a member name given twice in one
+    object) is refused whole, never read around. Every failure is ``CommandError`` with fixed text.
+    """
+    response = session.get(path)
+    unexpected = sdk.CommandError(
+        "upstream_unexpected", "The controller answered in an unexpected way."
+    )
+    if response.status != 200:
+        raise unexpected
+    payload: Any = None
+    try:
+        payload = json.loads(
+            response.body.decode("utf-8"),
+            parse_constant=_reject_constant,
+            parse_float=_finite_float,
+            object_pairs_hook=_unique_members,
+        )
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        payload = None
+    if not isinstance(payload, dict):
+        raise unexpected
+    meta = payload.get("meta")
+    if not isinstance(meta, dict) or meta.get("rc") != "ok":
+        raise unexpected
+    data = payload.get("data")
+    if not isinstance(data, list):
+        raise unexpected
     return data
 
 
