@@ -5,6 +5,23 @@
 Muse runs commands as the SDK's run-as account, without a sudo password.
 Housesitter is read-only: Muse must not change anything in UniFi.
 
+**Who does what.** Muse does everything that needs no sudo. The owner
+runs the one sudo install command and the steps only a person can do.
+
+| Step | Who | Needs sudo |
+| --- | --- | --- |
+| Check requirements and the SDK | Muse | No |
+| Clone, read the installer, run the dry run | Muse, in its own account | No |
+| Run the one install command | Owner, from their own account | Yes |
+| Create the View Only UniFi account | Owner, in the UniFi console | No |
+| Write the password file | Owner, as the run-as account | Only to open a shell as that account |
+| Edit the config and run the checks | Muse | No |
+| Restart `musegadget` (and start the dashboard unit, if wanted) | Owner | Yes |
+
+Muse must never run sudo, ask for a sudo password, or handle the UniFi
+password. If the owner has only one account, read
+[One account on the Pi](#one-account-on-the-pi) first.
+
 1. **Muse: check requirements.** Confirm Python 3.9+ with venv, git,
    openssl, internet access to GitHub and PyPI, and the running SDK:
 
@@ -21,40 +38,49 @@ Housesitter is read-only: Muse must not change anything in UniFi.
    tell the owner to update the SDK first by re-running the SDK's
    `install.sh`. Confirm the run-as account name for the commands below.
 
-2. **Muse: read and preview.** Clone into your own run-as account to read
-   the installer and run the dry run only. Replace `<run-as account>` with
-   that account's name:
+2. **Muse: read and preview.** Clone into `~/Muse-Housesitter` in your own
+   run-as account to read the installer and run the dry run only. Replace
+   `<run-as account>` with that account's name:
 
    ```sh
-   git clone https://github.com/jonschwenn/Muse-Housesitter.git
-   cd Muse-Housesitter
+   git clone https://github.com/jonschwenn/Muse-Housesitter.git ~/Muse-Housesitter
+   cd ~/Muse-Housesitter
    less install/install.sh
    bash install/install.sh install --run-as <run-as account> --with-dashboard --dry-run
    ```
 
    Show the owner what it would do and every warning. This preview always
    warns about D11, because here you are both the run-as account and the
-   account running the installer; that is expected for this preview clone,
-   which root never installs from. Use a dry run before every install,
-   upgrade, or uninstall.
+   account running the installer. That is expected. Use a dry run before
+   every install, upgrade, or uninstall.
+
+   The dry run also warns when the SDK predates drop-in commands, and when
+   something already listens on the dashboard port. Neither stops the
+   install. An old SDK means Muse will not see the commands until the owner
+   updates it, so tell the owner before step 3. A listener on the port may
+   stop the dashboard from starting there (it depends on which address each
+   one binds); if so, pick another port in step 5.
 
 3. **You: install from your own account.** Muse cannot run the privileged
    install, must not ask for sudo, and must not suggest passwordless sudo.
    Muse gives you this one command, filling in `RUN_AS_USER`. Run it from
-   your own sudo-capable account, not root. It clones a fresh copy in your
-   account so root installs from a checkout Muse cannot change:
+   your own sudo-capable account, not root. It uses `~/Muse-Housesitter` in
+   your account, cloning it first if it is not there:
 
    ```sh
-   git clone https://github.com/jonschwenn/Muse-Housesitter.git ~/Muse-Housesitter && bash ~/Muse-Housesitter/install/install.sh install --run-as RUN_AS_USER --with-dashboard
+   { [ -d ~/Muse-Housesitter ] || git clone https://github.com/jonschwenn/Muse-Housesitter.git ~/Muse-Housesitter; } && bash ~/Muse-Housesitter/install/install.sh install --run-as RUN_AS_USER --with-dashboard
    ```
 
-   If you have only one account and it is the run-as account, the installer
-   warns about D11; see [About sudo](#1-check-the-pi-and-accounts).
-   D11 remains open. If installation fails partway, from `~/Muse-Housesitter`
-   preview `bash install/install.sh uninstall --dry-run`, then run
-   `bash install/install.sh uninstall`, then run the installer again from
-   that same checkout (the one-line command's `git clone` fails once the
-   directory exists).
+   If `~/Muse-Housesitter` does not exist yet, this makes a fresh clone. If
+   it exists, the command uses it as it is, without updating it. With a
+   separate run-as account, that is a checkout in your home; make sure the
+   run-as account cannot write it (and remove an old copy first if you want
+   a fresh clone). With one account, it is the checkout Muse just
+   previewed, and the installer warns about D11; see
+   [One account on the Pi](#one-account-on-the-pi). D11 remains open.
+   If installation fails partway, from `~/Muse-Housesitter` preview
+   `bash install/install.sh uninstall --dry-run`, then run
+   `bash install/install.sh uninstall`, then run the same command again.
 
 4. **You: create the account and save the password.** In the UniFi console,
    create a dedicated local **View Only** account for Network and the site,
@@ -161,6 +187,33 @@ same account for Housesitter; below, replace `RUN_AS_USER` with its name.
 > what root builds and installs. Housesitter needs no sudo at runtime.
 > D11 remains open for Jon to decide.
 
+#### One account on the Pi
+
+On many Pis the owner has one account. It installed the SDK, so it is
+also the SDK's default run-as account, the account Muse runs as. Then the
+installer prints this warning on every install, and on upgrades when the
+dashboard unit is installed. The warning is accurate:
+
+```text
+install.sh: warning: 'RUN_AS_USER' is both the run-as account and the account running this installer:
+install.sh: warning: Muse's commands can change this checkout before root installs from it (D11)
+```
+
+Muse shares your account, so it can edit `~/Muse-Housesitter` between its
+preview and the moment root installs from it. Installing right after the
+preview narrows that window but does not close it. The installer still
+works; it does not stop on this warning. You have two choices:
+
+- **Accept it.** Install right after Muse's preview with the step 3
+  command, which uses that same checkout. If this account has
+  unrestricted passwordless sudo, Muse can already run commands as root,
+  so this warning adds little to that risk.
+- **Separate the accounts.** Create a second account for the SDK's run-as
+  account (re-run the SDK's `install.sh` with its `--run-as` option), then
+  install Housesitter from your own account with `--run-as` that account.
+
+D11 is still open; Housesitter does not choose for you.
+
 ### 2. Create a UniFi account
 
 Sign in to your console as its owner. In the **Admins & Users** area
@@ -180,7 +233,8 @@ account "admin"; trust the role shown in the console.
 Run these commands as your own sudo-capable account, **not root**. The
 installer refuses root and uses sudo only for specific installation steps.
 Clone into a directory in your own account that the run-as account cannot
-write. The installer builds and installs from the checkout as root, and
+write. If you have only one account, that is not possible; see
+[One account on the Pi](#one-account-on-the-pi). The installer builds and installs from the checkout as root, and
 Muse's commands run as the run-as account, so if that account can change
 the checkout, Muse could change what root runs. This includes using your
 own account as the run-as account; the SDK defaults to the account that
@@ -203,9 +257,21 @@ running those steps as that account before installing anything system-wide.
 It then installs from a root-owned temporary copy of the checkout into a
 root-owned venv at `/opt/housesitter`, with a `/usr/local/bin/housesitter`
 symlink; nothing is written into the clone. It never handles the password.
-It installs the command drop-ins and, with `--with-dashboard`, a hardened
-`housesitter-serve.service` unit, but does not start it. Omit that option
-if you only want to run the dashboard in the foreground.
+It installs the command drop-ins, creating `/etc/musegadget/commands.d`
+(root-owned, mode 755) if it is missing, and, with `--with-dashboard`, a
+hardened `housesitter-serve.service` unit, but does not start it. Omit that
+option if you only want to run the dashboard in the foreground.
+
+Before installing anything, it also warns when the SDK is missing or
+predates drop-in commands, and carries on (only an explicit
+`--restart-musegadget` can still fail when the `musegadget` service does
+not exist), and when something already listens
+on the dashboard port, which may stop the dashboard from starting there.
+It reads the port from the run-as account's config when your account can
+read that file, it is a regular file of at most 1 MiB, and it holds a
+valid port; otherwise it checks the default, 8080. If `ss` is missing or
+reports an error, it says it could not check. The SDK warning is repeated
+as a `next step:` line before the drop-ins are installed.
 
 If installation fails partway, run `bash install/install.sh uninstall`,
 then install again. Install refuses when `/opt/housesitter` already exists.

@@ -119,11 +119,108 @@ check_sdk() {
         fi
     done
     if [ -z "$pkg" ]; then
+        SDK_PROBLEM=missing
         warn "Muse SDK not found in $MUSEGADGET_PREFIX; Muse sees Housesitter's commands only once the SDK is installed"
     elif ! grep -rqs --include='*.py' 'commands\.d' "$pkg"; then
+        SDK_PROBLEM=old
         warn "this Muse SDK predates drop-in commands (SDK commit 693ef61862, 2026-10-29);"
         warn "update the SDK first, or Muse will not see Housesitter's commands"
     fi
+}
+
+# sdk_step: repeat an SDK problem found by check_sdk next to the other
+# next steps, where the owner reads them (the first warning scrolls away).
+sdk_step() {
+    case "$SDK_PROBLEM" in
+        old)
+            say "next step: update the Muse SDK first (re-run its install.sh): this SDK predates drop-in commands, so Muse will not see Housesitter's commands until it is updated"
+            ;;
+        missing)
+            say "next step: install the Muse SDK (none found in $MUSEGADGET_PREFIX); Muse sees Housesitter's commands only once it is installed"
+            ;;
+    esac
+}
+
+# dashboard_port HOME: print the dashboard port from the run-as account's
+# config when this account can read it, else the default 8080. Reads only,
+# never via sudo (another account's home may be mode 700). The run-as
+# account may control the file, so: pin it with an O_PATH descriptor
+# (opens no device driver and cannot block on a FIFO), require a regular
+# file, then read it through that pinned descriptor, non-blocking, at most
+# 1 MiB like config.py, under a 5 s deadline when timeout(1) exists.
+# Anything but a whole number 1..65535 falls back to the default.
+dashboard_port() {
+    local deadline=()
+    if command -v timeout >/dev/null 2>&1; then
+        deadline=(timeout -k 1 5)
+    fi
+    ${deadline[@]+"${deadline[@]}"} python3 -I - "$1/.config/housesitter/config.json" <<'PYEOF' 2>/dev/null || printf '8080'
+import json, os, stat, sys
+LIMIT = 1024 * 1024
+port = 8080
+try:
+    pinned = os.open(sys.argv[1], os.O_PATH | os.O_CLOEXEC)
+    try:
+        if not stat.S_ISREG(os.fstat(pinned).st_mode):
+            raise ValueError("config is not a regular file")
+        fd = os.open(f"/proc/self/fd/{pinned}",
+                     os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    finally:
+        os.close(pinned)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("config is not a regular file")
+        chunks, size = [], 0
+        while size <= LIMIT:
+            chunk = os.read(fd, LIMIT + 1 - size)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+    finally:
+        os.close(fd)
+    if size > LIMIT:
+        raise ValueError("config too large")
+    value = json.loads(b"".join(chunks).decode("utf-8"))["housesitter"]["dashboard"]["port"]
+    if type(value) is int and 1 <= value <= 65535:
+        port = value
+except Exception:
+    pass
+sys.stdout.write(str(port))
+PYEOF
+}
+
+# check_port HOME: warn (never fail) when something already listens on the
+# dashboard port, which may stop housesitter serve from starting. Reads only.
+# ss can fail and still exit 0 (for example "Cannot open netlink socket"),
+# so only empty output counts as free, and only LISTEN rows as in use;
+# anything else on stdout or stderr means the check was inconclusive.
+check_port() {
+    local port="" output="" line="" status=free
+    port=$(dashboard_port "$1")
+    case "$port" in
+        '' | *[!0-9]*) port=8080 ;;
+    esac
+    if ! command -v ss >/dev/null 2>&1 || ! output=$(ss -Hltn "sport = :$port" 2>&1); then
+        status=unknown
+    else
+        while IFS= read -r line; do
+            case "$line" in
+                '') ;;
+                LISTEN[[:space:]]*) [ "$status" = unknown ] || status=used ;;
+                *) status=unknown ;;
+            esac
+        done <<<"$output"
+    fi
+    case "$status" in
+        unknown)
+            warn "could not check whether port $port is free for the dashboard (needs a working ss from iproute2)"
+            ;;
+        used)
+            warn "something already listens on port $port; it may stop the dashboard (housesitter serve) from starting there."
+            warn "see what with: sudo ss -ltnp 'sport = :$port'; to move the dashboard, set housesitter.dashboard.port in the run-as account's config"
+            ;;
+    esac
 }
 
 # check_commands_dir: refuse early, before anything is installed, when the
@@ -287,6 +384,7 @@ cmd_install() {
     check_commands_dir
     check_sdk
     warn_trust "$user"
+    check_port "$home"
     # Everything inside the run-as account's home runs AS that account, never
     # as root, so a symlink planted there can't redirect a root write. These
     # steps come first, so a failure here leaves nothing installed.
@@ -307,6 +405,9 @@ cmd_install() {
     fi
     say "next step: as $user, create $home/.config/housesitter/secrets/unifi_password (mode 600) holding the View Only account's password"
     say "then check the config with: sudo -u $user -H housesitter config-check"
+    # Before install_commands: on a real run it prints the musegadget
+    # restart step itself, and updating the SDK must come before that.
+    sdk_step
     install_commands
     if [ "$WITH_DASHBOARD" -eq 1 ]; then
         write_unit "$user" "$home"
@@ -331,6 +432,7 @@ cmd_upgrade() {
         warn_trust "$(grep -m1 '^User=' "$UNIT_PATH" | cut -d= -f2-)"
     fi
     install_code --upgrade || die "could not upgrade Housesitter in $PREFIX"
+    sdk_step
     install_commands
     if [ -e "$UNIT_PATH" ]; then
         unit_user=$(grep -m1 '^User=' "$UNIT_PATH" | cut -d= -f2-)
@@ -430,6 +532,7 @@ RESTART_MUSEGADGET=0
 PURGE=0
 ASSUME_YES=0
 RESTART_PRINTED=0
+SDK_PROBLEM=""
 
 if [ $# -eq 0 ]; then
     usage >&2
