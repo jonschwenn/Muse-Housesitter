@@ -12,6 +12,7 @@ from __future__ import annotations
 import grp
 import importlib.resources
 import os
+import re
 import stat
 import sys
 import time
@@ -29,6 +30,21 @@ SKILL_MAX_BYTES = 32 * 1024
 DEFAULT_COMMANDS_DIR = "/etc/musegadget/commands.d"
 
 _SUDO_GROUPS = frozenset({"sudo", "wheel", "admin"})
+
+# A module check line with this prefix reports a setup problem (for
+# example, an upstream account that can change things). It is counted in
+# ``problems`` and sets the module's ``problem`` to ``check_problem``.
+CHECK_PROBLEM_PREFIX = "problem: "
+
+# Upper bound for one certificate probe, inside doctor's shared deadline.
+_CERT_PROBE_MAX_S = 10.0
+
+# Seconds of doctor's own deadline kept back for building the report after
+# every module check and certificate probe has finished.
+_DOCTOR_RESERVE_S = 2.0
+
+# Lines kept from one module check.
+_MAX_CHECK_LINES = 20
 
 
 def _param_shapes(params: Mapping[str, sdk.Param]) -> list:
@@ -116,6 +132,18 @@ DOCTOR_FIELDS = (
     sdk.Field("data.modules[].enabled", "boolean"),
     sdk.Field("data.modules[].check[]", "string", nullable=True),
     sdk.Field("data.modules[].problem", "string", nullable=True),
+    sdk.Field("data.modules[].tls[].port", "integer"),
+    # An identifier: a console's own self-signed leaf names one house
+    # across reports, so ``identifiers: "none"`` leaves it out.
+    sdk.Field(
+        "data.modules[].tls[].fingerprint_sha256",
+        "string",
+        nullable=True,
+        identifier=True,
+    ),
+    sdk.Field("data.modules[].tls[].pinned", "boolean"),
+    sdk.Field("data.modules[].tls[].pin_matches", "boolean", nullable=True),
+    sdk.Field("data.modules[].tls[].problem", "string", nullable=True),
     sdk.Field("data.problems", "integer"),
 )
 
@@ -137,13 +165,16 @@ CORE_COMMANDS: Mapping[str, sdk.Command] = {
         description=(
             "Check Housesitter's own setup: config file, secret files, "
             "data directory, installed drop-in files, and the account's "
-            "sudo group. Read-only; never fails because of what it finds."
+            "sudo group. With check, also each enabled module's read-only "
+            "connectivity check and the TLS certificate fingerprint its "
+            "upstream presents. Read-only; never fails because of what it "
+            "finds."
         ),
         optional={
             "check": sdk.Param(
                 "boolean",
                 "Also run each enabled module's read-only connectivity "
-                "check.",
+                "check and show the certificate fingerprint it presents.",
                 default=False,
             ),
         },
@@ -285,6 +316,7 @@ class CoreCommands:
         *,
         commands_dir: str | os.PathLike[str] | None = None,
         sudo_check: Callable[[], bool] | None = None,
+        cert_probe: Callable[..., str] | None = None,
     ) -> None:
         self._registry = registry
         self._config = config
@@ -293,6 +325,7 @@ class CoreCommands:
             str(commands_dir) if commands_dir is not None else DEFAULT_COMMANDS_DIR
         )
         self._sudo_check = sudo_check or _in_sudo_group
+        self._cert_probe = cert_probe
 
     # -- describe --------------------------------------------------------
 
@@ -343,15 +376,27 @@ class CoreCommands:
         self, ctx: sdk.Context, params: Mapping[str, Any]
     ) -> sdk.Result:
         """Report Housesitter's own setup as findings; always ok."""
-        del ctx
         run_checks = bool(params.get("check", False))
+        # One deadline shared by every module check and certificate probe,
+        # so a slow first module can never push doctor past its timeout.
+        left = getattr(ctx, "deadline", None)
+        if (
+            isinstance(left, bool)
+            or not isinstance(left, (int, float))
+            or not left == left
+        ):
+            left = 55.0
+        budget = min(float(left) - _DOCTOR_RESERVE_S, 55.0)
+        deadline = time.monotonic() + max(0.0, budget)
+        warnings: list[str] = []
         home = home_of(self._env)
         config_finding = self._check_config(home)
         secrets_finding = self._check_secrets(home)
         data_finding = self._check_data_dir(home)
         dropins_finding = self._check_dropins()
         module_findings = [
-            self._check_module(entry, run_checks) for entry in self._registry.modules
+            self._check_module(entry, run_checks, deadline, warnings)
+            for entry in self._registry.modules
         ]
         problems = 0
         if not config_finding["ok"] or config_finding["problem"] is not None:
@@ -376,7 +421,8 @@ class CoreCommands:
                 "sudo": {"in_sudo_group": in_sudo},
                 "modules": module_findings,
                 "problems": problems,
-            }
+            },
+            warnings=warnings,
         )
 
     def _check_config(self, home: str) -> dict:
@@ -654,7 +700,9 @@ class CoreCommands:
             "problem": None,
         }
 
-    def _check_module(self, entry: Any, run_checks: bool) -> dict:
+    def _check_module(
+        self, entry: Any, run_checks: bool, deadline: float, warnings: list
+    ) -> dict:
         module_id = entry.id
         try:
             enabled = bool(self._config.module(module_id).enabled)
@@ -662,20 +710,82 @@ class CoreCommands:
             enabled = False
         check: list | None = None
         problem: str | None = None
+        tls: list = []
         if run_checks and enabled:
+            endpoints: list = []
             try:
-                check, problem = self._run_module_check(entry)
+                check, problem = self._run_module_check(
+                    entry, endpoints, deadline, warnings
+                )
             except Exception as exc:  # noqa: BLE001 - mapped below, never shown
                 check, problem = None, _mapped_code(exc)
+            tls = [self._probe_endpoint(item, deadline) for item in endpoints[:4]]
         return {
             "id": module_id,
             "enabled": enabled,
             "check": check,
             "problem": problem,
+            "tls": tls,
         }
 
-    def _run_module_check(self, entry: Any) -> tuple:
+    def _probe_endpoint(self, endpoint: Mapping[str, Any], deadline: float) -> dict:
+        """Show the certificate one HTTPS endpoint presents, unverified.
+
+        Runs after the module check, whether it passed or failed, so an
+        owner whose first connection failed verification can still read
+        the fingerprint and compare it with the console before pinning.
+        Never counted in ``problems``: a TLS failure already fails the
+        module check itself. The probe dials the numeric address the check
+        actually reached, with the SNI name it sent, so no name lookup runs
+        and a multi-address host cannot answer from a different machine.
+        """
+        from housesitter.core import http as _http
+
+        pin = endpoint.get("pin")
+        finding: dict = {
+            "port": endpoint.get("port"),
+            "fingerprint_sha256": None,
+            "pinned": pin is not None,
+            "pin_matches": None,
+            "problem": None,
+        }
+        probe = self._cert_probe or _http.presented_certificate_sha256
+        # The probe shares doctor's deadline, so doctor stays inside its
+        # own timeout however long the checks took.
+        left = min(_CERT_PROBE_MAX_S, deadline - time.monotonic())
+        if left <= 0:
+            finding["problem"] = "timeout"
+            return finding
+        try:
+            fingerprint = probe(
+                endpoint["address"],
+                endpoint["port"],
+                server_hostname=endpoint.get("server_hostname"),
+                scope_id=endpoint.get("scope_id", 0),
+                timeout_s=left,
+            )
+        except Exception as exc:  # noqa: BLE001 - mapped, never shown
+            finding["problem"] = _mapped_code(exc)
+            return finding
+        if not isinstance(fingerprint, str) or re.fullmatch(
+            r"[0-9A-F]{2}(:[0-9A-F]{2}){31}", fingerprint
+        ) is None:
+            finding["problem"] = "upstream_unexpected"
+            return finding
+        finding["fingerprint_sha256"] = fingerprint
+        if pin is not None:
+            finding["pin_matches"] = fingerprint.replace(":", "").lower() == pin
+        return finding
+
+    def _run_module_check(
+        self, entry: Any, endpoints: list, deadline: float, warnings: list
+    ) -> tuple:
         from housesitter.core import context as _ctx_mod
+
+        # A module whose turn comes after the shared deadline is not even
+        # constructed: its setup could fail or eat the report's reserve.
+        if deadline - time.monotonic() <= 0:
+            return None, "timeout"
 
         module_id = entry.id
         try:
@@ -700,23 +810,44 @@ class CoreCommands:
             instance,
             settings,
             secrets_dir=self._config.secrets_dir,
-            deadline_monotonic=time.monotonic() + 55,
+            deadline_monotonic=deadline,
             store=_ReadOnlyStore(data_store),
+            record_https_peers=True,
         )
         try:
             raw = instance.check(check_ctx)
         except Exception as exc:
             return None, _mapped_code(exc)
+        finally:
+            # Whether the check passed or failed: the certificate it was
+            # shown, and any warning its context raised (insecure TLS).
+            endpoints.extend(check_ctx.https_endpoints())
+            for warning in check_ctx.warnings:
+                if isinstance(warning, str) and warning not in warnings:
+                    warnings.append(warning)
         if isinstance(raw, (str, bytes)) or not isinstance(raw, (list, tuple)):
             return None, "upstream_unexpected"
-        items = []
+        items: list = []
+        first_problem: str | None = None
         for value in raw:
             if not isinstance(value, str):
                 continue
+            # The prefix is matched exactly on the line as the module wrote
+            # it, before cleaning or the line cap can hide or invent it.
+            is_problem = value.startswith(CHECK_PROBLEM_PREFIX)
             cleaned = _envelope.sanitize_text(value, 200)
+            if is_problem and first_problem is None:
+                first_problem = cleaned or CHECK_PROBLEM_PREFIX.strip()
             if cleaned:
-                items.append(cleaned)
-        return items[:20], None
+                items.append((cleaned, is_problem))
+        kept = items[:_MAX_CHECK_LINES]
+        lines = [text for text, _ in kept]
+        if first_problem is None:
+            return lines, None
+        if not any(flag for _, flag in kept):
+            # Keep the line that explains the finding inside the cap.
+            lines = lines[: _MAX_CHECK_LINES - 1] + [first_problem]
+        return lines, "check_problem"
 
 
 def _mapped_code(exc: Exception) -> str:

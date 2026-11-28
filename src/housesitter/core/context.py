@@ -28,6 +28,9 @@ from housesitter.core import secrets as _secrets
 # them up front instead of failing later with a confusing DNS error.
 _BAD_URL_RE = re.compile(r"[\x00-\x20\x7f]")
 
+# Doctor probes at most this many HTTPS endpoints per module check.
+_MAX_ENDPOINTS = 16
+
 _TLS_KEYS = frozenset(
     {"ca_file", "server_hostname", "fingerprint_sha256", "insecure"}
 )
@@ -159,6 +162,7 @@ class ModuleContext:
         now: Callable[[], datetime] | None = None,
         client_factory: Callable[..., _http.Client] | None = None,
         store: Any = None,
+        record_https_peers: bool = False,
     ) -> None:
         self._module = module
         self._config = _freeze(dict(config))
@@ -171,6 +175,10 @@ class ModuleContext:
         # protocol either way.
         self._store = store if store is not None else _NoStore()
         self.warnings: list[str] = []
+        # HTTPS peers this context's sessions connected to (doctor only):
+        # bounded metadata recorded as connections happen, never clients.
+        self._record_https_peers = bool(record_https_peers)
+        self._https_peers: list[dict] = []
         self._secret_values: list[str] = []
         # A fresh logger per context, outside the logging manager, so the
         # redacting filter (and the secrets it holds) dies with the context
@@ -309,4 +317,41 @@ class ModuleContext:
             tls=tls_config,
             default_timeout_s=timeout_s,
         )
+        if parts.scheme == "https" and self._record_https_peers:
+            pin = tls_config._pin
+
+            def note(entry: dict, pin: str | None = pin) -> None:
+                self._note_https_peer(entry, pin)
+
+            client.peer_sink = note
         return _Session(self, client)
+
+    def _note_https_peer(self, entry: Any, pin: str | None) -> None:
+        """Record one peer once, whatever pin each session to it used.
+
+        A peer is its address, port, IPv6 scope and SNI name: one
+        diagnostic handshake each. If an unpinned session reached it first
+        and a pinned one later, the first pin seen is kept for comparison.
+        """
+        if not isinstance(entry, dict):
+            return
+        for existing in self._https_peers:
+            if all(existing.get(key) == value for key, value in entry.items()):
+                if existing.get("pin") is None and pin is not None:
+                    existing["pin"] = pin
+                return
+        if len(self._https_peers) >= _MAX_ENDPOINTS:
+            return
+        self._https_peers.append(dict(entry, pin=pin))
+
+    def https_endpoints(self) -> list[dict]:
+        """HTTPS peers this context's sessions actually connected to.
+
+        Recorded only when the context was made with
+        ``record_https_peers=True`` (``doctor --check``). Each entry is the
+        numeric address, port and IPv6 scope the core client reached, the
+        SNI name it sent, and the session's normalised pin (``None`` when
+        unpinned). No secrets. A request refused by the allow-list never
+        connects, so it adds nothing. At most ``_MAX_ENDPOINTS`` entries.
+        """
+        return [dict(item) for item in self._https_peers]
