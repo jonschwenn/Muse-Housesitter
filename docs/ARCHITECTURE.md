@@ -77,7 +77,7 @@ These come from the SDK's `commands.py`, `executor.py`, and README, as of
 | `core/dashboard.py` | Builds the dashboard view from saved snapshots through module `get` validation and the runner output policy; caches results in memory, with upstream access refused (DASHBOARD §4). |
 | `core/context.py` | Implements `sdk.Context`: deeply read-only supplied config, secret reading, logging that redacts secrets read through the Context, UTC clock, remaining monotonic deadline, and allow-listed HTTP sessions. Passes the deadline on every request, maps 401/403 to `upstream_auth`, and records insecure-TLS warnings. The runner injects the module's real store; without one, using store methods raises `NotImplementedError`. |
 | `core/secrets.py` | Reads a named secret from the file the config points to. Refuses a file with any group or world permission bits, or not owned by the current user. Symlinks are refused (`O_NOFOLLOW`, plus `O_NONBLOCK` so a FIFO cannot hang the open); every check — regular file, mode bits, owner — runs on the open file descriptor, so there is no stat→open window. Files over 64 KiB are refused. Exactly one trailing `\n` or `\r\n` is stripped. Returns the value without logging it. |
-| `core/http.py` | The only network client, built on stdlib `http.client` and `ssl`. Each module gets one through `ctx.http(...)`, bound to one scheme, host, and port, and to the module's allow-list of `(method, path-regex)` pairs. Before any socket is opened, the path is normalised and **`fullmatch`ed**. Percent-escapes (`%`) and `..` segments are **always refused**, no matter what an entry's pattern would match; only a query string (`?...`) can be opted into, per entry, via `allow_query` (D15). Any other call raises `NotAllowed`, and its message never echoes the raw target. **Redirects are never followed**: a 3xx is **raised** as an `upstream_unexpected` error, with the numeric status kept on the error's `status` attribute so callers such as flavour detection can tell a redirect apart without reading headers (D15). Statuses that ask the caller to go elsewhere (301, 302, 303, 305, 307, 308) report `unexpected redirect (status N)`; other 3xx codes (300, 304) report `unexpected status (status N)`. TLS supports system verification, a CA file (with an optional `server_hostname` for IP hosts), or a pinned SHA-256 leaf fingerprint. The pin is checked right after the handshake, **before any request bytes are sent**. TLS options with the `http` scheme are rejected at construction. `insecure` must be explicit. Caller-supplied `Host` and `Content-Length` headers are refused. Cookies and CSRF tokens are kept in memory only. Bodies are capped at 8 MiB. `Content-Length` must be decimal and non-negative, with every repeated value agreeing; a body shorter than the framing promises is `upstream_unexpected`, never a short success. The deadline is a **total bound**: `ctx.deadline` arrives as `deadline_s`, and connect, handshake, send, headers, and body share it. Two lines of defence enforce it: every stage waits at most the smaller of its configured timeout and the time left, and a watchdog timer shuts the live socket down when the deadline passes, waking whatever `http.client` call is blocked inside a drip — per-call socket timeouts alone cannot bound one, because a single `read` loops `recv` internally. The watchdog holds a `dup` of the request's own socket, fires once, and is cancelled and joined before the request returns, so it can neither touch an unrelated socket nor leave a thread behind; a failure after it fired maps to `timeout`. |
+| `core/http.py` | The only network client, built on stdlib `http.client` and `ssl`. Each module gets one through `ctx.http(...)`, bound to one scheme, host, and port, and to the module's allow-list of `(method, path-regex)` pairs. Before any socket is opened, the path is normalised and **`fullmatch`ed**. Percent-escapes (`%`) and `..` segments are **always refused**, no matter what an entry's pattern would match; only a query string (`?...`) can be opted into, per entry, via `allow_query` (D15). Any other call raises `NotAllowed`, and its message never echoes the raw target. **Redirects are never followed**: a 3xx is **raised** as an `upstream_unexpected` error, with the numeric status kept on the error's `status` attribute so callers such as flavour detection can tell a redirect apart without reading headers (D15). Statuses that ask the caller to go elsewhere (301, 302, 303, 305, 307, 308) report `unexpected redirect (status N)`; other 3xx codes (300, 304) report `unexpected status (status N)`. TLS supports system verification, a CA file (with an optional `server_hostname` for IP hosts), or a pinned SHA-256 leaf fingerprint. The pin is checked right after the handshake, **before any request bytes are sent**. TLS options with the `http` scheme are rejected at construction. `insecure` must be explicit. Caller-supplied `Host` and `Content-Length` headers are refused. Cookies and CSRF tokens are kept in memory only. Bodies are capped at 8 MiB. Every `Content-Length` header is validated, chunked responses included: decimal and non-negative, at most 18 characters, one value per header line, with every repeated header agreeing, and equal to the length `http.client` itself parsed. A `Transfer-Encoding`, if present, must be a single header that `http.client` actually decoded as chunked (exactly `chunked`, any case, no padding). A body shorter or longer than the framing declares is `upstream_unexpected`, never a short or padded success. The deadline is a **total bound**: `ctx.deadline` arrives as `deadline_s`, and connect, handshake, send, headers, and body share it. Two lines of defence enforce it: every stage waits at most the smaller of its configured timeout and the time left, and a watchdog timer shuts the live socket down when the deadline passes, waking whatever `http.client` call is blocked inside a drip — per-call socket timeouts alone cannot bound one, because a single `read` loops `recv` internally. The watchdog holds a `dup` of the request's own socket, fires once, and is cancelled and joined before the request returns, so it can neither touch an unrelated socket nor leave a thread behind; a failure after it fired maps to `timeout`. |
 | `core/store.py` | Per-module JSON storage (§3.3), exposed through `ctx.store`. Lazy directories, atomic writes, newest-first listing, id-only loading, and count-based retention. |
 | `core/envelope.py` | Builds success and error envelopes, measures the size budget (§5), and sanitises strings. The runner applies the output policy. |
 | `core/dropins.py` | Generates one SDK drop-in per registered module command plus the two core commands, and validates the SDK rules (§2.2). Generation and installation run unprivileged except for the individual `sudo install` calls (§3.1). |
@@ -146,8 +146,8 @@ Each guide read requests at most 32 KiB + 1 bytes.
 | `data_dir` | `{path, ok, problem, exists}` for the data root: directory type, no symlink, current owner, mode 700. |
 | `dropins` | `{dir, files}`; each expected file has `{name, installed, matches, root_owned_644, problem}`. Compares exact generated bytes using the installed exec path. Stale files are not included. |
 | `sudo` | `{in_sudo_group}`: membership in `sudo`, `wheel`, or `admin`, using group lookup without a subprocess. This is information, not a test of sudo permissions. |
-| `modules` | Entries `{id, enabled, check, problem}`. `check` is null unless requested for an enabled module; then it is the list returned by `Module.check(ctx)`. Failures put a stable error code in `problem`. |
-| `problems` | Count of failed findings, including missing expected drop-ins and failed module checks. Sudo membership is not a problem. |
+| `modules` | Entries `{id, enabled, check, problem, tls}`. `check` is null unless requested for an enabled module; then it is the list returned by `Module.check(ctx)`. Failures put a stable error code in `problem`. If the check ran without failing and any line, as the module returned it, starts exactly with `problem: `, `problem` is `check_problem`; the first such line is kept even past the 20-line cap. `tls` is `[]` unless the check ran; then it has one entry per distinct HTTPS peer the check actually connected to (at most 4), whether or not the check passed: `{port, fingerprint_sha256, pinned, pin_matches, problem}`. |
+| `problems` | Count of failed findings, including missing expected drop-ins and failed module checks (a `check_problem` counts once). Sudo membership and `tls` findings are not problems: a TLS failure already fails the module check. |
 
 Home paths in config, secrets, and data-root findings use `~`. A missing
 config file, secrets directory, or data root is not a problem. Module
@@ -161,6 +161,42 @@ module's `problem` to a stable code: command, HTTP, and store errors keep
 their codes, disallowed HTTP calls become `not_allowed`, secret-read
 failures become `secret_unreadable`, and other exceptions become
 `upstream_unexpected`. Exception text is not returned.
+
+Each `tls` entry comes from a core TLS handshake made after the check
+returns or fails (`core/http.py`, `presented_certificate_sha256`). The core
+client records a peer only once an allow-listed request has opened its TCP
+connection, so a request the allow-list refused adds nothing. Peers are
+recorded as bounded metadata (at most 16 per check), and only for doctor's
+check context. A peer is its address, port, IPv6 scope and the SNI name
+TLS actually puts on the wire: IDNA-encoded, and none for a bare IP
+address, as CPython does. Two spellings of one name or address are one
+peer, so
+sessions with different pins to one peer share one handshake; the first pin
+seen is used for `pin_matches`. The handshake is a second connection to the numeric address,
+port and IPv6 interface that the check's connection reached, so no name
+lookup runs. It sends the same SNI name as the session, does not
+verify the certificate, and sends **no application bytes**: no HTTP
+request, path, header, cookie, or credential. One hard deadline, enforced by
+the request watchdog, covers connect and handshake: at most 10 s and never
+past doctor's shared deadline.
+
+Every module check and probe in one doctor run shares a single deadline,
+doctor's own command deadline less 2 s kept back for building the report.
+A module whose turn comes after that deadline reports `timeout` without
+running its check. Warnings a check's context raises, such as
+`tls.insecure`, appear in doctor's `warnings`, whether the check passed or
+failed.
+`fingerprint_sha256` is the leaf certificate's SHA-256 as colon-separated
+uppercase hex, or null. It is an identifier, so it is left out under
+`identifiers: "none"`. `pinned` says whether config pins a fingerprint.
+`pin_matches` compares the two, and is null without a pin or a fingerprint.
+`problem` is a stable code (`timeout`, `upstream_unreachable`,
+`upstream_tls`, `upstream_unexpected`) or null. The fingerprint is the
+certificate seen on that second handshake. If one address fronts several
+TLS servers, or the certificate changes between the two connections, it can
+differ from what the check saw. It is for the owner to compare with the
+console's own display. An unverified handshake
+does not authenticate the console. A plain-HTTP session has no entry.
 
 Installed drop-in reads use non-blocking, no-follow opens and accept only
 regular files. They read at most 64 KiB + 1 bytes, so a huge file is never

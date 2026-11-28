@@ -57,6 +57,16 @@ Its Context has a read-only store: `list` and `load` work without creating
 directories or changing modes; `save` fails with `config_invalid`,
 "doctor checks are read-only".
 
+Return fixed text, never upstream strings (hard rule 8). A line that starts
+with `problem: ` reports a setup problem the check found without failing,
+such as an account that can change things. The prefix must start the line
+exactly as returned (no leading space, lower case). Doctor sets the module's
+`problem` to `check_problem`, counts it, and keeps the first such line even
+when the check returns more than the 20 lines doctor shows. Raise instead when the
+check could not run. For each HTTPS peer the check actually
+connects to through `ctx.http`, up to the first four, doctor also shows the
+certificate fingerprint that peer presents (ARCHITECTURE §3.2). The module does nothing extra for this.
+
 This illustrative module reads an invented sensor API. It shows the handler
 contract; it is not an installed module:
 

@@ -92,6 +92,7 @@ POST  /api/auth/logout                   POST  /api/logout      GET /logout
 GET   {prefix}stat/sysinfo               controller version
 GET   {prefix}stat/device                APs and their radios
 GET   {prefix}stat/sta                   currently associated clients
+GET   {prefix}self                       doctor only: this account's own role on the site
 ```
 
 These endpoints are **deliberately not fetched**:
@@ -121,9 +122,11 @@ Choose one in config `tls`:
 There is no silent default to insecure. With no `tls` config, normal system
 verification applies. That fails on self-signed consoles with a clear
 `upstream_tls` error that names the three `tls` options above.
-**Planned (core):** print the certificate's fingerprint for pinning on a
-verification failure; the core currently does not print it. The fingerprint
-is not a secret.
+`housesitter doctor --check` shows the fingerprint the console presents, in
+`data.modules[].tls[]`, even when verification fails (ARCHITECTURE §3.2).
+The owner compares it with the one the console shows before pinning it.
+The fingerprint is not a secret. **Planned (core):** include it in the
+`upstream_tls` error itself.
 
 ## 3. Commands
 
@@ -532,11 +535,28 @@ file, never the password itself. `tls` uses the core options in §2.4.
 `request_timeout_s` is a number from 1 to 60 seconds, default 15.
 
 `doctor` calls `check()`: connect and log in, read this site's `stat/sysinfo`,
-then attempt logout in `finally`. It returns `login ok`, `site ok`, and
-`logout ok` after a successful read; the last message means logout was
-attempted, not confirmed. Logout failures are logged with fixed text and
-never replace the result. It never reads devices or clients or saves a
-snapshot. Core config, secret, and TLS checks apply to the connection.
+read this site's `self` record, then attempt logout in `finally`. It returns
+`login ok`, `site ok`, one account-role line, and `logout ok` after a
+successful sysinfo read; the last message means logout was attempted, not
+confirmed. Logout failures are logged with fixed text and never replace the
+result. It never reads devices or clients or saves a snapshot. Core config,
+secret, and TLS checks apply to the connection.
+
+The account-role line reads only `site_role` and `is_super` from the one
+`self` record. Name, email, ids, `role`, and every other field are ignored,
+and no upstream text is repeated. `role` is ignored because consoles may
+call any local account "admin" (INSTALL §2).
+
+| Upstream | Line |
+|----------|------|
+| `is_super: true`, or `site_role` one of `admin`, `owner`, `super_admin`, `superadmin`, whatever the other field holds | `problem: the account is not View Only. In the UniFi console, open Admins & Users, select the Housesitter account, and set its Network role to View Only.` |
+| `site_role` exactly `"readonly"`, and `is_super` `false`, JSON `null`, or absent | `account role: View Only (verified from the API)` |
+| Anything else: a non-200 status, 401/403, a redirect, non-JSON, a non-`ok` envelope, not exactly one record, a body that is not strict JSON anywhere (`NaN`, `Infinity`, a number that overflows, a member name given twice in one object), a body nested too deep to parse, framing the core client refuses (ARCHITECTURE §3, the `core/http.py` row: for example a comma-joined or over-long `Content-Length`, or a `Transfer-Encoding` other than exactly `chunked`), a missing or unrecognised `site_role`, or `readonly` with a non-boolean, non-null `is_super` | `account role: not verified from the API. In the UniFi console, open Admins & Users, select the Housesitter account, and confirm its Network role reads View Only.` |
+
+Rows are checked top to bottom: a sign of write access wins. The
+`problem:` line makes doctor count a problem (MODULES §2). A failed role
+read never fails the check. A sysinfo failure still fails it before the role
+is read. `snapshot` never reads `self`.
 
 ## 6. Tests
 
@@ -546,6 +566,7 @@ snapshot. Core config, secret, and TLS checks apply to the connection.
 | `edge_*.json` | Missing `radio_table_stats`, a null `signal`, an unknown `radio`, a `tx_packets` of 0 (no divide-by-zero), an AP that is offline. `edge_sta.json` adds no-AP records with empty-string and whitespace-only `ap_mac`, one with `is_wired` missing, and one sharing a MAC with a WiFi client (dropped as duplicate); null, non-string, and zero-width-only `oui` values (all `"unknown"`). Existing unmatched-AP clients are kept with `ap_id` null. |
 | `hostile_*.json` | Names that are 5 KB long, names with control, bidi, or zero-width characters, an injection-style name, two clients with the same name, `x_authkey` and `x_passphrase` in device records, an `X-CSRF-Token` value, and a controller error message that tries to inject text. The planted secrets must be absent from output, saved files, and logs, and the error text must be absent from stderr. |
 | `many_no_ap_sta.json` | 25 no-AP records, exercising the 10-record cap and its warning. |
+| `self_view_only.json`, `self_admin.json` | The site `self` record for a View Only account and for an admin, with invented name, email, and id that must never appear in doctor output. |
 | `large_sta.json` | 600 clients, to exercise compact form and paging. |
 
 The tests check:
@@ -579,6 +600,18 @@ The tests check:
   timeouts; core HTTP tests cover connection refusal and TLS mismatch.
 - The allow-list: calls to `rest/wlanconf`, `stat/device-basic`, `stat/sta?x=1`, and `%2e%2e` paths all raise `NotAllowed`, and site validation rejects `../`.
 - `get` rejects ids outside the store's naming pattern, and ids that do not exist.
+- The doctor role line for each verdict in §5, including odd and hostile
+  `site_role` and `is_super` values, every failure shape, and both
+  flavours' `self` paths. Upstream text never appears in the line, and
+  logout still runs.
+- `doctor --check` over real loopback TLS with a right pin, a wrong pin,
+  system verification, and `tls.insecure`. Each case shows the presented
+  fingerprint and sends no request bytes when verification fails; the
+  insecure case also carries the insecure-TLS warning.
+- A hostile `self` record through the whole doctor path: none of its text
+  reaches the envelope or the logs, and nothing is saved.
+- Evidence: `doctor --check` against the fake controller for a View Only
+  account and for an admin (`admin_role`).
 - All of the conformance suite.
 
 ## 7. Open items for this module
@@ -595,6 +628,11 @@ The tests check:
   classic controller was available. Automatic detection stays **Planned**.
   The missing-`is_wired` assumption also remains unverified (§4.2); on the
   UniFi OS console, bridged devices were reported as wireless.
+- **U5 (open).** The `self` record's `site_role` and `is_super` fields
+  (§5) come from the classic and Network APIs' known shape. They are not yet
+  verified on a real console. Until they are, a real console may answer
+  "not verified", and the owner confirms the role in the console instead.
+  Verify with a View Only account and an admin account on UniFi OS.
 - **U2.** Should `snapshot` also read `stat/health`, for WAN and other
   subsystem status? It's useful context, but it isn't radio metrics.
   Proposed: no, it belongs in a later `unifi_health` module.

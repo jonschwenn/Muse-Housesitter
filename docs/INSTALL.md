@@ -114,8 +114,11 @@ password. If the owner has only one account, read
    `~/.config/housesitter/config.json` in your run-as account using values
    the owner gives: `base_url`, `site`, explicit `flavor`, `auth.username`,
    and `tls`, as in [controller configuration](#4-configure-the-controller).
-   Keep `auth.password_secret` as `unifi_password`. For TLS pinning you may
-   print the presented fingerprint:
+   Keep `auth.password_secret` as `unifi_password`. For TLS pinning, once
+   the password file is saved, `housesitter doctor --check` shows the
+   presented fingerprint in `data.modules[].tls[].fingerprint_sha256` (with
+   the default `identifiers: "full"`), even
+   while verification still fails. You may also print it with:
 
    ```sh
    openssl s_client -connect <host>:<port> </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
@@ -317,8 +320,11 @@ Confirm the fingerprint through a trusted independent source before trusting
 it; this command alone does not authenticate the console. Copy only the hex
 value after `=` into `tls.fingerprint_sha256`. The config accepts 64 hex
 digits, case-insensitive, with optional colons or whitespace. It does not
-accept the `sha256 Fingerprint=` prefix. Printing the fingerprint from
-Housesitter itself is **Planned**. A replaced certificate requires a new,
+accept the `sha256 Fingerprint=` prefix. Once the password file is saved
+(next step), `housesitter doctor --check` also shows the presented
+fingerprint in `data.modules[].tls[].fingerprint_sha256`, with `pin_matches`
+comparing it to your pin. That handshake does not authenticate the console
+either. A replaced certificate requires a new,
 independently verified pin. See the [module spec](modules/unifi_wifi.md)
 for the complete config and TLS options.
 
@@ -368,12 +374,27 @@ housesitter doctor --check
 ```
 
 The first reports local setup. The second also logs in to UniFi, reads the
-site's `stat/sysinfo`, and attempts logout. It reads no devices or clients
-and saves nothing. In the JSON report, `data.problems` counts findings;
+site's `stat/sysinfo` and the account's own `self` record, and attempts
+logout. It reads no devices or clients and saves nothing.
+
+- **Account role.** One line in `check` reports the role.
+  - `account role: View Only (verified from the API)` means the role was
+    verified.
+  - A line starting `problem:` means UniFi reports a role that can change
+    things. Set the account to View Only in the console.
+  - `account role: not verified from the API` means Housesitter could not
+    tell. Open **Admins & Users** in the console, select the Housesitter
+    account, and confirm its Network role reads **View Only**.
+- **Certificate.** `data.modules[].tls[]` shows the certificate fingerprint
+  the console presented. Compare it with the fingerprint the console shows
+  for its certificate.
+
+In the JSON report, `data.problems` counts findings;
 zero means none were found. Read the individual findings even when the
 command returns a report successfully. Each entry in `data.modules` has a
 `problem`: `null` means no module problem was reported; a code such as
-`upstream_auth` identifies a failed check. A successful check's `logout ok`
+`upstream_auth` identifies a failed check, and `check_problem` means the
+check ran but found a problem it reports in a `problem:` line. A successful check's `logout ok`
 message means logout was attempted, not confirmed.
 
 ### 7. Make the commands available to Muse
