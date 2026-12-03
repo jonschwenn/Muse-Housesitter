@@ -784,13 +784,14 @@ handoff's "license not chosen; don't publish."
   evidence stays unchanged. Another pins both sides to the same head fake.
 - **Rejected:** docs alone (leaves output uncovered); each tree's test
   helpers (can drift); a shipped CLI test hook (adds test code to runtime).
-- **Known limit:** main's unchanged publisher shows a diff plus full before
-  and after. Above 60,000 bytes it degrades the Tests line, then screenshot
-  details, then keeps only a prefix of text sections. All UniFi scenarios
-  changed fit at about 49.6 KB, preserving Tests, a screenshot and later
-  sections. The typical changed section is about 32 KB; other large changes
-  such as `describe` (about 16 KB of output) can still squeeze Tests.
-  Changing the publisher's shrink order is a separate follow-up.
+- **Known limit at the time:** main's publisher showed a diff plus full
+  before and after copies. Above 60,000 bytes it reduced the Tests line,
+  then screenshot details, then kept only a prefix of text sections. With
+  all UniFi scenarios changed, the comment fit at about 49.6 KB and kept
+  Tests, a screenshot and later sections. The typical changed section was
+  about 32 KB. Other large changes such as `describe` (about 16 KB of
+  output) could squeeze Tests. D46 records the later change to the shrink
+  order.
 
 ### D38. Skip base screenshots when no capture-affecting path differs; fetch only two commits (2026-11-15, Jon)
 - **Decision:** option A of evidence Decision 6: skip base dashboard
@@ -998,3 +999,38 @@ Recheck Wonder after the plan or quota changes.
 - **Review rule.** The REVIEW.md gate 3 item on direct sockets names this
   probe as the one core exception besides the dashboard listener.
 - **Status.** Approved by Jon on 2026-11-28. A two-way door.
+
+### D46. Keep PR evidence diffs by dropping full copies first (2026-12-03, Jon)
+- **Decision.** Each changed scenario shown in the PR evidence comment
+  includes a diff. The diff breaks long JSON text after each `\n` escape.
+  A fixed note marks any diff that uses these line breaks. An added break
+  never matches a real one, and in such a diff a real line break right
+  after an escape is marked `⏎`, so a change of only a real line break
+  still shows, with its direction. If either side would have more than
+  20,000 pieces, the diff compares whole lines instead; above 20,000 whole
+  lines it removes and adds every line without matching. A missing final
+  line break is marked as git marks it. Full before and
+  after copies appear in collapsible sections when they fit. The copies
+  retain their original line breaks.
+  The publisher measures each version of the comment in its final posted
+  form against the 60,000-byte budget. It drops the copies one section at a
+  time, largest section first, while keeping the full Tests line and
+  screenshots. A fixed note says `scripts/pr_evidence.py --results-out`
+  writes the copies in full. If more space is needed, the publisher drops
+  failing test names, then uses a short Tests line, then drops the line. Next it reduces
+  screenshot detail. As a last step, it keeps only as many whole scenario
+  sections from the start as fit and includes an omission notice. The
+  local generator drops copies first and whole sections last. It has no
+  Tests line.
+- **Why.** The UniFi AP-bands branch changes `describe`,
+  `invoke-describe`, and snapshot output. Main's publisher showed none of
+  its four diffs. A one-word change in the returned
+  SKILL.md now appears on one short changed line. With the new code, the
+  same evidence fits all four diffs in 30,409 bytes of text, leaving room
+  for the Tests line and screenshots.
+- **Rejected.**
+  - Dropping copies alone. The `describe` diff still contains a 30 KB
+    line, and only one or three of the four diffs fit.
+  - Raising the budget. GitHub caps comments at 65,536 bytes.
+  - Always omitting copies. Readers would lose the full outputs even when
+    they fit.

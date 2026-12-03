@@ -23,7 +23,7 @@ what changed:
 
 | Component | Evidence |
 |-----------|----------|
-| Command-line output (envelopes, `describe`, `doctor`, errors) | **Text diffs.** CI posts one PR comment. For each changed scenario it shows a colored ```` ```diff ```` block from before to after, with the full before and after outputs in collapsible sections below. |
+| Command-line output (envelopes, `describe`, `doctor`, errors) | **Text diffs.** CI posts one PR comment. Each changed scenario shown has a diff. Diffs break long JSON text at `\n` escapes. Full before and after outputs appear in collapsible sections when they fit. These copies go first when the comment is too long (D46). |
 | Web UI (any page Housesitter serves, if one ever exists) | **Rendered screenshots.** A headless browser captures each page before and after, plus a highlighted visual diff, with before captures skipped only when no capture-affecting path differs (D38, below). The images are hosted on the `pr-evidence` branch (D12) and embedded in the same comment. |
 
 Every PR gets the Web UI section below when the artifact has
@@ -190,11 +190,16 @@ PR #1 predates the tooling and has no evidence.
 - CI and the publisher use the same fitting code and one 60,000-byte budget
   for the whole comment as posted. The measurement allows for the longest
   hidden marker and counts image links with their final 40-character commit
-  SHA, including the growth from replacing each placeholder. When the body
-  is too long, it drops failing test names first (counts and verdicts stay),
-  then uses a fixed short Tests line, then drops that line. Next it reduces
-  screenshot details from the full section to a table with a notice, then
-  to a pointer. Only then does it remove whole text scenario sections.
+  SHA, including the growth from replacing each placeholder. If the comment
+  is too long, the publisher drops full before and after copies one section
+  at a time, starting with the largest section. Each affected section keeps
+  its diff and adds a note pointing to `scripts/pr_evidence.py --results-out`. The Tests
+  line and screenshots stay in full during this step. If more space is
+  needed, the publisher drops failing test names (counts and verdicts
+  stay), then uses a fixed short Tests line, then drops that line. Next it
+  reduces screenshot details to a table with a notice, then to a pointer.
+  As a last step, it keeps only as many whole scenario sections from the
+  start as fit.
   Omission notices count toward the same budget; they name at most five
   omitted scenarios, followed by "and N more" for the rest. If the remaining
   body still cannot fit, the evidence is refused. The workflow's final
