@@ -501,13 +501,23 @@ def render_comment(
         return body
 
     # One shrink order, measured on the final form (review round 4): the
-    # Tests line degrades completely — names, then the line itself — before
-    # any screenshot detail is dropped, and text sections shorten last.
+    # full before/after copies go first, largest section first, while the
+    # Tests line and screenshots stay whole; then the Tests line degrades
+    # completely — names, then the line itself — before any screenshot
+    # detail is dropped, and text sections are dropped last.
     # Every candidate is measured with pr_evidence.final_len — stamped with
     # the longest possible marker and every image placeholder counted at
     # its posted length — so a candidate that fits here still fits after
     # the marker is stamped and the comment step pins the SHA.
-    combos = [(line, ui_suffixes[0]) for line in tests_lines]
+    steps = pr_evidence.compaction_steps(sections)
+    for step in steps:
+        sections = step
+        body = assemble(len(sections), tests_lines[0], ui_suffixes[0])
+        if pr_evidence.final_len(body) <= pr_evidence.MAX_COMMENT_BYTES:
+            body = evidence(body)
+            check_evidence_text(body)
+            return body
+    combos = [(line, ui_suffixes[0]) for line in tests_lines[1:]]
     combos += [(None, suffix) for suffix in ui_suffixes[1:]]
     for line, suffix in combos:
         body = assemble(len(sections), line, suffix)

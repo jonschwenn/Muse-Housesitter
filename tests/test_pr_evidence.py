@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import importlib.util
 import json
 import random
@@ -1681,26 +1682,17 @@ def test_changed_unifi_sections_keep_tests_line_and_screenshots(tmp_path):
         "scenarios": entries,
         "removed": [],
     }
+    # The full before/after copies go first, so what must stay small is
+    # each section's compact form: heading, command and diff. A one-line
+    # change keeps every diff short, however long the output grows.
     top, sections = pr_evidence.text_parts_from_results(doc, head_sha)
-    section_bytes = {}
-    for section in sections:
-        heading = section.split("\n", 1)[0]
-        section_bytes[heading] = len(section.encode())
-
-    def section_size(scenario_id):
-        (match,) = [
-            size
-            for heading, size in section_bytes.items()
-            if heading.startswith(f"### `{scenario_id}`")
-        ]
-        return match
-
-    large = section_size("unifi-wifi-snapshot-large")
-    get_saved = section_size("invoke-unifi-wifi-get")
-    typical = section_size("unifi-wifi-snapshot-typical")
-    assert large < 12_000, large
-    assert get_saved < 12_000, get_saved
-    assert typical < 45_000, typical
+    headings = [section.split("\n", 1)[0] for section in sections]
+    for scenario_id in (
+        "unifi-wifi-snapshot-typical", "unifi-wifi-snapshot-large", "invoke-unifi-wifi-get"
+    ):
+        assert any(h.startswith(f"### `{scenario_id}`") for h in headings), scenario_id
+    for heading, section in zip(headings, sections):
+        assert len(section.compact.encode()) < 6_000, heading
     artifact = tmp_path / "artifact"
     (artifact / "ui_out").mkdir(parents=True)
     (artifact / "results.json").write_text(json.dumps(doc))
@@ -2016,3 +2008,279 @@ def test_doctor_check_scenarios_blank_run_specific_tls_values():
         "fingerprint_sha256": pr_evidence.VOLATILE,
         "pinned": True,
     }
+
+
+# Compact evidence: split long lines in diffs, drop copies before sections ----
+#
+# A SKILL.md travels as one JSON string, so a one-word edit used to diff as
+# one 30 KB line. Diffs now also break after each \n escape. When the
+# comment is too long, the full before/after copies go first (largest
+# section first), and whole sections are dropped only after every copy is
+# gone.
+
+
+def _scenario(ident, before, after, title=""):
+    return {
+        "id": ident,
+        "title": title,
+        "command": ["housesitter", ident],
+        "exit_before": 0,
+        "exit_after": 0,
+        "expected_exit": 0,
+        "size_before": len(before),
+        "size_after": len(after),
+        "changed": True,
+        "new_in_pr": False,
+        "before": before,
+        "after": after,
+    }
+
+
+def _diff_block(section):
+    """The diff fence's lines (without the fence lines)."""
+    lines = section.splitlines()
+    start = next(
+        i for i, line in enumerate(lines) if line.startswith("```") and line.endswith("diff")
+    )
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("```"))
+    return lines[start + 1:end]
+
+
+def test_diff_pieces_break_after_each_newline_escape():
+    # Worked by hand: two escapes mid-line give three pieces; the first two
+    # end at an added break. "\\n" is an escaped backslash then a plain
+    # "n", so it is not a newline escape; "\\\n" is one.
+    assert pr_evidence.diff_pieces('"a\\nb\\nc"\n') == [
+        ('"a\\n', True), ("b\\n", True), ('c"\n', False)
+    ]
+    assert pr_evidence.diff_pieces('"a\\\\nb"\n') == [('"a\\\\nb"\n', False)]
+    assert pr_evidence.diff_pieces('"a\\\\\\nb"\n') == [('"a\\\\\\n', True), ('b"\n', False)]
+    # An escape that already ends the line (before \n, \r\n, or the end)
+    # adds no break.
+    assert pr_evidence.diff_pieces('"a\\n\n') == [('"a\\n\n', False)]
+    assert pr_evidence.diff_pieces('"a\\n\r\n') == [('"a\\n\r\n', False)]
+    assert pr_evidence.diff_pieces('"a\\n') == [('"a\\n', False)]
+    # Text without escapes keeps its lines exactly, final line too; only
+    # \n breaks a line.
+    assert pr_evidence.diff_pieces("x\ny") == [("x\n", False), ("y", False)]
+    assert pr_evidence.diff_pieces("x\ry\x0cz\n") == [("x\ry\x0cz\n", False)]
+    assert pr_evidence.diff_pieces("") == []
+
+
+def test_diff_pieces_join_back_to_the_text():
+    for text in ['{"s": "one\\ntwo\\nthree"}\n', 'a\\n\\n\\nb\n', 'x\\\\n\\ny', "plain\n"]:
+        assert "".join(piece for piece, _ in pr_evidence.diff_pieces(text)) == text
+
+
+def _changed(diff):
+    return [
+        line for line in diff.splitlines() if line[:1] in "+-" and line[:3] not in ("+++", "---")
+    ]
+
+
+def test_a_real_break_after_an_escape_still_shows_in_the_diff():
+    # Regression (gate 2 blocker): the after side adds a real line break
+    # right after an escape where the split had added one on the before
+    # side. Both used to become the same two diff lines: an empty diff.
+    diff, split = pr_evidence.unified_diff_text("a\\nb\n", "a\\n\nb\n")
+    assert split
+    # "b" is unchanged; the "a\\n" line ends at an added break before and
+    # at a real one after, which is marked, so the direction shows too.
+    assert _changed(diff) == ["-a\\n", "+a\\n ⏎"]
+    reverse, _ = pr_evidence.unified_diff_text("a\\n\nb\n", "a\\nb\n")
+    assert _changed(reverse) == ["-a\\n ⏎", "+a\\n"]
+    (section,) = pr_evidence.text_parts_from_results(
+        _results_doc(scenarios=[_scenario("s", "a\\nb\n", "a\\n\nb\n")]), "c" * 40
+    )[1]
+    assert _changed("\n".join(_diff_block(section.compact))) == ["-a\\n", "+a\\n ⏎"]
+
+
+def test_a_missing_final_line_break_is_marked():
+    # Regression (gate 2): "old" -> "new" with no final break used to join
+    # into one "-old+new" line.
+    diff, _ = pr_evidence.unified_diff_text("old", "new")
+    assert diff.splitlines()[3:] == [
+        "-old", "\\ No newline at end of file", "+new", "\\ No newline at end of file"
+    ]
+    diff, _ = pr_evidence.unified_diff_text("same\n", "same")
+    assert _changed(diff) == ["-same", "+same"]
+    assert diff.count("\\ No newline at end of file") == 1
+
+
+def test_plain_text_diffs_exactly_as_difflib_does():
+    before = "".join(f"line {i}\n" for i in range(40))
+    after = before.replace("line 3\n", "line three\n").replace("line 30\n", "")
+    after += "added\n"
+    expected = "".join(
+        difflib.unified_diff(
+            before.splitlines(keepends=True),
+            after.splitlines(keepends=True),
+            fromfile="before",
+            tofile="after",
+        )
+    )
+    assert pr_evidence.unified_diff_text(before, after) == (expected, False)
+    assert pr_evidence.unified_diff_text(before, before) == ("", False)
+
+
+def test_real_breaks_are_marked_only_in_split_diffs():
+    # No split anywhere: a line ending in an escape is shown as it is.
+    diff, split = pr_evidence.unified_diff_text('"x\\n\n', '"y\\n\n')
+    assert not split and _changed(diff) == ['-"x\\n', '+"y\\n']
+    # An escaped backslash then "n" is not an escape: never marked.
+    diff, split = pr_evidence.unified_diff_text("a\\nb\nc\\\\n\n", "a\\nB\nc\\\\n\n")
+    assert split and " ⏎" not in diff
+    # CRLF keeps its ending after the mark.
+    diff, _ = pr_evidence.unified_diff_text("a\\nb\r\n", "a\\n\r\nb\r\n")
+    assert "+a\\n ⏎\r\n" in diff
+
+
+def test_the_matcher_never_gets_more_than_the_cap(monkeypatch):
+    monkeypatch.setattr(pr_evidence, "MAX_DIFF_PIECES", 4)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("matcher called above the cap")
+
+    monkeypatch.setattr(pr_evidence.difflib, "SequenceMatcher", refuse)
+    before = "".join(f"line {i}\n" for i in range(5))
+    after = before.replace("line 0", "LINE 0")
+    diff, split = pr_evidence.unified_diff_text(before, after)
+    assert not split
+    lines = diff.splitlines()
+    assert lines[:3] == ["--- before", "+++ after", "@@ -1,5 +1,5 @@"]
+    assert lines[3:] == [f"-line {i}" for i in range(5)] + ["+LINE 0"] + [
+        f"+line {i}" for i in range(1, 5)
+    ]
+    # One side empty: a zero-length range, as difflib writes it.
+    diff, _ = pr_evidence.unified_diff_text("", before)
+    assert diff.splitlines()[2] == "@@ -0,0 +1,5 @@"
+    # Same text: no diff at all, however long.
+    assert pr_evidence.unified_diff_text(before, before) == ("", False)
+
+
+def test_diff_pieces_stop_at_the_limit():
+    assert pr_evidence.diff_pieces('"a\\nb\\nc"\n', 2) is None
+    assert pr_evidence.diff_pieces('"a\\nb\\nc"\n', 3) == [
+        ('"a\\n', True), ("b\\n", True), ('c"\n', False)
+    ]
+    assert pr_evidence.diff_pieces("x\ny\nz\n", 2) is None
+
+
+def test_too_many_pieces_fall_back_to_whole_lines(monkeypatch):
+    monkeypatch.setattr(pr_evidence, "MAX_DIFF_PIECES", 4)
+    before = '"a\\nb\\nc\\nd\\ne"\n'
+    after = before.replace("c", "C")
+    diff, split = pr_evidence.unified_diff_text(before, after)
+    assert not split
+    assert _changed(diff) == ['-"a\\nb\\nc\\nd\\ne"', '+"a\\nb\\nC\\nd\\ne"']
+    # At the cap itself, the split still happens.
+    monkeypatch.setattr(pr_evidence, "MAX_DIFF_PIECES", 5)
+    diff, split = pr_evidence.unified_diff_text(before, after)
+    assert split and _changed(diff) == ["-c\\n", "+C\\n"]
+
+
+def test_long_one_line_text_diffs_line_by_line():
+    skill_before = "# Skill\\n\\nIntro line.\\n\\nOld rule.\\n\\nOutro.\\n"
+    skill_after = skill_before.replace("Old rule.", "New rule.")
+    before = '{"skill": "' + skill_before + '"}\n'
+    after = '{"skill": "' + skill_after + '"}\n'
+    top, sections = pr_evidence.text_parts_from_results(
+        _results_doc(scenarios=[_scenario("describe", before, after)]), "c" * 40
+    )
+    (section,) = sections
+    assert pr_evidence.SPLIT_NOTE in section
+    assert _changed("\n".join(_diff_block(section))) == ["-Old rule.\\n", "+New rule.\\n"]
+    # The copies still show the original one-line text.
+    assert before in section and after in section
+
+
+def test_text_without_escapes_has_no_split_note():
+    top, sections = pr_evidence.text_parts_from_results(_results_doc(), "c" * 40)
+    (section,) = sections
+    assert pr_evidence.SPLIT_NOTE not in section
+    assert pr_evidence.SPLIT_NOTE not in section.compact
+
+
+def test_compact_section_is_the_full_section_without_its_copies():
+    top, sections = pr_evidence.text_parts_from_results(_results_doc(), "c" * 40)
+    (section,) = sections
+    lead, sep, copies = section.partition("\n<details><summary>Full before</summary>")
+    assert sep and "<summary>Full after</summary>" in copies
+    assert section.compact == lead + "\n" + pr_evidence.COPIES_OMITTED_NOTE + "\n"
+    # PR-supplied text stays inside fences in the compact form too.
+    assert FORGED not in _strip_fences(top + section.compact)
+
+
+def _sized_doc(sizes):
+    """One changed scenario per size; each diff and copy grows with it."""
+    return _results_doc(
+        scenarios=[
+            dict(_scenario(f"s{i}", "old\n", "x" * size + "\n"), new_in_pr=True)
+            for i, size in enumerate(sizes)
+        ]
+    )
+
+
+def test_copies_go_largest_first_before_any_section_is_dropped(monkeypatch):
+    top, sections = pr_evidence.text_parts_from_results(_sized_doc([1000, 3000, 2000]), "c" * 40)
+    full = pr_evidence.assemble_text(top, sections, 3)
+    largest_compact = [sections[0], sections[1].compact, sections[2]]
+    two_compact = [sections[0], sections[1].compact, sections[2].compact]
+    # Budget: fits once the largest section's copies are gone, not before.
+    budget = pr_evidence.final_len(pr_evidence.assemble_text(top, largest_compact, 3))
+    assert pr_evidence.final_len(full) > budget
+    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", budget)
+    body = pr_evidence.fit_text_sections(top, sections)
+    assert body == pr_evidence.assemble_text(top, largest_compact, 3)
+    assert body.count(pr_evidence.COPIES_OMITTED_NOTE) == 1
+    assert "**Omitted to fit a GitHub comment:**" not in body
+    # One byte less: the next largest (s2) loses its copies too.
+    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", budget - 1)
+    body = pr_evidence.fit_text_sections(top, sections)
+    assert body == pr_evidence.assemble_text(top, two_compact, 3)
+
+
+def test_sections_drop_only_after_every_copy_is_gone(monkeypatch):
+    top, sections = pr_evidence.text_parts_from_results(_sized_doc([1000, 3000, 2000]), "c" * 40)
+    compact = [section.compact for section in sections]
+    all_compact = pr_evidence.final_len(pr_evidence.assemble_text(top, compact, 3))
+    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", all_compact)
+    body = pr_evidence.fit_text_sections(top, sections)
+    assert body == pr_evidence.assemble_text(top, compact, 3)
+    assert "**Omitted to fit a GitHub comment:**" not in body
+    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", all_compact - 1)
+    body = pr_evidence.fit_text_sections(top, sections)
+    assert body == pr_evidence.assemble_text(top, compact, 2)
+    assert "**Omitted to fit a GitHub comment:** `s2`" in body
+    assert pr_evidence.final_len(body) <= all_compact - 1
+
+
+def test_publisher_drops_copies_before_screenshots_and_sections(tmp_path, monkeypatch):
+    publish_evidence = _load_publisher()
+    doc = _sized_doc([1000, 3000, 2000])
+    artifact = tmp_path / "artifact"
+    (artifact / "ui_out").mkdir(parents=True)
+    (artifact / "results.json").write_text(json.dumps(doc))
+    png_name = "typical__index-phone__head.png"
+    (artifact / "ui_out" / png_name).write_bytes(
+        publish_evidence.ui_evidence.encode_png(4, 4, 2, bytes([10, 20, 30]) * 16)
+    )
+    capture = {
+        "fixture": "typical", "view": "index-phone", "status": "added",
+        "base": None, "head": png_name, "diff": None, "head_problems": [],
+    }
+    (artifact / "ui_out" / "ui_manifest.json").write_text(
+        json.dumps({"version": 1, "captures": [capture]})
+    )
+    # Room for the screenshots and every diff, not for every copy.
+    # (The loaded publisher has its own copy of pr_evidence: patch that one.)
+    publisher_pe = publish_evidence.pr_evidence
+    full = publish_evidence.render_comment(artifact, "example-owner/example-repo", 7, "c" * 40)
+    assert full.count("<summary>Full after</summary>") == 3
+    monkeypatch.setattr(publisher_pe, "MAX_COMMENT_BYTES", publisher_pe.final_len(full) - 1)
+    body = publish_evidence.render_comment(artifact, "example-owner/example-repo", 7, "c" * 40)
+    assert "<img " in body
+    assert body.count(pr_evidence.COPIES_OMITTED_NOTE) == 1
+    assert "**Omitted to fit a GitHub comment:**" not in body
+    for i in range(3):
+        assert f"### `s{i}`" in body
