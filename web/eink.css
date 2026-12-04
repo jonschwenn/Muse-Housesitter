@@ -131,6 +131,8 @@ body.eink {
   line-height: 16px;
 }
 .ink-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 17px;
   border-top: 1px solid #000;

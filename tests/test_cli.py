@@ -230,6 +230,8 @@ class TestList:
             "housesitter.doctor\tcore\tCheck Housesitter's own setup: config "
             "file, secret files, data directory, installed drop-in files, "
             "and the account's sudo group",
+            "housesitter.note\tcore\tSave Muse's written analysis for the "
+            "dashboard to show",
         ]
 
     def test_json(self, tmp_path):
@@ -299,6 +301,7 @@ class TestDropins:
             "housesitter.demo_sensor.probe.json",
             "housesitter.describe.json",
             "housesitter.doctor.json",
+            "housesitter.note.json",
         ]
         assert files["housesitter.demo_sensor.probe.json"]["exec"] == [
             self.EXEC, "invoke", "housesitter.demo_sensor.probe",
@@ -315,6 +318,7 @@ class TestDropins:
             "housesitter.demo_sensor.probe.json",
             "housesitter.describe.json",
             "housesitter.doctor.json",
+            "housesitter.note.json",
         ]
         for name in names:
             path = target / name
@@ -348,6 +352,8 @@ class TestInstallCommands:
             "housesitter.describe.json",
             f"would install housesitter.doctor.json -> {dest}/"
             "housesitter.doctor.json",
+            f"would install housesitter.note.json -> {dest}/"
+            "housesitter.note.json",
             "warning: stale drop-in file housesitter.stale.json is not "
             "generated; left in place",
             "restart with: sudo systemctl restart musegadget",
@@ -369,7 +375,7 @@ class TestInstallCommands:
             install_runner=fake_runner,
         )
         assert code == 0
-        assert len(calls) == 3
+        assert len(calls) == 4
         for argv in calls:
             assert argv[:8] == [
                 "sudo", "install", "-o", "root", "-g", "root", "-m", "644",
@@ -396,7 +402,7 @@ class TestInstallCommands:
             "sudo", "install", "-d", "-o", "root", "-g", "root",
             "-m", "755", str(dest),
         ]
-        assert len(calls) == 4  # the mkdir plus one install per file
+        assert len(calls) == 5  # the mkdir plus one install per file
         for argv in calls[1:]:
             assert argv[:8] == [
                 "sudo", "install", "-o", "root", "-g", "root", "-m", "644",
@@ -417,7 +423,7 @@ class TestInstallCommands:
             install_runner=fake_runner,
         )
         assert code == 0
-        assert len(calls) == 3
+        assert len(calls) == 4
         assert all("-d" not in argv for argv in calls)
 
     def test_dry_run_missing_dest(self, tmp_path):
@@ -574,7 +580,7 @@ class TestInstallCommands:
             commands_dir=str(dest),
         )
         assert code == 0
-        assert len(calls) == 3
+        assert len(calls) == 4
         assert calls[0][9] == str(dest / "housesitter.demo_sensor.probe.json")
 
     def test_explicit_commands_dir_wins(self, tmp_path):
@@ -595,7 +601,7 @@ class TestInstallCommands:
             commands_dir=str(injected),
         )
         assert code == 0
-        assert len(calls) == 3
+        assert len(calls) == 4
         assert calls[0][9] == str(explicit / "housesitter.demo_sensor.probe.json")
 
 

@@ -17,7 +17,7 @@ The dashboard presents data. It does not analyse it: no scores, verdicts, or
 advice computed by Housesitter (AGENTS rule 2). Showing the change between
 the latest and previous snapshot (for example "−58 → −54 dBm") is
 presentation, and is fine. Muse's own analysis can appear in the
-`muse_note` panel (Planned, §4.2).
+`muse_note` panel (§4.2).
 
 ## 2. Pieces
 
@@ -179,20 +179,82 @@ Conventions:
 | `housesitter_version` | string | |
 | `house_label` | string\|null | Owner-chosen name from config. **Untrusted.** |
 | `modules` | list | One entry per supported enabled module (v1: `unifi_wifi`, §4.3). |
-| `muse_note` | object\|null | **Planned:** Muse's latest written summary (§4.2). |
+| `muse_note` | object\|null | Muse's newest readable note (§4.2), or `null`. |
 | `unifi_wifi` | object\|null | `null` if the module is disabled or has no readable saved snapshot (§4.4). |
 
-### 4.2 Muse note (Planned)
+### 4.2 Muse note (D44)
 
 `muse_note`
 
 | Field | Type | Meaning |
 |-------|------|---------|
 | `text` | string | Plain text, at most 2,000 characters. **Untrusted.** No Markdown rendering in v1. |
-| `written_at` | string | |
+| `written_at` | string | When the note was saved, UTC, `YYYY-MM-DDTHH:MM:SSZ`. |
+| `about` | object | `{latest_id, previous_id}`, the `unifi_wifi` snapshot ids Muse says the note discusses. Each is a snapshot id or `null`. The snapshot may no longer be saved. The page says “about older data” when a non-null `latest_id` differs from `unifi_wifi.latest.id`. |
 
-How Muse writes it (a command that writes only Housesitter's own data) is
-**Planned**, and will need its own spec. Designs should leave room for it.
+`muse_note` is the newest readable note among the 25 newest saved, or
+`null`. A note is unreadable when its file is over 64 KiB, does not
+parse, has the wrong shape, has text that is empty or over 2,000
+characters after sanitising, or has a `written_at` that is not a real
+ASCII UTC time. An `about` id that is not a snapshot id is served as
+`null`.
+
+#### 4.2.1 Writing the note: `housesitter.note` (D44)
+
+The page labels the note as Muse's analysis and shows when Muse saved it.
+Keep judgement and advice in the note. The change view shows measurements
+(§4.5).
+
+| Command | Params | Timeout | Does |
+|---------|--------|---------|------|
+| `housesitter.note` | `text: string` (1–2,000 characters after sanitising), `latest_id?: string`, `previous_id?: string` | 10 s | Saves the note in Housesitter's own data directory (store `housesitter`, kind `note`) and returns `{id, written_at}`. No network. Never contacts UniFi, never triggers collection. |
+
+- **Writes only Housesitter's own data.** Hard rule 1 is about the systems
+  Housesitter observes. This command changes nothing upstream, the same as
+  a snapshot save. The dashboard server still never writes (D14): it only
+  reads the newest readable note.
+- **Text is untrusted.** Muse writes it from data that includes
+  device-chosen names (hard rule 8). The core turns CRLF, CR, and
+  Unicode line and paragraph separators into newlines and tabs into
+  spaces, drops every other control or formatting character (Unicode
+  `Cc`, `Cf`, `Cs`), strips each line, and strips blank lines at both
+  ends. An empty result, or one over 2,000 characters, is `bad_params`:
+  the note is refused, never cut. Raw input over 8,000 characters is
+  refused before sanitising. The dashboard sanitises a saved note again
+  when reading it (§4.2). The page displays plain text and preserves
+  line breaks. The e-ink page fits an excerpt to the available space.
+- **`latest_id` and `previous_id`** are optional, so a note can be
+  general. Each must be an ASCII snapshot id (kind `snapshot`, at most 64
+  characters), or the command fails with `bad_params` and a fixed reason
+  that never echoes the value. Only the shape is checked: a note may name
+  a snapshot that retention has since removed. Notes live in
+  `~/.local/share/housesitter/housesitter/`, apart from every module's
+  snapshots. The first save may create the data directories and sets them
+  to mode 700, like any snapshot save.
+- **Retention:** the newest 20 notes are kept; older ones are pruned
+  after a save, never the one just written. After a save whose time
+  sorts before the others (a clock that went back), 21 can remain until
+  the next save (D40).
+- **No secrets, no identifiers required.** The note never needs a
+  password, key, token, MAC, IP, or hostname, and the `text` parameter's
+  description tells Muse never to include them. The core does not scan
+  for them: it cannot tell a secret or a device name from prose. Text
+  Muse does put in is saved and served as written, after sanitising.
+
+What SKILL.md tells Muse about the note
+- Write it after comparing the latest snapshot with the previous one (or
+  more), and pass both ids.
+- Order: overall health first, then APs by band, then exceptions that did
+  not move. No per-client rows. Name exceptions by category, for example
+  "two speakers from one vendor are very weak in both snapshots".
+- What-ifs stay honest. Negotiated rates are link rates, neither measured
+  throughput nor a minimum-speed guarantee. A
+  client's gain is capped by its AP's backhaul (`uplink_speed_mbps`, or
+  the mesh link for a wireless uplink). Summed upside is a sum of each
+  device's theoretical maximum, never a network-wide gain. Housesitter
+  covers WiFi radios only: don't estimate internet speed.
+- Say how many snapshots the note rests on.
+- Leave out passwords, keys, tokens, hostnames, MAC addresses, and IP addresses.
 
 ### 4.3 Modules
 
@@ -282,6 +344,44 @@ readable snapshots; `total` counts readable snapshots after deduplication.
 When files share a `collected_at`, only the newest file is shown and counted.
 If config or the store becomes unusable, the API returns 503 with
 `{"error": "dashboard data unavailable"}`.
+
+### 4.5 Change view (D44)
+
+The dashboard compares `unifi_wifi.previous` and `unifi_wifi.latest` in
+the browser. Both snapshots are already in the response. The view shows
+differences, counts, and the reference labels in SKILL.md. Muse's analysis
+appears in the note (§4.2.1).
+
+When a previous snapshot is available, the page shows:
+
+1. **Overall.** Before → after for WiFi clients, no-AP devices, APs online
+   out of all APs, warnings, clients per band, clients with recent retry
+   data, and controller version.
+2. **APs by band.** Match rows by AP id and band. Follow latest snapshot
+   order, then append APs found only in the previous snapshot in its order.
+   Within each AP, use the module's fixed band order. Show before → after
+   for every changed band field (module spec §4.1.1). Every row also
+   shows the AP's uptime in seconds, before → after, as a measurement.
+   Uptime grows between any two snapshots, so it never counts as a
+   change, and the page draws no conclusion from it, such as a restart.
+   If no band field changed, use one line. Mark bands found in only one
+   snapshot as new or gone.
+3. **What stayed.** Count matched clients by category, AP, vendor, and band:
+   signal below −75 dBm (very weak) in both snapshots, on 2.4 GHz in both,
+   or cumulative retry above 20% in both. When a client changes bands but
+   stays in a category, show the band pair. Use the latest AP name, or its id
+   if the name is missing. Group labels omit client names.
+
+Expand an AP-and-band row to see its clients from either snapshot and their
+before → after readings. Client rows are collapsed on load. With identifiers
+set to `none` (D24), the page says matching is off and shows only Overall.
+The module's `get` recomputes band records from radios and clients, including
+for snapshots saved before D45.
+
+Readings can jitter. The page shows every change (D44). When rounding
+would make two different values look the same, the comparison shows the
+original readings.
+A signal line can read “−71 → −76 dBm, now very weak.”
 
 ## 5. Server behaviour
 

@@ -64,6 +64,7 @@ class TestGenerate:
             "housesitter.demo_sensor.snapshot.json",
             "housesitter.describe.json",
             "housesitter.doctor.json",
+            "housesitter.note.json",
         ]
 
     def test_entry_shape(self, registry):

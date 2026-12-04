@@ -1000,6 +1000,36 @@ Recheck Wonder after the plan or quota changes.
   probe as the one core exception besides the dashboard listener.
 - **Status.** Approved by Jon on 2026-11-28. A two-way door.
 
+### D44. Dashboard change view and the Muse note (2026-11-27, 2026-12-04, Jon)
+
+- **Decision.** The page builds the change view in the browser from the
+  `previous` and `latest` snapshots the API already serves: Overall
+  first, then APs by band (D45 records), then counts of what stayed, with
+  client detail opening per AP and band (DASHBOARD §4.5). A new core
+  command, `housesitter.note`, saves Muse's written analysis in
+  Housesitter's own data directory, and the dashboard shows the newest
+  readable note (DASHBOARD §4.2, §4.2.1). The page shows every signal
+  change and hides none as jitter. The newest 20 notes are kept. "What
+  stayed" groups carry the AP name.
+- **Why.** On 2026-11-27 Jon allowed the backend to compute the
+  comparison, asked for client detail only on expanding a row, wanted a
+  Muse note explored, and kept the view to WiFi radios (no WAN). On
+  2026-12-04 Jon asked for simple output with no fields derivable from
+  data already served (D45). The API already sends both snapshots in
+  full, so a backend change object would only repeat them. With no
+  analysis on the server, D14 (the server is read-only and does no
+  analysis) and the unifi_wifi spec's "no `compare` command" stand.
+  Judgement goes only in the Muse note, which writes Housesitter's own
+  data and nothing upstream (hard rule 1). Hiding jitter would need a
+  threshold, which is judgement (hard rule 2). Jon accepted that a small
+  "what stayed" group on one AP can point to a single device, because the
+  AP is what he acts on. Note ids are checked by shape only, so a note may
+  name a snapshot that retention has since removed.
+- **Rejected.** A backend change object (it duplicates served data), a
+  Housesitter health score, Housesitter-computed what-ifs, WAN
+  measurement, a jitter threshold, and groups without the AP name.
+- **Status.** Approved by Jon on 2026-12-04. A two-way door.
+
 ### D45. AP band output keeps measurements and drops derived flags (2026-11-28, 2026-12-04, Jon)
 
 - **Decision.** On 2026-11-28, Jon kept `uptime_ratio_to_peers` and dropped

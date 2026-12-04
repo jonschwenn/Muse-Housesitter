@@ -54,87 +54,212 @@ function panel(title, cls = "") {
   n.append(el("h2", title));
   return n;
 }
-function changes(w) {
-  const old = new Map((w.previous?.clients || []).map((c) => [c.id, c]));
-  const current = new Map(w.latest.clients.map((c) => [c.id, c]));
-  const moved = [],
-    other = [],
-    gone = [];
-  for (const c of w.latest.clients) {
-    const p = old.get(c.id);
-    const row = { c, p };
-    if (!w.previous) continue;
-    if (!p || ["band", "ssid", "ap_id"].some((k) => c[k] !== p[k])) moved.push(row);
-    else if (["signal_dbm", "tx_rate_mbps", "rx_rate_mbps"].some((k) => c[k] !== p[k]))
-      other.push(row);
+const bands = ["2.4GHz", "5GHz", "6GHz", "unknown"];
+const bandName = (band) => band === "unknown" ? "Unknown band" : band.replace("GHz", " GHz");
+
+const bandFields = {
+  radio_count: ["Radios"],
+  state: ["Radio state"],
+  channel: ["Channel"],
+  channel_setting: ["Channel setting"],
+  width_mhz: ["Channel width", "MHz"],
+  tx_power_dbm: ["Transmit power", "dBm"],
+  tx_power_mode: ["Transmit power setting"],
+  channel_utilization_pct: ["Channel utilization", "%", F.utilizationText],
+  other_airtime_pct: ["Other airtime", "%", F.pct],
+  neighbour_scan: ["Neighbour scan"],
+  client_count: ["WiFi clients"],
+  client_count_reported: ["Controller client count"],
+  signal_clients_with_data: ["Clients with signal data"],
+  signal_median_dbm: ["Median signal", "dBm", F.signalText, F.signalLabel],
+  rate_basis: ["Rate basis"],
+  tx_rate_clients_with_data: ["Clients with AP-to-device rate data"],
+  tx_rate_median_mbps: ["Median AP-to-device rate", "Mbps", F.mbps],
+  rx_rate_clients_with_data: ["Clients with device-to-AP rate data"],
+  rx_rate_median_mbps: ["Median device-to-AP rate", "Mbps", F.mbps],
+  retry_clients_with_data: ["Clients with recent retry data"],
+  tx_retry_pct_recent_median: ["Median recent retry", "%", F.pct1],
+};
+const clientFields = {
+  band: ["Band"],
+  ap_name: ["AP"],
+  ap_id: ["AP ID"],
+  ssid: ["SSID"],
+  channel: ["Channel"],
+  wifi_standard: ["WiFi standard"],
+  wifi_standard_raw: ["Reported WiFi standard"],
+  signal_dbm: ["Signal", "dBm", F.signalText, F.signalLabel],
+  noise_dbm: ["Noise", "dBm"],
+  tx_rate_mbps: ["AP-to-device rate", "Mbps", F.mbps],
+  rx_rate_mbps: ["Device-to-AP rate", "Mbps", F.mbps],
+  satisfaction_pct: ["UniFi satisfaction", "%", F.pct],
+  tx_retry_pct_cumulative: ["Cumulative retry", "%", F.retryText],
+  tx_retry_pct_recent: ["Recent retry", "%", F.pct1],
+  connected_s: ["Connected", "s"],
+  idle_s: ["Idle", "s"],
+};
+function comparison([label, unit, format, reference], before, after) {
+  const display = (value, formatter = format || raw) => usable(value)
+    ? num(value, unit, formatter).replace(/^-/, "−")
+    : clean(value);
+  let p = display(before);
+  let c = display(after);
+  if (p === c && usable(before) && usable(after) && before !== after) {
+    p = display(before, raw);
+    c = display(after, raw);
   }
-  for (const c of old.values()) if (!current.has(c.id)) gone.push({ c, p: null, gone: true });
-  return { moved, other, gone, old };
+  const suffix = reference && usable(after) ? `, now ${reference(after)}` : "";
+  return add(el("div", null, "metric"),
+    el("small", label),
+    add(el("strong"), el("span", p, "before"), el("span", " → " + c + suffix)));
 }
-function metric(label, p, c, unit, fmt) {
-  const n = el("div", null, "metric");
-  add(n, el("small", label));
-  const strong = el("strong");
-  add(strong, el("span", num(p, "", fmt), "before"), el("span", " → "), el("span", num(c, unit, fmt)));
-  n.append(strong);
-  return n;
-}
-function changeRow(row) {
-  const { c, p, gone } = row;
-  const n = el("article", null, "change");
-  const head = el("div", null, "device-head");
-  add(
-    head,
-    el("h3", named(c)),
-    el(
-      "span",
-      gone
-        ? "GONE"
-        : !p
-          ? "NEW"
-          : c.band !== p.band
-            ? "BAND MOVED"
-            : c.ssid !== p.ssid
-              ? "SSID MOVED"
-              : c.ap_id !== p.ap_id
-                ? "AP MOVED"
-                : "READINGS CHANGED",
-      "tag",
-    ),
-  );
-  n.append(head);
-  n.append(el("div", c.id, "source"));
-  if (!p) {
-    n.append(
-      el("p", gone ? "Only in the before snapshot." : "Only in the after snapshot.", "route"),
-    );
-    return n;
+function compareFields(parent, fields, before, after, includeUnchanged = false) {
+  for (const [key, field] of Object.entries(fields)) {
+    if (includeUnchanged || (before?.[key] ?? null) !== (after?.[key] ?? null))
+      parent.append(comparison(field, before?.[key], after?.[key]));
   }
-  const route = [];
-  if (c.ssid !== p.ssid) route.push(`SSID: ${clean(p.ssid)} → ${clean(c.ssid)}`);
-  if (c.band !== p.band) route.push(`Band: ${clean(p.band)} → ${clean(c.band)}`);
-  if (c.ap_id !== p.ap_id)
-    route.push(`AP: ${clean(p.ap_name || p.ap_id)} → ${clean(c.ap_name || c.ap_id)}`);
-  n.append(
-    el("p", route.join(" · ") || `${clean(c.ap_name || c.ap_id)} · ${clean(c.band)}`, "route"),
-  );
-  add(
-    n,
-    add(
-      el("div", null, "metrics"),
-      metric("Signal", p.signal_dbm, c.signal_dbm, "dBm", F.signalText),
-      metric("Rate · AP → device", p.tx_rate_mbps, c.tx_rate_mbps, "Mbps", F.mbps),
-      metric("Rate · device → AP", p.rx_rate_mbps, c.rx_rate_mbps, "Mbps", F.mbps),
-    ),
-  );
-  n.append(
-    el(
-      "div",
-      `After signal: ${F.signalLabel(c.signal_dbm)}${c.band === p.band ? " · Still on " + clean(c.band) : ""}`,
-      "reference",
-    ),
-  );
-  return n;
+}
+function overallChanges(before, after) {
+  const overall = add(el("section"), el("h3", "Overall"));
+  const metrics = el("div", null, "metrics");
+  compareFields(metrics, {
+    client_count: ["WiFi clients"],
+    no_ap_client_count: ["No-AP devices"],
+  }, before.summary, after.summary, true);
+  const online = (s) => `${F.whole(s.summary.ap_online_count)} of ${F.whole(s.summary.ap_count)}`;
+  metrics.append(comparison(["APs online"], online(before), online(after)));
+  metrics.append(comparison(["Warnings"], before.warnings.length, after.warnings.length));
+  for (const band of bands) {
+    const count = (s) => list(s.summary.clients_by_band).find((b) => b.band === band)?.count;
+    metrics.append(comparison([`Clients · ${bandName(band)}`], count(before), count(after)));
+  }
+  const recent = (s) => s.clients.filter((c) => usable(c.tx_retry_pct_recent)).length;
+  metrics.append(comparison(["Clients with recent retry data"], recent(before), recent(after)));
+  metrics.append(comparison(["Controller version"],
+    before.source?.controller_version, after.source?.controller_version));
+  return add(overall, metrics);
+}
+const byId = (records) => new Map(records.map((record) => [record.id, record]));
+function clientsByAPBand(clients) {
+  const groups = new Map();
+  for (const client of clients) {
+    if (!groups.has(client.ap_id)) groups.set(client.ap_id, new Map());
+    const byBand = groups.get(client.ap_id);
+    if (!byBand.has(client.band)) byBand.set(client.band, []);
+    byBand.get(client.band).push(client.id);
+  }
+  return groups;
+}
+function clientChanges(title, ids, before, after) {
+  const details = add(el("details"), el("summary", title));
+  details.addEventListener("toggle", () => {
+    if (!details.open || details.children.length > 1) return;
+    for (const id of ids) {
+      const p = before.get(id);
+      const c = after.get(id);
+      const row = add(el("article", null, "change"), el("h4", named(c || p)));
+      if (!p || !c) row.append(el("p", p ? "Gone" : "New", "tag"));
+      const metrics = el("div", null, "metrics");
+      compareFields(metrics, clientFields, p, c, true);
+      details.append(add(row, metrics));
+    }
+  });
+  return details;
+}
+function apBandChanges(before, after, oldClients, newClients) {
+  const section = add(el("section"), el("h3", "APs by band"));
+  const oldAPs = byId(before.aps);
+  const newAPs = byId(after.aps);
+  const oldGroups = clientsByAPBand(before.clients);
+  const newGroups = clientsByAPBand(after.clients);
+  for (const id of new Set([...newAPs.keys(), ...oldAPs.keys()])) {
+    const p = oldAPs.get(id);
+    const c = newAPs.get(id);
+    for (const band of bands) {
+      const previous = p?.bands.find((entry) => entry.band === band);
+      const latest = c?.bands.find((entry) => entry.band === band);
+      if (!previous && !latest) continue;
+      const title = `${clean(named(c || p))} · ${bandName(band)}`;
+      const row = add(el("article", null, "change"), el("h4", title));
+      if (!previous || !latest) row.append(el("span", latest ? "New band" : "Gone band", "tag"));
+      const metrics = el("div", null, "metrics");
+      compareFields(metrics, bandFields, previous, latest);
+      // Uptime grows between any two snapshots, so it is shown as a
+      // measurement on every row and never counts as a band change. The
+      // page draws no conclusion from it (DASHBOARD §4.5).
+      const uptime = el(
+        "p",
+        `AP uptime ${num(p?.uptime_s, "s", raw)} → ${num(c?.uptime_s, "s", raw)}`,
+        "muted",
+      );
+      const ids = new Set([
+        ...(newGroups.get(id)?.get(band) || []),
+        ...(oldGroups.get(id)?.get(band) || []),
+      ]);
+      if (metrics.childElementCount) row.append(metrics);
+      const count = `${ids.size} ${ids.size === 1 ? "client" : "clients"}`;
+      if (!metrics.childElementCount && previous && latest) {
+        const unchanged = title + " · No band changes";
+        row.replaceChildren(ids.size
+          ? clientChanges(`${unchanged} · ${count}`, ids, oldClients, newClients)
+          : el("h4", unchanged));
+        row.append(uptime);
+      } else {
+        row.append(uptime);
+        if (ids.size) row.append(clientChanges(count, ids, oldClients, newClients));
+      }
+      section.append(row);
+    }
+  }
+  if (section.children.length === 1) section.append(el("p", "No AP bands in either snapshot."));
+  return section;
+}
+function whatStayed(before, after, aps) {
+  const latestAPs = byId(aps);
+  const section = add(el("section"), el("h3", "What stayed"));
+  for (const [label, matches] of [
+    ["Very weak signal (below −75 dBm)", (c) => F.signalLabel(c.signal_dbm) === "very weak"],
+    ["On 2.4 GHz", (c) => c.band === "2.4GHz"],
+    ["Cumulative retry above 20%", (c) => F.retryLabel(c.tx_retry_pct_cumulative) === "high"],
+  ]) {
+    const groups = new Map();
+    for (const [id, c] of after) {
+      const p = before.get(id);
+      if (!p || !matches(p) || !matches(c)) continue;
+      const band = p.band === c.band
+        ? bandName(c.band)
+        : `${bandName(p.band)} → ${bandName(c.band)}`;
+      const vendor = clean(c.vendor);
+      const group = JSON.stringify([c.ap_id, vendor, band]);
+      groups.set(group, (groups.get(group) || 0) + 1);
+    }
+    section.append(el("h4", label));
+    if (!groups.size) {
+      section.append(el("p", "0 clients"));
+      continue;
+    }
+    const counts = el("ul");
+    for (const [group, count] of groups) {
+      const [apId, vendor, band] = JSON.parse(group);
+      const ap = clean(latestAPs.get(apId)?.name ?? apId ?? "Unknown AP");
+      counts.append(el("li", `${count} · ${ap} · ${vendor} · ${band}`));
+    }
+    section.append(counts);
+  }
+  return section;
+}
+function changePanel(w) {
+  const section = panel("What changed", "change-view");
+  const { previous, latest } = w;
+  if (!previous)
+    return add(section, el("p", "A second saved snapshot enables comparison.", "muted"));
+  section.append(overallChanges(previous, latest));
+  if (idsHidden(previous) || idsHidden(latest))
+    return add(section, el("p", "Matching is off because identifiers are hidden."));
+  const oldClients = byId(previous.clients);
+  const newClients = byId(latest.clients);
+  return add(section, apBandChanges(previous, latest, oldClients, newClients),
+    whatStayed(oldClients, newClients, latest.aps));
 }
 // Upstream data is untrusted (AGENTS rule 8). Coerce every list the page
 // iterates to an array and drop non-object records, so one null or wrong type
@@ -148,7 +273,7 @@ function snapshot(v) {
     ...s,
     warnings: Array.isArray(s.warnings) ? s.warnings : [],
     clients: list(s.clients),
-    aps: list(s.aps).map((a) => ({ ...a, radios: list(a.radios) })),
+    aps: list(s.aps).map((a) => ({ ...a, radios: list(a.radios), bands: list(a.bands) })),
   };
 }
 function normalise(d) {
@@ -244,86 +369,8 @@ function render(d) {
       snapshots.append(n);
     }
     frag.append(snapshots);
-    const diff = changes(w);
-    const stats = el("div", null, "stats");
-    for (const [value, label] of [
-      [diff.moved.filter((r) => r.p).length, "devices moved"],
-      [diff.moved.filter((r) => !r.p).length, "new"],
-      [diff.gone.length, "gone"],
-      [w.latest.summary.client_count, "current devices"],
-      [w.latest.summary.ap_count, "access points"],
-    ])
-      stats.append(add(el("div", null, "stat"), el("strong", F.whole(value)), el("span", label)));
-    frag.append(stats);
     const grid = el("div", null, "primary-grid");
-    const left = el("div");
-    const changePanel = panel("01 / What changed");
-    if (!w.previous)
-      changePanel.append(
-        el("p", "One saved moment so far. There is no before snapshot to compare.", "muted"),
-      );
-    else if (!diff.moved.length && !diff.other.length && !diff.gone.length)
-      changePanel.append(
-        el("p", "No device moves or signal / rate changes between these snapshots."),
-      );
-    for (const r of [...diff.moved, ...diff.gone]) changePanel.append(changeRow(r));
-    if (diff.other.length) {
-      const details = el("details");
-      details.append(
-        el("summary", `${F.whole(diff.other.length)} more devices with signal or rate changes`),
-      );
-      for (const r of diff.other) details.append(changeRow(r));
-      changePanel.append(details);
-    }
-    changePanel.append(
-      el(
-        "p",
-        "Matched by device ID. New and gone private-address devices could be the same device.",
-        "aside-note",
-      ),
-    );
-    left.append(changePanel);
-    grid.append(left);
-    const aside = el("aside");
-    const still = panel("What stayed");
-    const stable = w.latest.clients.filter((c) => {
-      const p = diff.old.get(c.id);
-      return (
-        p &&
-        ((c.band === "2.4GHz" && p.band === c.band) ||
-          (F.signalLabel(c.signal_dbm) === "very weak" && F.signalLabel(p.signal_dbm) === "very weak"))
-      );
-    });
-    for (const c of stable) {
-      const n = el("div", null, "still");
-      add(
-        n,
-        el("strong", named(c)),
-        el("div", `${num(c.signal_dbm, "dBm", F.signalText)} · ${F.signalLabel(c.signal_dbm)}`),
-        el(
-          "div",
-          diff.old.get(c.id).band === c.band
-            ? `Still on ${clean(c.band)}`
-            : `Now on ${clean(c.band)}`,
-          "muted",
-        ),
-      );
-      still.append(n);
-    }
-    if (!stable.length)
-      still.append(
-        el(
-          "p",
-          w.previous
-            ? "No devices stayed in the very weak range or on 2.4 GHz."
-            : "Waiting for a comparison.",
-          "muted",
-        ),
-      );
-    still.append(el("p", "Reference labels describe readings, not a diagnosis.", "aside-note"));
-    aside.append(still);
-    aside.append(notePanel(d));
-    grid.append(aside);
+    grid.append(changePanel(w), add(el("aside"), notePanel(d)));
     frag.append(grid);
     const history = panel("02 / Saved moments");
     history.append(
@@ -511,26 +558,23 @@ function apClients(clients) {
   }
   return list;
 }
+function noteText(value) {
+  if (typeof value !== "string") return "Unknown";
+  return Array.from(value.replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, (c) => c === "\n" ? c : ""))
+    .slice(0, 2000).join("");
+}
+function noteTime(d) {
+  const note = d.muse_note;
+  const latestId = note.about?.latest_id;
+  const older = latestId != null && latestId !== d.unifi_wifi?.latest.id;
+  return time(note.written_at) + (older ? " · about older data" : "");
+}
 function notePanel(d) {
-  const n = panel("A note from Muse", "note");
-  add(
-    n,
-    el("div", "MUSE’S WORDS · PLANNED FIELD", "eyebrow"),
-    el(
-      "p",
-      d.muse_note
-        ? clean(d.muse_note.text, 2000)
-        : "Room for Muse’s next written summary. No note has been saved.",
-    ),
-    el(
-      "div",
-      d.muse_note
-        ? time(d.muse_note.written_at)
-        : "Housesitter presents the measurements. Muse interprets them.",
-      "aside-note",
-    ),
-  );
-  return n;
+  const n = panel("Muse’s analysis", "note");
+  if (!d.muse_note) return add(n, el("p", "No note has been saved."));
+  const body = el("p");
+  body.textContent = noteText(d.muse_note.text);
+  return add(n, body, el("div", noteTime(d), "aside-note"));
 }
 function clientPanel(s) {
   const n = panel("04 / All current devices");
@@ -698,16 +742,17 @@ function fitInk() {
       parseFloat(style.borderBottomWidth);
     if (node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().height <= height + 1)
       continue;
+    const characters = Array.from(full);
     let lo = 0,
-      hi = full.length;
+      hi = characters.length;
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
-      node.textContent = full.slice(0, mid).trimEnd() + "…";
+      node.textContent = characters.slice(0, mid).join("").trimEnd() + "…";
       if (node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().height <= height + 1)
         lo = mid;
       else hi = mid - 1;
     }
-    node.textContent = full.slice(0, lo).trimEnd() + "…";
+    node.textContent = characters.slice(0, lo).join("").trimEnd() + "…";
   }
 }
 function inkText(tag, text, cls, lines = 1) {
@@ -821,14 +866,12 @@ function renderInkPage(frag, d, w, module) {
       ),
     );
   }
-  frag.append(
-    inkText(
-      "p",
-      "Muse: " + (d.muse_note ? clean(d.muse_note.text, 2000) : "No written summary saved."),
-      "ink-note",
-      module?.status === "error" && w?.latest.warnings.length ? 1 : 2,
-    ),
-  );
+  const note = inkText("p", null, "ink-note",
+    module?.status === "error" && w?.latest.warnings.length ? 1 : 2);
+  note.textContent = d.muse_note
+    ? `Muse’s analysis · ${noteTime(d)} · ${noteText(d.muse_note.text)}`
+    : "Muse’s analysis · No note has been saved.";
+  frag.append(note);
   frag.append(
     el(
       "p",
