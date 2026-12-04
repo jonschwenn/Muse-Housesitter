@@ -1,10 +1,13 @@
-"""Built-in core commands: ``housesitter.describe`` and ``housesitter.doctor``.
+"""Built-in core commands: ``housesitter.describe``, ``housesitter.doctor``,
+and ``housesitter.note``.
 
 These run through the same runner pipeline as module commands (params,
-context, fields, budget, envelope). They gather only Housesitter's own
-state; ``doctor`` additionally runs each enabled module's read-only
-``Module.check`` when asked. Neither ever fails because of what it
-finds: findings are data, always ``ok: true``.
+context, fields, budget, envelope). ``describe`` and ``doctor`` gather
+only Housesitter's own state; ``doctor`` additionally runs each enabled
+module's read-only ``Module.check`` when asked. Neither ever fails
+because of what it finds: findings are data, always ``ok: true``.
+``note`` saves a Muse-written note in Housesitter's own data directory
+(docs/DASHBOARD.md §4.2.1). It never contacts anything upstream.
 """
 
 from __future__ import annotations
@@ -147,6 +150,36 @@ DOCTOR_FIELDS = (
     sdk.Field("data.problems", "integer"),
 )
 
+# The Muse note (docs/DASHBOARD.md §4.2.1). Notes live in Housesitter's
+# own store; the ids a note is about name saved snapshots of this source.
+NOTE_STORE = "housesitter"
+NOTE_KIND = "note"
+NOTE_RETENTION = 20
+NOTE_SNAPSHOT_KIND = "snapshot"
+# Raw input bound, before sanitising; the 2,000-character limit applies
+# to the sanitised text.
+NOTE_RAW_MAX_LEN = 8000
+
+
+
+def is_snapshot_id(value: Any) -> bool:
+    """True for an ASCII store id of kind ``snapshot``.
+
+    Shape only: a note may name a snapshot that was since pruned. The
+    store's id pattern alone would also accept non-ASCII digits.
+    """
+    return (
+        isinstance(value, str)
+        and value.isascii()
+        and _store._id_kind(value) == NOTE_SNAPSHOT_KIND
+    )
+
+
+NOTE_FIELDS = (
+    sdk.Field("data.id", "string"),
+    sdk.Field("data.written_at", "string"),
+)
+
 CORE_COMMANDS: Mapping[str, sdk.Command] = {
     "describe": sdk.Command(
         name="describe",
@@ -180,6 +213,40 @@ CORE_COMMANDS: Mapping[str, sdk.Command] = {
         },
         fields=DOCTOR_FIELDS,
         timeout_ms=60_000,
+    ),
+    "note": sdk.Command(
+        name="note",
+        handler="note",
+        description=(
+            "Save Muse's written analysis for the dashboard to show. "
+            "Plain text; control characters are removed. Writes only "
+            "Housesitter's own data directory, keeps the newest 20 notes, "
+            "and never contacts or changes any device."
+        ),
+        required={
+            "text": sdk.Param(
+                "string",
+                "The note: plain text, at most 2,000 characters after "
+                "control characters are removed. Never include passwords, "
+                "keys, tokens, hostnames, or MAC or IP addresses.",
+                max_len=NOTE_RAW_MAX_LEN,
+            ),
+        },
+        optional={
+            "latest_id": sdk.Param(
+                "string",
+                "Id of the newest unifi_wifi snapshot the note discusses, "
+                "as returned by the snapshot command.",
+                max_len=64,
+            ),
+            "previous_id": sdk.Param(
+                "string",
+                "Id of the older unifi_wifi snapshot it was compared with.",
+                max_len=64,
+            ),
+        },
+        fields=NOTE_FIELDS,
+        timeout_ms=10_000,
     ),
 }
 
@@ -369,6 +436,51 @@ class CoreCommands:
             data={"modules": modules, "core_commands": core_commands},
             warnings=warnings,
         )
+
+    # -- note ------------------------------------------------------------
+
+    def note(
+        self, ctx: sdk.Context, params: Mapping[str, Any]
+    ) -> sdk.Result:
+        """Save one Muse note in Housesitter's own store (DASHBOARD §4.2.1)."""
+        text = _envelope.sanitize_note(params.get("text"))
+        if not text:
+            raise sdk.CommandError(
+                "bad_params", "text is empty after removing control characters"
+            )
+        if len(text) > _envelope.NOTE_MAX_LEN:
+            raise sdk.CommandError(
+                "bad_params",
+                f"text is longer than {_envelope.NOTE_MAX_LEN} characters "
+                "after removing control characters",
+            )
+        about: dict = {}
+        for key in ("latest_id", "previous_id"):
+            value = params.get(key)
+            if value is not None and not is_snapshot_id(value):
+                # Never echo the value: it came from the caller.
+                raise sdk.CommandError(
+                    "bad_params", f"{key} is not a unifi_wifi snapshot id"
+                )
+            about[key] = value
+        # One clock reading for both the stored id and written_at.
+        moment = ctx.now()
+        # Fixed-width by hand, as the store does: strftime does not
+        # zero-pad years below 1000 on every platform.
+        written_at = (
+            f"{moment.year:04d}-{moment.month:02d}-{moment.day:02d}"
+            f"T{moment.hour:02d}:{moment.minute:02d}:{moment.second:02d}Z"
+        )
+        notes = _store.FileStore(
+            NOTE_STORE,
+            env=self._env,
+            retention=NOTE_RETENTION,
+            clock=lambda: moment,
+        )
+        note_id = notes.save(
+            NOTE_KIND, {"written_at": written_at, "text": text, "about": about}
+        )
+        return sdk.Result(data={"id": note_id, "written_at": written_at})
 
     # -- doctor ----------------------------------------------------------
 

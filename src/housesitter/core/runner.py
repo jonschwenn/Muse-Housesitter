@@ -167,7 +167,15 @@ def validate_params(command: sdk.Command, raw: Mapping[str, Any]) -> dict:
         raise sdk.CommandError("bad_params", "params must be a JSON object")
     for key in raw:
         if key not in command.required and key not in command.optional:
-            raise sdk.CommandError("bad_params", f"unknown parameter {key!r}")
+            # The key comes from the caller and may be anything, even a
+            # pasted secret: never echo it. Name the declared params instead.
+            accepted = sorted([*command.required, *command.optional])
+            raise sdk.CommandError(
+                "bad_params",
+                "unknown parameter; accepted: " + ", ".join(accepted)
+                if accepted
+                else "unknown parameter; this command takes none",
+            )
     params: dict[str, Any] = {}
     for name, param in command.required.items():
         if name not in raw or raw[name] is None:
@@ -956,7 +964,11 @@ def run_command(
     stream = log_stream if log_stream is not None else sys.stderr
     t_start = clock()
 
-    is_core = full_name in ("housesitter.describe", "housesitter.doctor")
+    is_core = (
+        isinstance(full_name, str)
+        and full_name.startswith("housesitter.")
+        and full_name[len("housesitter."):] in _builtins.CORE_COMMANDS
+    )
     if is_core:
         module_id = "housesitter"
         command = _builtins.CORE_COMMANDS[full_name.split(".")[-1]]

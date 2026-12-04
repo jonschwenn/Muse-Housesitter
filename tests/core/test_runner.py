@@ -161,7 +161,7 @@ class TestParams:
     @pytest.mark.parametrize(
         "raw, fragment",
         [
-            ({"count": 1, "bogus": 2}, "unknown parameter 'bogus'"),
+            ({"count": 1, "bogus": 2}, "unknown parameter; accepted: "),
             ({}, "is a required parameter"),
             ({"count": None}, "is a required parameter"),
             ({"count": True}, "must be integer"),
@@ -183,6 +183,19 @@ class TestParams:
         outcome, _ = run(make_probe_module(), "housesitter.demo_sensor.probe", raw, tmp_path)
         line = failed(outcome, "bad_params")
         assert fragment in line
+
+    @pytest.mark.parametrize(
+        "key", ["x PLANTED-SECRET-key\x1b[0m", "planted_secret_2026", "bogus"]
+    )
+    def test_unknown_key_never_echoed(self, tmp_path, key):
+        outcome, _ = run(
+            make_probe_module(), "housesitter.demo_sensor.probe",
+            {"count": 1, key: 2}, tmp_path,
+        )
+        line = failed(outcome, "bad_params")
+        assert key not in line
+        assert key not in json.dumps(outcome.envelope, ensure_ascii=False)
+        assert key not in outcome.error_reason
 
     def test_nan_is_not_a_number(self, tmp_path):
         outcome, _ = run(

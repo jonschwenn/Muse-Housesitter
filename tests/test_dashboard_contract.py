@@ -47,7 +47,8 @@ KEYS = {
     "module": {"id", "title", "version", "status", "last_success_at", "last_attempt_at",
                "last_error"},
     "error": {"code", "message"},
-    "note": {"text", "written_at"},
+    "note": {"text", "written_at", "about"},
+    "note_about": {"latest_id", "previous_id"},
     "unifi_wifi": {"snapshots", "latest", "previous"},
     "snapshots": {"total", "recent"},
     "history": {"id", "collected_at", "label", "ap_count", "client_count", "clients_by_band"},
@@ -208,7 +209,15 @@ def check_view(view, realistic=True):
         if module["last_error"] is not None:
             keys(module["last_error"], "error")
     if view["muse_note"] is not None:
-        keys(view["muse_note"], "note")
+        note = view["muse_note"]
+        keys(note, "note")
+        assert isinstance(note["text"], str) and 1 <= len(note["text"]) <= 2000
+        assert isinstance(note["written_at"], str)
+        keys(note["about"], "note_about")
+        for value in note["about"].values():
+            assert value is None or (
+                isinstance(value, str) and value.startswith("snapshot_")
+            )
     unifi = view["unifi_wifi"]
     if unifi is None:
         return

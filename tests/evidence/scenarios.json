@@ -4,7 +4,9 @@
     "saved",
     "more.params.id",
     "data.modules.tls.port",
-    "data.modules.tls.fingerprint_sha256"
+    "data.modules.tls.fingerprint_sha256",
+    "data.id",
+    "data.written_at"
   ],
   "scenarios": [
     {
@@ -63,6 +65,11 @@
       "title": "Invoke with a wrongly typed param",
       "argv": ["invoke", "housesitter.doctor", "--params", "{\"check\": \"yes\"}"],
       "expect_exit": 1
+    },
+    {
+      "id": "note",
+      "title": "Save a Muse note",
+      "argv": ["invoke", "housesitter.note", "--params", "{\"text\": \"Overall: steady since yesterday.\\nKitchen 5 GHz: same channel, two more clients.\", \"latest_id\": \"snapshot_20261109T150000Z_b2c3\"}"]
     },
     {
       "id": "invoke-unifi-wifi-snapshot",

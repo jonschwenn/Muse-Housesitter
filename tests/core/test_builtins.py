@@ -85,7 +85,9 @@ class TestDescribe:
         assert command["required"] == []
         assert command["optional"] == []
         names = [item["name"] for item in result.data["core_commands"]]
-        assert names == ["housesitter.describe", "housesitter.doctor"]
+        assert names == [
+            "housesitter.describe", "housesitter.doctor", "housesitter.note"
+        ]
         assert any("SKILL.md for demo_sensor is missing" in w for w in result.warnings)
 
     def test_command_params_are_sorted_lists(self, tmp_path):
@@ -215,12 +217,13 @@ class TestDoctor:
         assert [item["name"] for item in data["dropins"]["files"]] == [
             "housesitter.describe.json",
             "housesitter.doctor.json",
+            "housesitter.note.json",
         ]
         assert all(item["installed"] is False for item in data["dropins"]["files"])
         assert data["sudo"] == {"in_sudo_group": False}
         assert data["modules"] == []
-        # Only the two uninstalled drop-ins count.
-        assert data["problems"] == 2
+        # Only the three uninstalled drop-ins count.
+        assert data["problems"] == 3
 
     def test_clean_setup(self, tmp_path):
         config_path = tmp_path / ".config" / "housesitter" / "config.json"
@@ -267,7 +270,8 @@ class TestDoctor:
         }
         by_name = {item["name"]: item for item in data["dropins"]["files"]}
         assert set(by_name) == {
-            "housesitter.describe.json", "housesitter.doctor.json"
+            "housesitter.describe.json", "housesitter.doctor.json",
+            "housesitter.note.json",
         }
         assert by_name["housesitter.describe.json"]["matches"] is True
         assert by_name["housesitter.describe.json"]["problem"] == (
@@ -277,8 +281,13 @@ class TestDoctor:
         assert by_name["housesitter.doctor.json"]["problem"] == (
             "does not match the generated drop-in"
         )
+        # Written by the test user, so not root-owned: a third problem.
+        assert by_name["housesitter.note.json"]["matches"] is True
+        assert by_name["housesitter.note.json"]["problem"] == (
+            "installed but not root-owned with mode 644"
+        )
         assert data["sudo"] == {"in_sudo_group": True}
-        assert data["problems"] == 2
+        assert data["problems"] == 3
 
     def test_oversized_dropin_file_reported(self, tmp_path):
         commands_dir = tmp_path / "commands.d"
@@ -363,8 +372,8 @@ class TestDoctor:
         assert entry["problem"] is None
         assert entry["check"][:2] == ["first", "y" * 200]
         assert len(entry["check"]) == 20
-        # Fresh-home findings: only the three uninstalled drop-ins.
-        assert result.data["problems"] == 3
+        # Fresh-home findings: only the four uninstalled drop-ins.
+        assert result.data["problems"] == 4
 
     def test_module_check_failure_maps_code_only(self, tmp_path):
         from housesitter import sdk as sdk_mod

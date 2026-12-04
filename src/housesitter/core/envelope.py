@@ -80,6 +80,31 @@ def sanitize_text(value: Any, max_len: int = MAX_TEXT_LEN) -> Any:
     return _WS_RE.sub(" ", cleaned).strip()[:max_len].strip()
 
 
+# The Muse note (DASHBOARD §4.2.1): longer than other text, and keeps lines.
+NOTE_MAX_LEN = 2000
+_NOTE_BREAK_RE = re.compile(r"\r\n|[\r\u2028\u2029]")
+
+
+def sanitize_note(value: Any) -> str | None:
+    """Sanitise Muse-written note text (DASHBOARD §4.2.1, rule 8).
+
+    Non-strings give ``None``. Otherwise: turn CRLF, CR, and Unicode line
+    and paragraph separators into newlines and tabs into spaces, drop
+    every other character in categories ``Cc``, ``Cf``, and ``Cs``, strip
+    each line, and strip blank lines at both ends. Never caps: callers
+    refuse or skip text over :data:`NOTE_MAX_LEN` instead of cutting it.
+    """
+    if not isinstance(value, str):
+        return None
+    text = _NOTE_BREAK_RE.sub("\n", value).replace("\t", " ")
+    kept = "".join(
+        char
+        for char in text
+        if char == "\n" or unicodedata.category(char) not in ("Cc", "Cf", "Cs")
+    )
+    return "\n".join(line.strip() for line in kept.split("\n")).strip("\n")
+
+
 def sanitize_label(value: Any) -> Any:
     """Sanitise owner-supplied free text (§7): same rules, 200 characters."""
     return sanitize_text(value, MAX_LABEL_LEN)

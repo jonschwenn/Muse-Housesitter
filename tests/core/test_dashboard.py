@@ -644,3 +644,136 @@ def test_live_identifiers_none_strips_ids(tmp_path):
     # D24: the keys stay, with null values, so the exact key sets hold.
     check_view(view, realistic=False)
     assert ids_hidden(view["unifi_wifi"]["latest"])
+
+
+# -- the Muse note (DASHBOARD §4.2, §4.2.1) -----------------------------------
+
+
+def write_note(home: Path, note_id: str, body: object) -> None:
+    root = home / ".local" / "share" / "housesitter"
+    folder = root / "housesitter"
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    root.chmod(0o700)
+    text = body if isinstance(body, str) else json.dumps(body)
+    (folder / (note_id + ".json")).write_text(text)
+
+
+NOTE_OLD = "note_20261109T150500Z_0a0a"
+NOTE_NEW = "note_20261109T160500Z_0b0b"
+
+
+class TestMuseNote:
+    def test_none_without_notes_and_creates_nothing(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        assert view_for(tmp_path)["muse_note"] is None
+        assert not (tmp_path / ".local" / "share" / "housesitter" / "housesitter").exists()
+
+    def test_newest_note_served(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        write_note(tmp_path, NOTE_OLD, {
+            "written_at": "2026-11-09T15:05:00Z", "text": "older",
+            "about": {"latest_id": None, "previous_id": None},
+        })
+        write_note(tmp_path, NOTE_NEW, {
+            "written_at": "2026-11-09T16:05:00Z", "text": "Overall\nsteady",
+            "about": {
+                "latest_id": "snapshot_20261109T150000Z_b2c3",
+                "previous_id": "snapshot_20261108T150000Z_a1b2",
+            },
+        })
+        assert view_for(tmp_path)["muse_note"] == {
+            "text": "Overall\nsteady",
+            "written_at": "2026-11-09T16:05:00Z",
+            "about": {
+                "latest_id": "snapshot_20261109T150000Z_b2c3",
+                "previous_id": "snapshot_20261108T150000Z_a1b2",
+            },
+        }
+
+    def test_unreadable_newest_falls_back(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        write_note(tmp_path, NOTE_OLD, {
+            "written_at": "2026-11-09T15:05:00Z", "text": "older", "about": {},
+        })
+        for bad in ("{not json", "[]", json.dumps({"text": 5}),
+                    json.dumps({"written_at": "yesterday", "text": "x"}),
+                    json.dumps({"written_at": "2026-11-09T16:05:00Z",
+                                "text": "​\x00"}),
+                    json.dumps({"written_at": "2026-11-09T16:05:00Z",
+                                "text": "y" * 2001}),
+                    # Shape-correct but impossible, and non-ASCII digits.
+                    json.dumps({"written_at": "2026-19-40T25:00:00Z", "text": "x"}),
+                    json.dumps({"written_at": "\u0662026-11-09T16:05:00Z",
+                                "text": "x"}),
+                    # Too deep to parse: RecursionError, not a crash or null.
+                    "[" * 30_000 + "]" * 30_000,  # 60,000 bytes: under the cap
+                    # Over the note byte cap: skipped unread.
+                    json.dumps({"written_at": "2026-11-09T16:05:00Z",
+                                "text": "z" * 70_000}),
+                    # Huge raw text: refused before sanitising.
+                    json.dumps({"written_at": "2026-11-09T16:05:00Z",
+                                "text": "\u200b" * 8001})):
+            write_note(tmp_path, NOTE_NEW, bad)
+            clear_cache()
+            assert view_for(tmp_path)["muse_note"] == {
+                "text": "older",
+                "written_at": "2026-11-09T15:05:00Z",
+                "about": {"latest_id": None, "previous_id": None},
+            }, bad
+
+    def test_tampered_note_is_sanitised_again(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        write_note(tmp_path, NOTE_NEW, {
+            "written_at": "2026-11-09T16:05:00Z",
+            "text": "\x1b[2Jok‮\r\nnext\t line ",
+            "about": {"latest_id": "../../etc/passwd",
+                      "previous_id": "note_20261109T150500Z_0a0a"},
+        })
+        assert view_for(tmp_path)["muse_note"] == {
+            "text": "[2Jok\nnext  line",  # tab -> space; ends stripped only
+            "written_at": "2026-11-09T16:05:00Z",
+            "about": {"latest_id": None, "previous_id": None},
+        }
+
+    def test_unusable_notes_dir_is_none_not_503(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        root = tmp_path / ".local" / "share" / "housesitter"
+        root.mkdir(parents=True, mode=0o700)
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+        (root / "housesitter").symlink_to(elsewhere)
+        assert view_for(tmp_path)["muse_note"] is None
+
+    def test_live_note_passes_the_contract(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        write_note(tmp_path, NOTE_NEW, {
+            "written_at": "2026-11-09T16:05:00Z", "text": "Overall\nsteady",
+            "about": {"latest_id": "snapshot_20261109T150000Z_b2c3",
+                      "previous_id": None},
+        })
+        view = view_for(tmp_path)
+        assert view["muse_note"]["about"] == {
+            "latest_id": "snapshot_20261109T150000Z_b2c3", "previous_id": None,
+        }
+        check_view(view)
+
+    def test_damaged_files_never_hide_an_older_note(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        write_note(tmp_path, NOTE_OLD, {
+            "written_at": "2026-11-09T15:05:00Z", "text": "older", "about": None,
+        })
+        # 24 newer damaged notes: the valid one is the 25th tried.
+        for minute in range(24):
+            write_note(tmp_path, f"note_20261109T16{minute:02d}00Z_0c0c", "{bad")
+        assert view_for(tmp_path)["muse_note"]["text"] == "older"
+        # One more damaged note pushes it past the 25 tried: null.
+        write_note(tmp_path, "note_20261109T170000Z_0c0c", "{bad")
+        clear_cache()
+        assert view_for(tmp_path)["muse_note"] is None
+
+    def test_year_below_1000_round_trips(self, tmp_path):
+        seed.write_test_config(tmp_path, server_port=1)
+        write_note(tmp_path, "note_09990101T000000Z_0d0d", {
+            "written_at": "0999-01-01T00:00:00Z", "text": "early", "about": {},
+        })
+        assert view_for(tmp_path)["muse_note"]["written_at"] == "0999-01-01T00:00:00Z"

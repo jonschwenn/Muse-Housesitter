@@ -2078,6 +2078,8 @@ class TestProductionSubcommandMatrix:
             "Check Housesitter's own setup: config file, secret files, "
             "data directory, installed drop-in files, and the account's "
             "sudo group\n"
+            "housesitter.note\tcore\t"
+            "Save Muse's written analysis for the dashboard to show\n"
             "housesitter.stdio_probe.probe\tenabled\t"
             "Read a probe value from the test sensor\n"
         )
@@ -2104,6 +2106,14 @@ class TestProductionSubcommandMatrix:
                         "Check Housesitter's own setup: config file, "
                         "secret files, data directory, installed "
                         "drop-in files, and the account's sudo group"
+                    ),
+                },
+                {
+                    "name": "housesitter.note",
+                    "status": "core",
+                    "description": (
+                        "Save Muse's written analysis for the dashboard "
+                        "to show"
                     ),
                 },
                 {
@@ -2476,7 +2486,9 @@ class TestDescribeDoctorMatrix:
         ]
         assert body["warnings"] == ["SKILL.md for stdio_probe is missing"]
         names = [item["name"] for item in body["data"]["core_commands"]]
-        assert names == ["housesitter.describe", "housesitter.doctor"]
+        assert names == [
+            "housesitter.describe", "housesitter.doctor", "housesitter.note"
+        ]
 
     def test_doctor_success(self, tmp_path):
         proc = run_helper(tmp_path, "quiet", cmd="doctor")

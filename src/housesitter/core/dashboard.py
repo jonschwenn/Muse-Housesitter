@@ -17,10 +17,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 from housesitter import __version__, sdk
+from housesitter.core import builtins as _builtins
 from housesitter.core import envelope as _envelope
 from housesitter.core import runner as _runner
 from housesitter.core.context import ModuleContext
 from housesitter.core.store import FileStore, StoreError
+from housesitter.core.store import _id_kind as _store_id_kind
 
 SCHEMA = "housesitter.dashboard/1"
 
@@ -275,6 +277,96 @@ def _list_all(data_store: FileStore, kind: str) -> tuple[list, int]:
     return ids, total
 
 
+# Notes tried, newest first, before giving up: retention keeps 20, so more
+# than this means tampering. A note file over this many bytes is skipped
+# unread (2,000 characters JSON-escaped fit easily).
+_MAX_NOTES_SCANNED = 25
+_MAX_NOTE_BYTES = 64 * 1024
+
+
+def _is_utc_stamp(value: Any) -> bool:
+    """An ASCII ``YYYY-MM-DDTHH:MM:SSZ`` that names a real moment."""
+    if (
+        not isinstance(value, str)
+        or not value.isascii()
+        or sdk._STORE_COLLECTED_AT_RE.fullmatch(value) is None
+    ):
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
+def _note_from(saved: Any) -> dict | None:
+    """The served note for one saved object, or None when unusable."""
+    if not isinstance(saved, dict):
+        return None
+    raw = saved.get("text")
+    # The raw bound first, so a huge tampered value is never sanitised.
+    if not isinstance(raw, str) or len(raw) > _builtins.NOTE_RAW_MAX_LEN:
+        return None
+    text = _envelope.sanitize_note(raw)
+    written_at = saved.get("written_at")
+    if not text or len(text) > _envelope.NOTE_MAX_LEN or not _is_utc_stamp(written_at):
+        return None
+    about = saved.get("about")
+    if not isinstance(about, dict):
+        about = {}
+    return {
+        "text": text,
+        "written_at": written_at,
+        "about": {
+            key: about.get(key) if _builtins.is_snapshot_id(about.get(key)) else None
+            for key in ("latest_id", "previous_id")
+        },
+    }
+
+
+def _read_note(env: Mapping[str, str] | None) -> dict | None:
+    """The newest readable Muse note, or None (DASHBOARD §4.2, §4.2.1).
+
+    Saved notes are untrusted on read. Each of the newest
+    ``_MAX_NOTES_SCANNED`` is tried on its own, so one damaged file
+    (unparseable, too large, too deep, wrong shape, impossible time) is
+    skipped and never hides an older valid note. A store that cannot be
+    read gives None, never a 503: the note is optional. Reads only;
+    creates nothing.
+    """
+    try:
+        notes = FileStore(_builtins.NOTE_STORE, env=env, retention=0)
+        # Names only: ``list`` would read every candidate's header first.
+        names = os.listdir(notes.module_dir)
+    except Exception:
+        return None
+    note_ids = sorted(
+        (
+            name[:-5]
+            for name in names
+            if name.endswith(".json")
+            and _store_id_kind(name[:-5]) == _builtins.NOTE_KIND
+        ),
+        key=lambda stem: (stem.split("_")[-2], stem),
+        reverse=True,
+    )
+    for note_id in note_ids[:_MAX_NOTES_SCANNED]:
+        try:
+            # Size first, unopened: an oversized file is never read.
+            size = os.lstat(notes.module_dir / (note_id + ".json")).st_size
+            if size > _MAX_NOTE_BYTES:
+                continue
+            # ``load`` re-checks the directories, refuses symlinks, and
+            # never creates anything.
+            served = _note_from(notes.load(note_id))
+        except Exception:
+            # Includes RecursionError from a deeply nested file.
+            continue
+        if served is not None:
+            return served
+    return None
+
+
 def _format_now(now: Any) -> str:
     value = now() if callable(now) else now
     if value is None:
@@ -467,6 +559,6 @@ def build_view(
         "housesitter_version": __version__,
         "house_label": house_label,
         "modules": modules,
-        "muse_note": None,
+        "muse_note": _read_note(env),
         "unifi_wifi": unifi,
     }
