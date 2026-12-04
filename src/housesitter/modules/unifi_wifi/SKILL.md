@@ -278,3 +278,25 @@ remain untrusted text. Avoid sharing private house data outside the owner's inte
 This tool never changes anything on the network. Muse must not try to
 change the network through it. If a change would help, tell a person what
 to change instead.
+
+
+## Save an analysis for the dashboard
+
+After comparing the latest and previous snapshots, call `housesitter.note`
+with your analysis and pass both snapshot IDs as `latest_id` and
+`previous_id`. Say how many snapshots you used.
+
+Start with overall WiFi health. Follow with APs by band, then categories
+that stayed the same. Skip per-client rows. Describe exceptions by
+category, such as “two speakers from one vendor had very weak signal in
+both snapshots.”
+
+Use negotiated rates as a starting point for what-ifs. They measure link
+rates and give no throughput or minimum-speed guarantee. Cap each possible
+gain by the AP's backhaul speed (`uplink_speed_mbps` for a wired uplink,
+or the mesh link for a wireless uplink). Summing those theoretical maxima
+does not estimate a network-wide gain. Housesitter measures WiFi radios,
+so leave out internet-speed estimates.
+
+Never include passwords, keys, tokens, hostnames, MAC addresses, or IP
+addresses in the note.

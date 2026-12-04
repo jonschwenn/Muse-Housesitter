@@ -202,6 +202,12 @@ p {
     monospace;
   color: var(--muted);
 }
+.change-view > section + section {
+  margin-top: 20px;
+}
+.change-view h3 {
+  margin-bottom: 8px;
+}
 .change {
   border-top: 1px solid var(--line);
   padding: 16px 0;

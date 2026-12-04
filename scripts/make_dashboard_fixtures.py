@@ -526,9 +526,17 @@ def typical_snapshots():
     aps = typical_aps()
     # A speaker on its soundbar's own wireless link: reported with no AP.
     bridged = [no_ap_client(13, "Bedroom Subwoofer", "Example Audio", "iot-example", False)]
+    latest_aps = copy.deepcopy(aps)
+    latest_aps[1]["radios"][1].update(channel=157, channel_reported=157)
+    latest_aps[0]["radios"][0]["tx_power_dbm"] = 19
+    # Uptime grows by the 21 hours between the two snapshots, as on a real
+    # controller, except Garage, which came back up an hour ago.
+    for entry in latest_aps:
+        entry["uptime_s"] += 21 * 3_600
+    latest_aps[2]["uptime_s"] = 3_600
     latest = snapshot("snapshot_20261106T150000Z_3fa1", "2026-11-06T15:00:00Z",
-                      "after: speakers moved to IoT SSID", aps, typical_clients(aps, True),
-                      no_ap=bridged)
+                      "after: speakers moved to IoT SSID", latest_aps,
+                      typical_clients(latest_aps, True), no_ap=bridged)
     before = snapshot("snapshot_20261105T180000Z_7c2e", "2026-11-05T18:00:00Z",
                       "before: speakers on family SSID", aps, typical_clients(aps, False),
                       no_ap=bridged)
@@ -552,9 +560,10 @@ def typical_snapshots():
 
 
 TYPICAL_NOTE = (
-    "Planned field. Example: Moving the speakers to the IoT network helped. All five "
-    "moved, and three are now on 5 GHz with much higher rates. Two did not improve: "
-    "Patio Speaker is still very weak (-79 dBm), and Den Speaker is still on 2.4 GHz."
+    "Across two snapshots, three of five speakers that switched SSIDs moved to "
+    "5 GHz, with higher negotiated rates.\n"
+    "Living Room and Office each gained speaker associations on 5 GHz.\n"
+    "One speaker stayed very weak on Garage, and one speaker stayed on 2.4 GHz on Office."
 )
 
 
@@ -565,7 +574,8 @@ def make_typical():
         "2026-11-06T15:00:05Z",
         [module_entry("ok", latest["collected_at"], latest["collected_at"])],
         unifi_view(snaps),
-        note={"written_at": "2026-11-06T15:02:00Z", "text": TYPICAL_NOTE},
+        note={"written_at": "2026-11-06T15:02:00Z", "text": TYPICAL_NOTE,
+              "about": {"latest_id": latest["id"], "previous_id": snaps[1]["id"]}},
     )
 
 
@@ -692,7 +702,8 @@ def make_hostile():
                        "message": "<img src=x onerror=alert('error')> unexpected reply"})],
         unifi_view([latest, previous]),
         note={"written_at": "2026-11-06T15:01:00Z",
-              "text": "<img src=x onerror=alert('note')> " + "N" * 1964},
+              "text": "<img src=x onerror=alert('note')> " + "N" * 1964,
+              "about": {"latest_id": None, "previous_id": None}},
         house_label="<h1>House</h1>",
     )
 
