@@ -235,6 +235,8 @@ LIVING_ROOM = {
             "client_count": 2,
             "satisfaction_pct": 90,
             "tx_retry_pct_cumulative": 500 / 10500 * 100,
+            "state": None,
+            "channel_reported": 6,
         },
         {
             "band": "5GHz",
@@ -249,6 +251,8 @@ LIVING_ROOM = {
             "client_count": 3,
             "satisfaction_pct": 95,
             "tx_retry_pct_cumulative": 300 / 20300 * 100,
+            "state": None,
+            "channel_reported": 36,
         },
         {
             "band": "6GHz",
@@ -263,8 +267,12 @@ LIVING_ROOM = {
             "client_count": 2,
             "satisfaction_pct": 98,
             "tx_retry_pct_cumulative": 50 / 5050 * 100,
+            "state": None,
+            "channel_reported": 21,
         },
     ],
+    # Peers Office 172800 s and Garage 3600 s: median 88200 s.
+    "uptime_ratio_to_peers": 0.98,
 }
 
 PHONE = {
@@ -367,6 +375,8 @@ OFFICE = {
             "client_count": 2,
             "satisfaction_pct": 85,
             "tx_retry_pct_cumulative": 900 / 8900 * 100,
+            "state": None,
+            "channel_reported": 11,
         },
         {
             "band": "5GHz",
@@ -381,6 +391,8 @@ OFFICE = {
             "client_count": 2,
             "satisfaction_pct": 92,
             "tx_retry_pct_cumulative": 200 / 15200 * 100,
+            "state": None,
+            "channel_reported": 149,
         },
         {
             "band": "6GHz",
@@ -395,8 +407,12 @@ OFFICE = {
             "client_count": 0,
             "satisfaction_pct": None,
             "tx_retry_pct_cumulative": None,
+            "state": None,
+            "channel_reported": 69,
         },
     ],
+    # Peers Living Room 86400 s and Garage 3600 s: median 45000 s.
+    "uptime_ratio_to_peers": 3.84,
 }
 
 SUBWOOFER = {
@@ -464,6 +480,97 @@ def by_id(items):
     return {item["id"]: item for item in items}
 
 
+def without_bands(ap):
+    return {key: value for key, value in ap.items() if key != "bands"}
+
+
+def _exact_median(values):
+    """The middle value or the mean of the middle pair, as a Fraction."""
+    from fractions import Fraction
+    ordered = sorted(Fraction(v) for v in values)
+    half = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[half]
+    return (ordered[half - 1] + ordered[half]) / 2
+
+
+def _median_1dp(values):
+    return float(round(_exact_median(values), 1)) if values else None
+
+
+def oracle_bands(ap, clients):
+    """Per-band records for one AP, written from spec §4.1.1 alone."""
+    out = []
+    for band in ("2.4GHz", "5GHz", "6GHz", "unknown"):
+        radios = [r for r in ap["radios"] if r["band"] == band]
+        mine = [c for c in clients
+                if c["ap_id"] == ap["id"] and c["band"] == band]
+        if not radios and not mine:
+            continue
+        one = radios[0] if len(radios) == 1 else {}
+        parts = [one.get(k) for k in (
+            "channel_utilization_pct", "self_rx_pct", "self_tx_pct")]
+        other = None
+        if one and None not in parts and parts[0] - parts[1] - parts[2] >= 0:
+            other = parts[0] - parts[1] - parts[2]
+        counts = [r["client_count"] for r in radios]
+        def have(key, mine=mine):
+            return [c[key] for c in mine if c[key] is not None]
+        retries = have("tx_retry_pct_recent")
+        out.append({
+            "band": band,
+            "radio_count": len(radios),
+            "state": one.get("state"),
+            "channel": one.get("channel"),
+            "channel_setting": one.get("channel_setting"),
+            "width_mhz": one.get("width_mhz"),
+            "tx_power_dbm": one.get("tx_power_dbm"),
+            "tx_power_mode": one.get("tx_power_mode"),
+            "channel_utilization_pct": one.get("channel_utilization_pct"),
+            "other_airtime_pct": other,
+            "neighbour_scan": "not_measured",
+            "client_count": len(mine),
+            "client_count_reported": (
+                sum(counts) if counts and None not in counts else None),
+            "signal_clients_with_data": len(have("signal_dbm")),
+            "signal_median_dbm": _median_1dp(have("signal_dbm")),
+            "rate_basis": "negotiated_floor",
+            "tx_rate_clients_with_data": len(have("tx_rate_mbps")),
+            "tx_rate_median_mbps": _median_1dp(have("tx_rate_mbps")),
+            "rx_rate_clients_with_data": len(have("rx_rate_mbps")),
+            "rx_rate_median_mbps": _median_1dp(have("rx_rate_mbps")),
+            "retry_clients_with_data": len(retries),
+            "tx_retry_pct_recent_median": _median_1dp(retries),
+        })
+    return out
+
+
+def oracle_uptime_ratio(ap, aps):
+    """The peer ratio for one AP, written from spec §4.1 alone."""
+    def usable(item):
+        return (item["online"] and item["uptime_s"] is not None
+                and item["uptime_s"] >= 0)
+    peers = [a["uptime_s"] for a in aps if a["id"] != ap["id"] and usable(a)]
+    if not usable(ap) or len(peers) < 2 or _exact_median(peers) == 0:
+        return None
+    return float(round(ap["uptime_s"] / _exact_median(peers), 2))
+
+
+def oracle_aps(aps, clients):
+    """APs with the peer ratio and bands recomputed by the oracle."""
+    out = []
+    for ap in aps:
+        record = without_bands(ap)
+        record["uptime_ratio_to_peers"] = oracle_uptime_ratio(ap, aps)
+        record["bands"] = oracle_bands(ap, clients)
+        out.append(record)
+    return out
+
+
+def assert_bands_match_oracle(data):
+    assert data["aps"] == oracle_aps(data["aps"], data["clients"])
+
+
 def test_snapshot_unifi_os_exact_fields(tmp_path):
     outcome, info = run_case(tmp_path, typical_routes("unifi_os"))
     assert outcome.exit_code == 0
@@ -476,8 +583,9 @@ def test_snapshot_unifi_os_exact_fields(tmp_path):
         "site": "default",
     }
     data = env["data"]
-    assert by_id(data["aps"])[AP1] == LIVING_ROOM
-    assert by_id(data["aps"])[AP2] == OFFICE
+    assert without_bands(by_id(data["aps"])[AP1]) == LIVING_ROOM
+    assert without_bands(by_id(data["aps"])[AP2]) == OFFICE
+    assert_bands_match_oracle(data)
     clients = by_id(data["clients"])
     assert clients["02:00:00:00:01:02"] == PHONE
     assert clients["00:00:5e:00:53:0a"] == THERMOSTAT
@@ -561,7 +669,8 @@ def test_snapshot_classic_exact_source_and_flows(tmp_path):
         "controller_version": "8.1.12",
         "site": "default",
     }
-    assert by_id(env["data"]["aps"])[AP1] == LIVING_ROOM
+    assert without_bands(by_id(env["data"]["aps"])[AP1]) == LIVING_ROOM
+    assert_bands_match_oracle(env["data"])
     assert by_id(env["data"]["clients"])["02:00:00:00:01:02"] == PHONE
     assert len(login_requests(info, "/api/login")) == 1
     assert len(login_requests(info, "/api/auth/login")) == 0
@@ -606,6 +715,8 @@ def test_edge_cases(tmp_path):
         "client_count": None,
         "satisfaction_pct": None,
         "tx_retry_pct_cumulative": None,
+        "state": None,
+        "channel_reported": None,
     }]
     # AP with no state -> offline; numbers arrive as strings
     shed = aps["02:00:00:00:00:22"]
@@ -628,7 +739,13 @@ def test_edge_cases(tmp_path):
         "client_count": 2,
         "satisfaction_pct": 92,
         "tx_retry_pct_cumulative": 200 / 15200 * 100,
+        "state": None,
+        "channel_reported": 149,
     }]
+    # Both APs offline: no uptime comparison (§4.1).
+    assert attic["uptime_ratio_to_peers"] is None
+    assert shed["uptime_ratio_to_peers"] is None
+    assert_bands_match_oracle(data)
     clients = by_id(data["clients"])
     # unknown radio, null signal, zero counters, -1 satisfaction
     odd = clients["02:00:00:00:03:01"]
@@ -2945,6 +3062,10 @@ class _Expected:
 
     def __init__(self, baseline):
         data = json.loads(json.dumps(baseline["data"]))
+        for item in data["aps"]:
+            # Derived fields are recomputed by the oracle in data().
+            for key in ("bands", "uptime_ratio_to_peers"):
+                item.pop(key)
         self.aps = {item["id"]: item for item in data["aps"]}
         self.clients = {item["id"]: item for item in data["clients"]}
         self.no_ap = {item["id"]: item for item in data["no_ap_clients"]}
@@ -2998,8 +3119,8 @@ class _Expected:
             "clients_by_ssid": by_ssid,
         }
         return {
-            "summary": summary, "aps": aps, "clients": clients,
-            "no_ap_clients": no_ap,
+            "summary": summary, "aps": oracle_aps(aps, clients),
+            "clients": clients, "no_ap_clients": no_ap,
         }
 
 
@@ -3147,10 +3268,12 @@ def _all_radios_lose_stats(exp, value):
         radio.update(_NO_RADIO_STATS)
         setting = radio["channel_setting"]
         radio["channel"] = int(setting) if setting.isdigit() else None
+        radio["channel_reported"] = None
 
 
 _MODEL_PATTERN = r"[A-Za-z0-9._+-]{1,64}"
-_JOIN_LOST = _radio_set(channel=100, **_NO_RADIO_STATS)
+_JOIN_LOST = _radio_set(
+    channel=100, channel_reported=None, **_NO_RADIO_STATS)
 
 #: (case id, endpoint, upstream path, effect). The path starts at the
 #: endpoint's ``data`` list; every upstream field the module reads during
@@ -3196,7 +3319,10 @@ SWEEP_FIELDS = (
      _unchanged),
     ("stats.channel", "device",
      (0, "radio_table_stats", SWEEP_RADIO, "channel"),
-     _radio_set(channel=100)),
+     _radio_set(channel=100, channel_reported=None)),
+    # The typical house sends no radio state; every odd value stays null.
+    ("stats.state", "device",
+     (0, "radio_table_stats", SWEEP_RADIO, "state"), _unchanged),
     ("stats.tx_power", "device",
      (0, "radio_table_stats", SWEEP_RADIO, "tx_power"),
      _radio_set(tx_power_dbm=None)),

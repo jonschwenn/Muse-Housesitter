@@ -22,7 +22,11 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import random
+import re
+import statistics
+from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,12 +34,23 @@ OUT = ROOT / "tests" / "fixtures" / "dashboard"
 SCHEMA = "housesitter.dashboard/1"
 VERSION = "0.1.0.dev0"
 BANDS = ["2.4GHz", "5GHz", "6GHz", "unknown"]
+TX_POWER_MODES = {"auto", "high", "medium", "low", "custom"}
+MAC_RE = r"[0-9a-f]{2}(:[0-9a-f]{2}){5}"
+# The edge fixture's fractional utilization readings, either side of a
+# reference-range boundary, test the page's display rounding (issue #41). The
+# module drops fractional percentages; these two (AP, band, value) readings
+# alone stay as written. tests/test_dashboard_contract.py pins the same two.
+DISPLAY_ROUNDING = {("Living Room", "2.4GHz", 39.96), ("Living Room", "5GHz", 70.04)}
 IP_POOLS = ["192.0.2", "198.51.100", "203.0.113"]  # RFC 5737 documentation ranges
 # Radio fields that come from UniFi's radio_table_stats (unifi_wifi spec §4.1).
 # The channel also falls back to the configured channel only when that is a
 # number, and these fixtures configure "auto".
 STAT_KEYS = ["channel", "tx_power_dbm", "channel_utilization_pct", "self_rx_pct",
-             "self_tx_pct", "client_count", "satisfaction_pct", "tx_retry_pct_cumulative"]
+             "self_tx_pct", "client_count", "satisfaction_pct", "tx_retry_pct_cumulative",
+             "state", "channel_reported"]
+# One-radio values a band record repeats (unifi_wifi spec §4.1.1).
+BAND_RADIO_KEYS = ["state", "channel", "channel_setting", "width_mhz", "tx_power_dbm",
+                   "tx_power_mode", "channel_utilization_pct"]
 # What a client on each band can plausibly use, and its PHY-rate ceiling in Mbps.
 BAND_STANDARDS = {"2.4GHz": (["b", "g", "n", "ax"], 574.0),
                   "5GHz": (["n", "ac", "ax"], 2402.0),
@@ -72,6 +87,8 @@ def radio(band, channel, width, util, retry, power=None, self_rx=5, self_tx=5):
         "client_count": 0,  # set by finish()
         "satisfaction_pct": 96 if util < 40 else 88,
         "tx_retry_pct_cumulative": retry,
+        "state": "RUN",
+        "channel_reported": channel,
     }
 
 
@@ -91,6 +108,8 @@ def ap(n, name, model, radios, uplink=1000, online=True):
         "uplink_type": "wire",
         "uplink_speed_mbps": uplink,
         "radios": radios,
+        "uptime_ratio_to_peers": None,  # set by derive()
+        "bands": [],  # set by derive()
     }
 
 
@@ -119,7 +138,7 @@ def client(n, name, vendor, ssid, ap_entry, band, std, signal, tx, rx, sat, retr
         "rx_rate_mbps": rx,
         "satisfaction_pct": sat,
         "tx_retry_pct_cumulative": retry,
-        "tx_retry_pct_recent": None if retry is None else round(retry * 0.8, 1),
+        "tx_retry_pct_recent": None if retry is None else round(retry * 0.8),
         "connected_s": connected,
         "idle_s": 4,
         "guest": ssid == "guest-example",
@@ -132,11 +151,172 @@ def no_ap_client(n, name, vendor, ssid, is_wired, private=False):
         "id": client_mac(n, private),
         "ip": ip_for(n),
         "name": name,
-        "vendor": vendor if vendor is not None else "unknown",
+        "vendor": vendor or "unknown",
         "private_mac": private,
         "ssid": ssid,
         "is_wired": is_wired,
     }
+
+
+def number(value):
+    """A reading the module keeps as a number (normalise._to_number), else None:
+    finite, at most 2**53 in size, never a boolean. Fixture readings are never
+    strings, so the module's numeric-string parsing has no twin here."""
+    if isinstance(value, str):
+        raise TypeError(f"fixture readings are numbers, not {value!r}")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value if abs(value) <= 2**53 else None
+
+
+def whole(value):
+    """A whole-number reading (an integral float counts), else None. The edge
+    fixture's fractional readings test the page's rounding; the module would
+    not count them."""
+    value = number(value)
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    return value
+
+
+def pct(value):
+    """A whole 0..100 percentage, else None."""
+    value = whole(value)
+    return value if value is not None and 0 <= value <= 100 else None
+
+
+def setting_number(setting):
+    """A channel setting as an int when the module compares it, else None."""
+    if setting is None or not re.fullmatch(r"-?[0-9]{1,16}", setting):
+        return None
+    number = int(setting)
+    return number if abs(number) <= 2**53 else None
+
+
+def middle(values):
+    """The exact median, rounded once (a float mean would round twice)."""
+    return float(round(statistics.median(map(Fraction, values)), 1)) if values else None
+
+
+def band_record(band, radios, clients):
+    """One AP's per-band record (unifi_wifi spec §4.1.1), written here from the
+    spec; tests/test_dashboard_contract.py checks it against the module."""
+    one = radios[0] if len(radios) == 1 else None
+    airtime = [pct(one[k]) if one else None
+               for k in ("channel_utilization_pct", "self_rx_pct", "self_tx_pct")]
+    other = None
+    if None not in airtime and airtime[0] >= airtime[1] + airtime[2]:
+        other = airtime[0] - airtime[1] - airtime[2]
+    reported = [whole(r["client_count"]) for r in radios]
+
+    def kept(key, check):
+        return [v for v in (check(c[key]) for c in clients) if v is not None]
+
+    signal = kept("signal_dbm", whole)
+    retry = kept("tx_retry_pct_recent", pct)
+    tx, rx = kept("tx_rate_mbps", number), kept("rx_rate_mbps", number)
+    return {
+        "band": band,
+        "radio_count": len(radios),
+        **{k: one[k] if one else None for k in BAND_RADIO_KEYS},
+        "width_mhz": whole(one["width_mhz"]) if one else None,
+        "tx_power_dbm": whole(one["tx_power_dbm"]) if one else None,
+        "channel_utilization_pct": airtime[0],
+        "other_airtime_pct": other,
+        "neighbour_scan": "not_measured",
+        "client_count": len(clients),
+        "client_count_reported": sum(reported) if reported and None not in reported else None,
+        "signal_clients_with_data": len(signal),
+        "signal_median_dbm": middle(signal),
+        "rate_basis": "negotiated_floor",
+        "tx_rate_clients_with_data": len(tx),
+        "tx_rate_median_mbps": middle(tx),
+        "rx_rate_clients_with_data": len(rx),
+        "rx_rate_median_mbps": middle(rx),
+        "retry_clients_with_data": len(retry),
+        "tx_retry_pct_recent_median": middle(retry),
+    }
+
+
+def word(value, pattern):
+    """A string matching `pattern` in full, else None."""
+    return value if isinstance(value, str) and re.fullmatch(pattern, value) else None
+
+
+def keep(aps, clients):
+    """Rewrite, in place, every AP, radio and band field derive or the contract
+    test reads to the value the module keeps on saved records
+    (normalise._revalidate_ap, _revalidate_radio, _revalidate_band), and set
+    each radio's channel from its report or numeric setting. Idempotent.
+
+    Inputs the fixtures never need are refused, not modelled: an id that is
+    not a lowercase MAC, a repeated AP id, two radios on one band of an AP,
+    or a client on an AP the snapshot doesn't have (the module would drop,
+    refuse or detach them, or a client couldn't say which radio served it).
+    Only the DISPLAY_ROUNDING readings keep a value the module would drop;
+    band records still use pct of them."""
+    ap_ids = set()
+    for a in aps:
+        if not isinstance(a["id"], str) or not re.fullmatch(MAC_RE, a["id"]):
+            raise ValueError(f"AP id {a['id']!r} is not a lowercase MAC")
+        if a["id"] in ap_ids:
+            raise ValueError(f"AP id {a['id']} is repeated")
+        ap_ids.add(a["id"])
+        bands = [r["band"] if r["band"] in BANDS else "unknown" for r in a["radios"]]
+        if len(bands) != len(set(bands)):
+            raise ValueError(f"AP {a['id']} has two radios on one band")
+    for c in clients:
+        if not isinstance(c["id"], str) or not re.fullmatch(MAC_RE, c["id"]):
+            raise ValueError(f"client id {c['id']!r} is not a lowercase MAC")
+        if c["ap_id"] is not None and c["ap_id"] not in ap_ids:
+            raise ValueError(f"client {c['id']} is on AP {c['ap_id']!r}, not in the snapshot")
+    for a in aps:
+        a["online"] = a["online"] is True
+        a["uptime_s"] = whole(a["uptime_s"])
+        for r in a["radios"]:
+            r["band"] = r["band"] if r["band"] in BANDS else "unknown"
+            r["state"] = word(r["state"], r"[A-Z_]{1,16}")
+            r["channel_setting"] = word(r["channel_setting"], r"-?[0-9]{1,16}|[A-Za-z0-9]{1,16}")
+            mode = r["tx_power_mode"]
+            r["tx_power_mode"] = mode if isinstance(mode, str) and mode in TX_POWER_MODES else None
+            for k in ("width_mhz", "tx_power_dbm", "client_count", "channel_reported"):
+                r[k] = whole(r[k])
+            for k in ("self_rx_pct", "self_tx_pct", "satisfaction_pct"):
+                r[k] = pct(r[k])
+            util = r["channel_utilization_pct"]
+            if (a["name"], r["band"], util) not in DISPLAY_ROUNDING:
+                r["channel_utilization_pct"] = pct(util)
+            r["channel"] = (r["channel_reported"] if r["channel_reported"] is not None
+                            else setting_number(r["channel_setting"]))
+            retry = number(r["tx_retry_pct_cumulative"])
+            r["tx_retry_pct_cumulative"] = (
+                retry if retry is not None and 0 <= retry <= 100 else None)
+    for c in clients:
+        c["band"] = c["band"] if c["band"] in BANDS else "unknown"
+        c["channel"] = whole(c["channel"])
+
+
+def derive(aps, clients):
+    """Set the fields the module derives from APs, radios and clients."""
+    keep(aps, clients)
+    uptime = {a["id"]: a["uptime_s"] for a in aps}
+    usable = [a for a in aps
+              if a["online"] and uptime[a["id"]] is not None and uptime[a["id"]] >= 0]
+    for a in aps:
+        peers = [uptime[b["id"]] for b in usable if b is not a]
+        a["uptime_ratio_to_peers"] = None
+        if any(b is a for b in usable) and len(peers) >= 2:
+            typical = statistics.median(map(Fraction, peers))
+            if typical > 0:
+                a["uptime_ratio_to_peers"] = float(round(uptime[a["id"]] / typical, 2))
+        a["bands"] = []
+        for band in BANDS:
+            radios = [r for r in a["radios"] if r["band"] == band]
+            mine = [c for c in clients if c["ap_id"] == a["id"] and c["band"] == band]
+            if radios or mine:
+                a["bands"].append(band_record(band, radios, mine))
 
 
 def finish(aps, clients, no_ap=()):
@@ -203,7 +383,9 @@ def summary(aps, clients, no_ap=()):
 def snapshot(sid, collected_at, label, aps, clients, warnings=(), no_ap=()):
     aps = copy.deepcopy(aps)
     no_ap = copy.deepcopy(list(no_ap))
+    keep(aps, clients)  # before finish(), so its checks see what the module keeps
     finish(aps, clients, no_ap)
+    derive(aps, clients)
     aps.sort(key=lambda a: (a["name"] or "", a["id"]))
     clients = sorted(clients, key=lambda c: (c["ap_name"] or "", c["name"] or "", c["id"]))
     no_ap = sorted(no_ap, key=lambda c: (c["name"] is None, c["name"] or "", c["id"]))
@@ -521,7 +703,9 @@ def edge_snapshot(sid, collected_at, previous: bool):
     # Garage: UniFi returned no radio_table_stats. Settings from radio_table
     # remain; every stat is null, so its channel is unknown too.
     garage.update({"name": None, "model": None, "firmware": None, "uplink_type": None,
-                   "uplink_speed_mbps": None, "satisfaction_pct": None})
+                   "uplink_speed_mbps": None, "satisfaction_pct": None,
+                   # Also leaves the others too few peers for an uptime ratio.
+                   "uptime_s": None})
     for r in garage["radios"]:
         r.update({key: None for key in STAT_KEYS})
     aps[1]["satisfaction_pct"] = None
@@ -559,6 +743,10 @@ def edge_snapshot(sid, collected_at, previous: bool):
     office = next(a for a in snap["aps"] if a["name"] == "Office")
     office["client_count"] += 1
     office["radios"][0]["client_count"] += 1
+    # One radio on its configured channel, one moved off it.
+    office["radios"][0]["channel_setting"] = "1"
+    office["radios"][1]["channel_setting"] = "36"
+    derive(snap["aps"], snap["clients"])
     snap["source"]["controller_version"] = None
     return snap
 

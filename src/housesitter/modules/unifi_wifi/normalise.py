@@ -12,6 +12,7 @@ must be verified on a live controller (#16).
 from __future__ import annotations
 
 import decimal
+import fractions
 import ipaddress
 import math
 import re
@@ -24,7 +25,11 @@ _CHANNEL_SETTING_RE = re.compile(r"[A-Za-z0-9]{1,16}\Z")
 # What collection can store: the strict word above, or the decimal string
 # of a numeric upstream channel (which may be negative).
 _SAVED_CHANNEL_SETTING_RE = re.compile(r"(-?[0-9]{1,16}|[A-Za-z0-9]{1,16})\Z")
+_NUMERIC_SETTING_RE = re.compile(r"-?[0-9]{1,16}\Z")
 _WIFI_RAW_RE = re.compile(r"[A-Za-z0-9._-]{1,16}\Z")
+# U1-unverified: radio_table_stats ``state`` is a short upper-case word
+# (``RUN`` on the invented house); anything else becomes null.
+_RADIO_STATE_RE = re.compile(r"[A-Z_]{1,16}\Z")
 
 _BANDS = ("2.4GHz", "5GHz", "6GHz", "unknown")
 
@@ -451,6 +456,13 @@ def _cumulative_retry(packets: Any, retries: Any) -> Any:
     return retr / (pkts + retr) * 100
 
 
+def _setting_number(setting: Any) -> Any:
+    """A validated channel setting as an int, None unless a plain number."""
+    if setting is None or _NUMERIC_SETTING_RE.fullmatch(setting) is None:
+        return None
+    return _to_int(setting)
+
+
 def _radio_record(table: Any, stats_by_name: Any) -> Any:
     """One normalised radio from a radio_table entry plus its stats."""
     if not isinstance(table, dict):
@@ -502,6 +514,8 @@ def _radio_record(table: Any, stats_by_name: Any) -> Any:
         "tx_retry_pct_cumulative": _cumulative_retry(
             stats.get("tx_packets"), stats.get("tx_retries")
         ),
+        "state": _strict_word(stats.get("state"), _RADIO_STATE_RE),
+        "channel_reported": stats_channel,
     }
 
 
@@ -1003,12 +1017,23 @@ def _revalidate_radio(item: Any) -> Any:
     tx_power_mode = item.get("tx_power_mode")
     if not isinstance(tx_power_mode, str) or tx_power_mode not in _TX_POWER_MODES:
         tx_power_mode = None
+    # Null in snapshots saved before this field existed: whether the radio
+    # reported its channel cannot be established from the old record.
+    reported = _to_int(item.get("channel_reported"))
+    channel_setting = _strict_word(
+        item.get("channel_setting"), _SAVED_CHANNEL_SETTING_RE
+    )
+    if reported is not None:
+        channel = reported
+    elif "channel_reported" in item:
+        # Collection's fallback: the configured channel, when numeric.
+        channel = _setting_number(channel_setting)
+    else:
+        channel = _to_int(item.get("channel"))
     return {
         "band": _revalidate_band(item.get("band")),
-        "channel": _to_int(item.get("channel")),
-        "channel_setting": _strict_word(
-            item.get("channel_setting"), _SAVED_CHANNEL_SETTING_RE
-        ),
+        "channel": channel,
+        "channel_setting": channel_setting,
         "width_mhz": _to_int(item.get("width_mhz")),
         "tx_power_dbm": _to_int(item.get("tx_power_dbm")),
         "tx_power_mode": tx_power_mode,
@@ -1020,6 +1045,8 @@ def _revalidate_radio(item: Any) -> Any:
         "tx_retry_pct_cumulative": _pct_number(
             item.get("tx_retry_pct_cumulative")
         ),
+        "state": _strict_word(item.get("state"), _RADIO_STATE_RE),
+        "channel_reported": reported,
     }
 
 
@@ -1113,7 +1140,9 @@ def saved_ids_intact(aps: Any, clients: Any) -> bool:
     """Every saved AP and client is a dict with a valid MAC id.
 
     A section page slices the saved lists by offset, so any unreadable
-    or id-less record means the offsets cannot be trusted.
+    or id-less record means the offsets cannot be trusted. Collection
+    keeps one record per AP MAC, so a repeated AP id is damage too: it
+    would count as its own uptime peer and repeat its clients.
     """
     for records in (aps, clients):
         if not isinstance(records, list):
@@ -1123,7 +1152,7 @@ def saved_ids_intact(aps: Any, clients: Any) -> bool:
                 return False
             if _normalise_mac(item.get("id")) is None:
                 return False
-    return True
+    return len({_normalise_mac(item["id"]) for item in aps}) == len(aps)
 
 
 def revalidate_aps(aps: Any) -> tuple:
@@ -1277,3 +1306,131 @@ def revalidate_source(source: Any) -> Any:
         ),
         "site": site,
     }
+
+
+# --- Per-band records and uptime peers (spec §4.1.1) -----------------------
+
+def _median(values: list) -> Any:
+    """The median rounded once, to 1 decimal, from an exact midpoint."""
+    if not values:
+        return None
+    ranked = sorted(values)
+    low, high = ranked[(len(ranked) - 1) // 2], ranked[len(ranked) // 2]
+    middle = (fractions.Fraction(low) + fractions.Fraction(high)) / 2
+    return float(round(middle, 1))
+
+
+def _uptime_ratios(aps: list) -> list:
+    """``uptime_ratio_to_peers`` for every AP, in order.
+
+    Uptimes are sorted once; each AP's peer median is read from that list
+    with the AP's own place skipped. The median is kept as twice its value
+    (a sum of two integers) so the division is exact until rounding.
+    """
+    usable = [
+        index
+        for index, ap in enumerate(aps)
+        if ap["online"] and ap["uptime_s"] is not None and ap["uptime_s"] >= 0
+    ]
+    ratios: list = [None] * len(aps)
+    peers = len(usable) - 1
+    if peers < 2:
+        return ratios
+    ranked = sorted(usable, key=lambda index: aps[index]["uptime_s"])
+    values = [aps[index]["uptime_s"] for index in ranked]
+    for place, index in enumerate(ranked):
+        low, high = (
+            values[spot if spot < place else spot + 1]
+            for spot in ((peers - 1) // 2, peers // 2)
+        )
+        twice_median = low + high
+        if twice_median > 0:
+            exact = fractions.Fraction(2 * values[place], twice_median)
+            ratios[index] = float(round(exact, 2))
+    return ratios
+
+
+def _band_record(band: str, radios: list, clients: list) -> dict:
+    """One per-band record from this AP's radios and clients on the band."""
+    single = radios[0] if len(radios) == 1 else None
+
+    def radio_value(key: str) -> Any:
+        return single[key] if single is not None else None
+
+    other = None
+    if single is not None:
+        parts = (
+            single["channel_utilization_pct"],
+            single["self_rx_pct"],
+            single["self_tx_pct"],
+        )
+        if all(part is not None for part in parts):
+            rest = parts[0] - parts[1] - parts[2]
+            other = rest if rest >= 0 else None
+    reported = None
+    if radios and all(item["client_count"] is not None for item in radios):
+        reported = sum(item["client_count"] for item in radios)
+    signals = [c["signal_dbm"] for c in clients if c["signal_dbm"] is not None]
+    tx_rates = [
+        c["tx_rate_mbps"] for c in clients if c["tx_rate_mbps"] is not None
+    ]
+    rx_rates = [
+        c["rx_rate_mbps"] for c in clients if c["rx_rate_mbps"] is not None
+    ]
+    retries = [
+        c["tx_retry_pct_recent"]
+        for c in clients
+        if c["tx_retry_pct_recent"] is not None
+    ]
+    count = len(clients)
+    return {
+        "band": band,
+        "radio_count": len(radios),
+        "state": radio_value("state"),
+        "channel": radio_value("channel"),
+        "channel_setting": radio_value("channel_setting"),
+        "width_mhz": radio_value("width_mhz"),
+        "tx_power_dbm": radio_value("tx_power_dbm"),
+        "tx_power_mode": radio_value("tx_power_mode"),
+        "channel_utilization_pct": radio_value("channel_utilization_pct"),
+        "other_airtime_pct": other,
+        "neighbour_scan": "not_measured",
+        "client_count": count,
+        "client_count_reported": reported,
+        "signal_clients_with_data": len(signals),
+        "signal_median_dbm": _median(signals),
+        "rate_basis": "negotiated_floor",
+        "tx_rate_clients_with_data": len(tx_rates),
+        "tx_rate_median_mbps": _median(tx_rates),
+        "rx_rate_clients_with_data": len(rx_rates),
+        "rx_rate_median_mbps": _median(rx_rates),
+        "retry_clients_with_data": len(retries),
+        "tx_retry_pct_recent_median": _median(retries),
+    }
+
+
+def with_derived(aps: Any, clients: Any) -> list:
+    """APs with the derived uptime ratio and ``bands`` (spec §4.1.1).
+
+    Pure: returns new AP dicts and never trusts saved derived values,
+    so collection and every ``get`` give the same result for the same
+    re-validated records. ``clients`` must be the whole client list.
+    """
+    by_ap: dict = {}
+    for client in clients:
+        if client["ap_id"] is not None:
+            by_ap.setdefault(client["ap_id"], []).append(client)
+    out = []
+    for ap, ratio in zip(aps, _uptime_ratios(aps)):
+        own_clients = by_ap.get(ap["id"], [])
+        bands = []
+        for band in _BANDS:
+            radios = [r for r in ap["radios"] if r["band"] == band]
+            on_band = [c for c in own_clients if c["band"] == band]
+            if radios or on_band:
+                bands.append(_band_record(band, radios, on_band))
+        record = dict(ap)
+        record["uptime_ratio_to_peers"] = ratio
+        record["bands"] = bands
+        out.append(record)
+    return out

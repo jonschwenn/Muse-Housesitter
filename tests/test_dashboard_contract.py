@@ -23,6 +23,7 @@ import pytest
 
 import dashboard_seed as seed
 from housesitter.core.dashboard import clear_cache
+from housesitter.modules.unifi_wifi import normalise
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "dashboard"
@@ -59,10 +60,20 @@ KEYS = {
     "ap_count": {"ap_id", "ap_name", "count"},
     "ssid_count": {"ssid", "count"},
     "ap": {"id", "name", "model", "firmware", "online", "uptime_s", "client_count",
-           "satisfaction_pct", "uplink_type", "uplink_speed_mbps", "radios"},
+           "satisfaction_pct", "uplink_type", "uplink_speed_mbps", "radios",
+           "uptime_ratio_to_peers", "bands"},
     "radio": {"band", "channel", "channel_setting", "width_mhz", "tx_power_dbm",
               "tx_power_mode", "channel_utilization_pct", "self_rx_pct", "self_tx_pct",
-              "client_count", "satisfaction_pct", "tx_retry_pct_cumulative"},
+              "client_count", "satisfaction_pct", "tx_retry_pct_cumulative", "state",
+              "channel_reported"},
+    "band_record": {"band", "radio_count", "state", "channel", "channel_setting",
+                    "width_mhz", "tx_power_dbm",
+                    "tx_power_mode", "channel_utilization_pct", "other_airtime_pct",
+                    "neighbour_scan", "client_count", "client_count_reported",
+                    "signal_clients_with_data", "signal_median_dbm", "rate_basis",
+                    "tx_rate_clients_with_data", "tx_rate_median_mbps",
+                    "rx_rate_clients_with_data", "rx_rate_median_mbps",
+                    "retry_clients_with_data", "tx_retry_pct_recent_median"},
     "client": {"id", "ip", "name", "vendor", "private_mac", "ssid", "ap_id", "ap_name",
                "band", "channel", "wifi_standard", "wifi_standard_raw", "signal_dbm",
                "noise_dbm", "tx_rate_mbps", "rx_rate_mbps", "satisfaction_pct",
@@ -95,6 +106,11 @@ def check_snapshot(snap, realistic=True):
         for radio in ap["radios"]:
             keys(radio, "radio")
             assert radio["band"] in BANDS
+        for record in ap["bands"]:
+            keys(record, "band_record")
+            assert record["band"] in BANDS
+        bands = [record["band"] for record in ap["bands"]]
+        assert len(bands) == len(set(bands)), "one record per AP per band"
     aps = {ap["id"]: ap for ap in snap["aps"]}
     for client in snap["clients"]:
         keys(client, "client")
@@ -220,6 +236,297 @@ def check_view(view, realistic=True):
 def test_fixture_matches_the_contract(name):
     view = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
     check_view(view, realistic=(name != "edge"))
+
+
+# Deliberately fractional, to exercise the page's display rounding (issue #41).
+# The module only returns integers here, so these two radios differ from it.
+# The edge fixture's Living Room radios carry fractional utilization just
+# either side of a reference-range boundary, to test the page's display
+# rounding (issue #41). The module discards fractional percentages, so
+# exactly these two readings differ: (fixture, AP, band, key) -> value.
+DISPLAY_ONLY = {
+    ("edge", "Living Room", "2.4GHz", "channel_utilization_pct"): 39.96,
+    ("edge", "Living Room", "5GHz", "channel_utilization_pct"): 70.04,
+}
+
+
+@pytest.mark.parametrize("name", ["typical", "error", "large", "hostile", "edge"])
+def test_fixture_aps_are_what_the_module_would_return(name):
+    """Radios, ratios and bands survive the module's saved-record validation."""
+    unifi = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))["unifi_wifi"]
+    for snap in (unifi["latest"], unifi["previous"]):
+        if snap is None:
+            continue
+        aps = normalise.revalidate_aps(snap["aps"])[0]
+        clients = normalise.revalidate_clients(snap["clients"], aps)[0]
+        derived = {ap["id"]: ap for ap in normalise.with_derived(aps, clients)}
+        seen = set()
+        assert len(derived) == len(snap["aps"])
+        for ap in snap["aps"]:
+            expected = derived[ap["id"]]
+            assert ap["bands"] == expected["bands"], ap["name"]
+            assert ap["uptime_ratio_to_peers"] == expected["uptime_ratio_to_peers"]
+            for got, want in zip(ap["radios"], expected["radios"]):
+                for key, value in got.items():
+                    where = (name, ap["name"], got["band"], key)
+                    if where in DISPLAY_ONLY:
+                        assert (value, want[key]) == (DISPLAY_ONLY[where], None), where
+                        seen.add(where)
+                    else:
+                        assert value == want[key], where
+        # Every exception is used, in each snapshot, and only where pinned.
+        assert seen == {where for where in DISPLAY_ONLY if where[0] == name}
+
+
+# Worked by hand from normalise._revalidate_radio: the report must be a
+# whole number up to 2**53 (an integral float counts, a boolean never);
+# without one, the channel falls back to a numeric setting.
+@pytest.mark.parametrize("reported, setting, kept, channel", [
+    (None, "36", None, 36),
+    (None, "auto", None, None),
+    (None, None, None, None),
+    (6, None, 6, 6),
+    (6, "-1", 6, 6),
+    (6, "9007199254740993", 6, 6),
+    (6.0, "6", 6, 6),
+    (6.5, "36", None, 36),
+    (2**53 + 1, "36", None, 36),
+    (True, "1", None, 1),
+])
+def test_generator_follows_the_channel_rules(reported, setting, kept, channel):
+    radio = make_fixtures.radio("5GHz", reported, 80, 10, 1.0)
+    radio["channel_setting"] = setting
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    make_fixtures.derive([house], [])
+    assert (radio["channel_reported"], radio["channel"]) == (kept, channel)
+
+
+def _one_client_band(reading):
+    """Derive one 5 GHz AP with a single client carrying `reading`."""
+    radio = make_fixtures.radio("5GHz", 36, 80, 10, 1.0)
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    client = {"id": make_fixtures.client_mac(1, False), "ap_id": house["id"],
+              "band": "5GHz", "channel": 36, "signal_dbm": None,
+              "tx_retry_pct_recent": None, "tx_rate_mbps": None, "rx_rate_mbps": None}
+    client.update(reading)
+    make_fixtures.derive([house], [client])
+    (band,) = house["bands"]
+    return band
+
+
+# Worked by hand from normalise's saved-record rules: signal is any whole
+# number up to 2**53 (an integral float counts), recent retry a whole 0..100
+# percent, rates any finite number up to 2**53; booleans never count.
+@pytest.mark.parametrize("signal, retry, signal_median, retry_median", [
+    (-60.0, 10.0, -60.0, 10.0),
+    (-60, 101, -60.0, None),
+    (-60, -1, -60.0, None),
+    (-60.5, 10.5, None, None),
+    (True, True, None, None),
+    (2**53 + 1, 100, None, 100.0),
+    (float("nan"), float("inf"), None, None),
+])
+def test_generator_counts_only_what_the_module_keeps(signal, retry, signal_median, retry_median):
+    band = _one_client_band({"signal_dbm": signal, "tx_retry_pct_recent": retry})
+    assert (band["signal_clients_with_data"], band["signal_median_dbm"]) == (
+        int(signal_median is not None), signal_median)
+    assert (band["retry_clients_with_data"], band["tx_retry_pct_recent_median"]) == (
+        int(retry_median is not None), retry_median)
+
+
+@pytest.mark.parametrize("rate, median", [
+    (300, 300.0), (12.5, 12.5), (True, None), (float("inf"), None), (2**53 + 1, None),
+])
+def test_generator_rates_follow_the_module(rate, median):
+    band = _one_client_band({"tx_rate_mbps": rate, "rx_rate_mbps": rate})
+    assert (band["tx_rate_clients_with_data"], band["tx_rate_median_mbps"]) == (
+        int(median is not None), median)
+    assert (band["rx_rate_clients_with_data"], band["rx_rate_median_mbps"]) == (
+        int(median is not None), median)
+
+
+# Airtime parts are whole 0..100 percentages; other airtime is the
+# utilization left after this radio's own receive and transmit, if not
+# negative.
+@pytest.mark.parametrize("util, self_rx, self_tx, shown, other", [
+    (50.0, 10, 5, 50, 35),
+    (50, 10.0, 5.0, 50, 35),
+    (101, 10, 5, None, None),
+    (50, True, 5, 50, None),
+    (50.5, 10, 5, None, None),
+    (10, 6, 5, 10, None),
+])
+def test_generator_airtime_follows_the_module(util, self_rx, self_tx, shown, other):
+    radio = make_fixtures.radio("5GHz", 36, 80, 10, 1.0)
+    radio.update(channel_utilization_pct=util, self_rx_pct=self_rx, self_tx_pct=self_tx)
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    make_fixtures.derive([house], [])
+    (band,) = house["bands"]
+    assert (band["channel_utilization_pct"], band["other_airtime_pct"]) == (shown, other)
+    # The radio keeps the same checked value (only the two named edge
+    # readings keep their display values).
+    assert radio["channel_utilization_pct"] == shown
+
+
+def test_generator_band_radio_numbers_follow_the_module():
+    radio = make_fixtures.radio("5GHz", 36, 80, 10, 1.0)
+    radio.update(width_mhz=80.5, tx_power_dbm=True, client_count=True)
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    make_fixtures.derive([house], [])
+    (band,) = house["bands"]
+    fields = ("width_mhz", "tx_power_dbm", "client_count")
+    assert [radio[k] for k in fields] == [None, None, None]
+    assert (band["width_mhz"], band["tx_power_dbm"], band["client_count_reported"]) == (
+        None, None, None)
+    radio.update(width_mhz=80.0, tx_power_dbm=23.0, client_count=4.0)
+    make_fixtures.derive([house], [])
+    (band,) = house["bands"]
+    assert [radio[k] for k in fields] == [80, 23, 4]
+    assert (band["width_mhz"], band["tx_power_dbm"], band["client_count_reported"]) == (
+        80, 23, 4)
+
+
+# Worked by hand from normalise: state is 1-16 of A-Z or "_"; a setting is
+# a number or 1-16 letters and digits; power modes are a fixed set.
+@pytest.mark.parametrize("state, setting, mode, kept", [
+    ("run", "bad!", "boost", (None, None, None)),
+    ("RUN", "auto", "high", ("RUN", "auto", "high")),
+    ("RUN_1", "a" * 17, "Auto", (None, None, None)),
+    (7, 36, True, (None, None, None)),
+])
+def test_generator_radio_words_follow_the_module(state, setting, mode, kept):
+    radio = make_fixtures.radio("5GHz", 36, 80, 10, 1.0)
+    radio.update(state=state, channel_setting=setting, tx_power_mode=mode)
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    make_fixtures.derive([house], [])
+    (band,) = house["bands"]
+    assert (radio["state"], radio["channel_setting"], radio["tx_power_mode"]) == kept
+    assert (band["state"], band["channel_setting"], band["tx_power_mode"]) == kept
+
+
+def test_generator_online_must_be_true():
+    # Only a literal True is online, so 1 leaves two usable APs, too few
+    # peers for anyone: every ratio is null.
+    house = [make_fixtures.ap(n, f"AP {n}", "U6LR", []) for n in range(1, 4)]
+    for ap, uptime, online in zip(house, [10, 20, 30], [1, True, True]):
+        ap.update(uptime_s=uptime, online=online)
+    make_fixtures.derive(house, [])
+    assert [ap["online"] for ap in house] == [False, True, True]
+    assert [ap["uptime_ratio_to_peers"] for ap in house] == [None, None, None]
+
+
+def _small_house():
+    radio = make_fixtures.radio("5GHz", 36, 80, 10, 1.0)
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    guest = make_fixtures.client(1, "Phone", "Acme", "home-example", house, "5GHz", "ax",
+                                 -60, 400.0, 400.0, 90, 2.0)
+    return house, guest
+
+
+def _snap(aps, clients):
+    return make_fixtures.snapshot("snapshot_x", "2026-11-06T15:00:00Z", None, aps, clients)
+
+
+@pytest.mark.parametrize("change", [
+    {"ap_id": "00:00:5E:00:53:01"},  # the module lowercases; fixtures write it lowercase
+    {"ap_id": "00:00:5e:00:53:7f"},  # an AP the snapshot doesn't have
+    {"id": "bad"},  # the module drops the client; fixtures never need one
+])
+def test_generator_refuses_clients_it_does_not_model(change):
+    house, guest = _small_house()
+    guest.update(change)
+    with pytest.raises(ValueError):
+        make_fixtures.derive([house], [guest])
+
+
+def test_generator_refuses_aps_it_does_not_model():
+    # A repeated AP id: the module refuses the saved snapshot outright.
+    house = [make_fixtures.ap(n, f"AP {n}", "U6LR", []) for n in (1, 1, 2)]
+    with pytest.raises(ValueError):
+        make_fixtures.derive(house, [])
+    # Two radios on one band: a client record can't say which one served it.
+    radios = [make_fixtures.radio("5GHz", 36, 80, 10, 1.0) for _ in range(2)]
+    with pytest.raises(ValueError):
+        make_fixtures.derive([make_fixtures.ap(1, "A", "U6LR", radios)], [])
+
+
+def test_generator_checks_a_boolean_client_channel():
+    # The module keeps no channel for True, so it can't match radio 1.
+    radio = make_fixtures.radio("2.4GHz", 1, 20, 10, 1.0)
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    guest = make_fixtures.client(1, "Phone", "Acme", "home-example", house, "2.4GHz", "ax",
+                                 -60, 100.0, 100.0, 90, 2.0)
+    guest["channel"] = True
+    with pytest.raises(AssertionError):
+        _snap([house], [guest])
+    assert guest["channel"] is None
+
+
+def test_generator_no_ap_vendor_is_never_empty():
+    device = make_fixtures.no_ap_client(1, "Printer", "", None, False)
+    assert device["vendor"] == "unknown"
+
+
+def test_generator_cleans_inputs_before_checking_them():
+    # A client on an unrecognised band and no channel lands on "unknown":
+    # one band record with the client and no radio.
+    house, guest = _small_house()
+    guest.update(band="other", channel=None)
+    snap = _snap([house], [guest])
+    (ap,) = snap["aps"]
+    assert [(b["band"], b["radio_count"], b["client_count"]) for b in ap["bands"]] == [
+        ("5GHz", 1, 0), ("unknown", 0, 1)]
+    # online=1 is offline, so the AP's client count is null, not 0.
+    house, _ = _small_house()
+    house["online"] = 1
+    (ap,) = _snap([house], [])["aps"]
+    assert (ap["online"], ap["client_count"]) == (False, None)
+
+
+def test_generator_checks_client_channels_against_the_derived_channel():
+    # The radio's channel falls back to its setting (40) once it has no
+    # report, so a client built on 36 no longer matches it.
+    house, guest = _small_house()
+    house["radios"][0].update(channel_reported=None, channel_setting="40")
+    with pytest.raises(AssertionError):
+        _snap([house], [guest])
+
+
+def test_generator_maps_an_unknown_band():
+    radio = make_fixtures.radio("5GHz", 36, 80, 10, 1.0)
+    radio["band"] = "other"
+    house = make_fixtures.ap(1, "A", "U6LR", [radio])
+    make_fixtures.derive([house], [])
+    assert radio["band"] == "unknown"
+    assert [(b["band"], b["radio_count"]) for b in house["bands"]] == [("unknown", 1)]
+
+
+@pytest.mark.parametrize("uptimes, ratios", [
+    # 1/40 = 0.025 exactly, which rounds half to even: 0.02, not 0.03. The
+    # others' peers are [1, 40], median 20.5: 40/20.5 = 1.951... -> 1.95.
+    ([1.0, 40, 40], [0.02, 1.95, 1.95]),
+    # 1.5 s is not a whole uptime, so that AP has no ratio and is no peer.
+    ([1.5, 10, 20, 30], [None, 0.4, 1.0, 2.0]),
+    ([-1, 10, 20], [None, None, None]),
+    ([10, 20, 30, -1], [0.4, 1.0, 2.0, None]),
+    ([0, 0, 0], [None, None, None]),
+    ([10, 20], [None, None]),
+])
+def test_generator_follows_the_uptime_rules(uptimes, ratios):
+    house = [make_fixtures.ap(n, f"AP {n}", "U6LR", []) for n in range(1, len(uptimes) + 1)]
+    for ap, uptime in zip(house, uptimes):
+        ap["uptime_s"] = uptime
+    make_fixtures.derive(house, [])
+    assert [ap["uptime_ratio_to_peers"] for ap in house] == ratios
+
+
+def test_edge_fixture_has_null_uptime_ratios():
+    unifi = json.loads((FIXTURES / "edge.json").read_text(encoding="utf-8"))["unifi_wifi"]
+    for snap in (unifi["latest"], unifi["previous"]):
+        assert {ap["uptime_ratio_to_peers"] is None for ap in snap["aps"]} == {True}
+    typical = json.loads((FIXTURES / "typical.json").read_text(encoding="utf-8"))
+    assert all(ap["uptime_ratio_to_peers"] is not None
+               for ap in typical["unifi_wifi"]["latest"]["aps"])
 
 
 def test_fixtures_are_up_to_date_with_their_generator():
