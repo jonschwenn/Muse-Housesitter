@@ -1337,6 +1337,8 @@ def test_tests_line_shrink_ladder(tmp_path, monkeypatch):
     assert len(full) > len(brief) > len(fallback)
 
     def text_of(after_len):
+        # The full before/after copies go before the Tests line degrades,
+        # so each rung is measured against the compact text (diff only).
         doc = _results(scenarios=[{
             "id": "version", "title": "", "command": ["housesitter", "--version"],
             "exit_before": 0, "exit_after": 0, "expected_exit": 0,
@@ -1344,9 +1346,9 @@ def test_tests_line_shrink_ladder(tmp_path, monkeypatch):
             "changed": True, "new_in_pr": False,
             "before": "$ exit 0\n", "after": "x" * after_len + "\n",
         }])
-        body = pr_evidence.render_text_from_results(doc, HEAD_SHA)
-        assert "**Omitted to fit a GitHub comment:**" not in body
-        return body
+        top, sections = pr_evidence.text_parts_from_results(doc, HEAD_SHA)
+        compact = [section.compact for section in sections]
+        return pr_evidence.assemble_text(top, compact, len(compact))
 
     reserve = pr_evidence.MARKER_GROWTH_RESERVE
 
@@ -1357,7 +1359,7 @@ def test_tests_line_shrink_ladder(tmp_path, monkeypatch):
 
     def max_k(line, start):
         # Largest after-length whose text still fits `line`: the estimate
-        # from the roughly two-bytes-per-after-byte growth is walked to the
+        # from the roughly one-byte-per-after-byte growth is walked to the
         # exact edge, so digit-length effects in the size column can't skew
         # the boundary.
         assert fits_line(line, 0)
@@ -1373,7 +1375,7 @@ def test_tests_line_shrink_ladder(tmp_path, monkeypatch):
 
     def rung_k(line):
         # Largest after-length whose text still fits `line` in the budget.
-        return max_k(line, (cap - reserve - 1 - len(line.encode()) - t0) // 2)
+        return max_k(line, cap - reserve - 1 - len(line.encode()) - t0)
 
     def render_with(after_len):
         doc = _results(scenarios=[{
@@ -1390,9 +1392,12 @@ def test_tests_line_shrink_ladder(tmp_path, monkeypatch):
         assert rc == 0
         return (out / "comment.md").read_text()
 
-    # Room for the full line: names are kept.
+    # Room for the full line: names are kept, but only once the full
+    # before/after copies are gone (they go first).
     body = render_with(rung_k(full))
     assert full in body
+    assert pr_evidence.COPIES_OMITTED_NOTE in body
+    assert "<summary>Full after</summary>" not in body
     # Room for the brief line only: names are dropped, counts stay.
     assert rung_k(brief) > rung_k(full)
     body = render_with(rung_k(full) + 1)
@@ -1479,7 +1484,9 @@ def test_round4_tests_line_degrades_before_screenshots(tmp_path):
                head_problems=[],
                **dict(zip(("base", "head", "diff"), files)))
     doc = _results()
-    doc["scenarios"][0].update(changed=True, before="before\n", after="x" * 28460 + "\n")
+    # Sized so the diff (copies go first), the brief Tests line and all
+    # three screenshots fit, but not with the ten failing names as well.
+    doc["scenarios"][0].update(changed=True, before="before\n", after="x" * 57500 + "\n")
     artifact = _artifact(
         tmp_path, pngs=files,
         manifest={"version": 1, "captures": [cap]}, results=doc)
@@ -1496,6 +1503,9 @@ def test_round4_tests_line_degrades_before_screenshots(tmp_path):
     assert plain.count("<img ") == 3
     assert with_tests.count("<img ") == 3
     assert "**Tests:**" in with_tests
+    assert "test_case_00" not in with_tests
+    assert "10 failing" in with_tests
+    assert pr_evidence.COPIES_OMITTED_NOTE in with_tests
     for body in (plain, with_tests):
         posted = ui_evidence.substitute_sha(body, "c" * 40)
         assert len(posted.encode()) <= pr_evidence.MAX_COMMENT_BYTES
@@ -1522,8 +1532,10 @@ def test_round4_placeholder_growth_stays_in_budget(tmp_path):
     (ui_out / "ui_manifest.json").write_text(
         json.dumps({"version": 1, "captures": captures}))
     doc = _results()
+    # The diff alone (the copies go first) sits where the full UI section
+    # fits only if each placeholder counts at its shorter length.
     doc["scenarios"][0].update(
-        changed=True, before="before\n", after="x" * 7662 + "\n")
+        changed=True, before="before\n", after="x" * 16200 + "\n")
     (artifact / "results.json").write_text(json.dumps(doc))
     body = publish_evidence.render_comment(
         artifact, REPO, PR, HEAD_SHA, run_id=100, run_attempt=1)
@@ -1533,6 +1545,7 @@ def test_round4_placeholder_growth_stays_in_budget(tmp_path):
     assert "## Web UI" in body
     assert "**Web UI details omitted to fit a GitHub comment:**" in body
     assert "<img " not in body
+    assert pr_evidence.COPIES_OMITTED_NOTE in body
     posted = ui_evidence.substitute_sha(body, "c" * 40)
     assert len(posted.encode()) <= pr_evidence.MAX_COMMENT_BYTES
 
@@ -3020,9 +3033,10 @@ def test_smallest_tier_keeps_the_skip_notice(tmp_path):
     # F3: a large text diff plus a verified skipped manifest, fitted through
     # the real 60,000-byte budget, must still state the skip in the
     # smallest (pointer-only) tier. Sizes sweep the range where the fitter
-    # drops to the pointer tier; no limits are monkeypatched.
+    # drops to the pointer tier; no limits are monkeypatched. The copies go
+    # first, so only the diff (about 2n bytes) has to crowd out the UI.
     seen_pointer = False
-    for n in range(14000, 16000, 500):
+    for n in range(28000, 32000, 1000):
         results = _results()
         scenario = results["scenarios"][0]
         scenario["changed"] = True

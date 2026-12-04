@@ -161,17 +161,211 @@ def assemble_text(top: str, sections: list[str], keep: int) -> str:
     return body
 
 
-def fit_text_sections(top: str, sections: list[str]) -> str:
-    """Keep the longest section prefix whose final-form length fits.
+class TextSection(str):
+    """One scenario's evidence section, as posted in full.
 
-    Whole sections only, so a cut never leaves a code fence open. The
-    omission notice is part of the measured body, so what is returned
-    always fits MAX_COMMENT_BYTES unless even the top plus the notice is
-    over budget — then the over-budget body is returned and the caller
-    refuses it.
+    It is a plain string (the full form: diff plus the full before and
+    after copies) that also carries ``compact``: the same heading, command
+    and diff without the copies. Shrinking swaps a section for its compact
+    form before any section is dropped.
     """
-    for keep in range(len(sections), -1, -1):
-        body = assemble_text(top, sections, keep)
+
+    compact: str
+
+    def __new__(cls, full: str, compact: str) -> TextSection:
+        section = super().__new__(cls, full)
+        section.compact = compact
+        return section
+
+
+# A JSON string escape for a newline: a backslash-n preceded by an even
+# number of backslashes (so an escaped backslash followed by "n" is not one).
+_NEWLINE_ESCAPE_RE = re.compile(r"(?<!\\)(?:\\\\)*\\n")
+
+SPLIT_NOTE = (
+    "In the diff below, lines are also broken after each `\\n` escape, so "
+    "long one-line text (such as a SKILL.md inside JSON) diffs line by line. "
+    "A line ending in `\\n ⏎` has a real line break after the escape."
+)
+COPIES_OMITTED_NOTE = (
+    "Full before and after copies omitted to fit a GitHub comment. "
+    "`scripts/pr_evidence.py --results-out FILE` writes them in full."
+)
+# No side hands the matcher more than this many lines. Above it, split
+# pieces fall back to whole physical lines; above it again, the diff shows
+# every before line removed and every after line added, with no matching.
+MAX_DIFF_PIECES = 20_000
+NO_NEWLINE_MARK = "\\ No newline at end of file"
+REAL_BREAK_MARK = " ⏎"
+_ENDS_WITH_ESCAPE_RE = re.compile(r"(?<!\\)(?:\\\\)*\\n\Z")
+
+
+def physical_lines(text: str) -> list[str]:
+    """Lines split on "\\n" only, each keeping its "\\n" (the last may lack one)."""
+    lines = text.split("\n")
+    out = [line + "\n" for line in lines[:-1]]
+    if lines[-1]:
+        out.append(lines[-1])
+    return out
+
+
+def diff_pieces(text: str, limit: int | None = None) -> list[tuple[str, bool]] | None:
+    """Pieces for diffing: each line is also split after every \\n escape.
+
+    Each piece is ``(text, added_break)``. ``added_break`` is True when the
+    piece ends at an escape where this split, not ``text``, breaks the
+    line; such a piece is shown with a line break after it. Comparing the
+    pairs, not the shown lines, keeps an added break from ever matching a
+    real one, so a change of only a real line break still shows. Joining
+    the texts gives back ``text`` exactly. With ``limit``, returns None as
+    soon as there would be more than ``limit`` pieces.
+    """
+    pieces = []
+    for line in physical_lines(text):
+        content_end = len(line)
+        if line.endswith("\n"):
+            content_end -= 2 if line.endswith("\r\n") else 1
+        start = 0
+        for match in _NEWLINE_ESCAPE_RE.finditer(line, 0, content_end):
+            if match.end() < content_end:
+                pieces.append((line[start:match.end()], True))
+                start = match.end()
+                if limit is not None and len(pieces) > limit:
+                    return None
+        pieces.append((line[start:], False))
+        if limit is not None and len(pieces) > limit:
+            return None
+    return pieces
+
+
+def _shown(piece: tuple[str, bool], split: bool) -> str:
+    """One piece as a diff line body. In a split diff, a real line break
+    right after a \\n escape is marked, so it can't be read as an added one."""
+    text, added_break = piece
+    if added_break:
+        return text + "\n"
+    if not text.endswith("\n"):
+        return text + "\n" + NO_NEWLINE_MARK + "\n"
+    if split:
+        ending = "\r\n" if text.endswith("\r\n") else "\n"
+        content = text[: -len(ending)]
+        if _ENDS_WITH_ESCAPE_RE.search(content):
+            return content + REAL_BREAK_MARK + ending
+    return text
+
+
+def _range(start: int, stop: int) -> str:
+    """A unified diff hunk range, as difflib writes it."""
+    length = stop - start
+    if length == 1:
+        return str(start + 1)
+    if length == 0:
+        return f"{start},0"
+    return f"{start + 1},{length}"
+
+
+def unified_diff_text(before_text: str, after_text: str) -> tuple[str, bool]:
+    """A unified diff of the two texts, and whether lines were split.
+
+    Lines are split after \\n escapes (see diff_pieces) unless either side
+    would exceed MAX_DIFF_PIECES pieces; then whole physical lines are
+    compared, as before splitting existed. If either side has more than
+    MAX_DIFF_PIECES physical lines too, nothing is matched: one hunk
+    removes every before line and adds every after line. A missing final
+    line break is marked as git marks it, so a joined last line can't hide
+    a change.
+    """
+    if before_text == after_text:
+        return "", False
+    before = diff_pieces(before_text, MAX_DIFF_PIECES)
+    after = diff_pieces(after_text, MAX_DIFF_PIECES)
+    if before is None or after is None:
+        before = [(line, False) for line in physical_lines(before_text)]
+        after = [(line, False) for line in physical_lines(after_text)]
+    split = any(added for _, added in before) or any(added for _, added in after)
+    if len(before) > MAX_DIFF_PIECES or len(after) > MAX_DIFF_PIECES:
+        groups = [[("replace", 0, len(before), 0, len(after))]]
+    else:
+        groups = difflib.SequenceMatcher(None, before, after).get_grouped_opcodes(3)
+    out = []
+    for group in groups:
+        if not out:
+            out += ["--- before\n", "+++ after\n"]
+        first, last = group[0], group[-1]
+        out.append(f"@@ -{_range(first[1], last[2])} +{_range(first[3], last[4])} @@\n")
+        for tag, i1, i2, j1, j2 in group:
+            if tag == "equal":
+                out += [" " + _shown(piece, split) for piece in before[i1:i2]]
+                continue
+            out += ["-" + _shown(piece, split) for piece in before[i1:i2]]
+            out += ["+" + _shown(piece, split) for piece in after[j1:j2]]
+    return "".join(out), split
+
+
+def scenario_section(heading: str, command: str, before_text: str, after_text: str) -> TextSection:
+    """Build one changed scenario's section from already-safe parts.
+
+    ``heading`` and ``command`` must already be code-spanned; the texts are
+    shown only inside fences.
+    """
+    diff, split = unified_diff_text(before_text, after_text)
+    lead = heading + "\n\n" + command + "\n\n"
+    if split:
+        lead += SPLIT_NOTE + "\n\n"
+    lead += fence(diff, "diff")
+    full = (
+        lead
+        + "\n<details><summary>Full before</summary>\n\n"
+        + fence(before_text)
+        + "\n</details>\n<details><summary>Full after</summary>\n\n"
+        + fence(after_text)
+        + "\n</details>\n"
+    )
+    compact = lead + "\n" + COPIES_OMITTED_NOTE + "\n"
+    return TextSection(full, compact)
+
+
+def compaction_steps(sections: list) -> list[list[str]]:
+    """Section lists from fullest to leanest, every section still present.
+
+    The first list is every section in full. Each next list swaps one more
+    section for its compact form, largest full section first (ties keep
+    their order), so the copies that cost the most go first and diffs are
+    never dropped while a copy could go instead. Plain strings have no
+    compact form and stay as they are.
+    """
+    order = sorted(
+        (i for i, s in enumerate(sections) if isinstance(s, TextSection)),
+        key=lambda i: -len(sections[i].encode()),
+    )
+    steps = [list(sections)]
+    current = list(sections)
+    for i in order:
+        current = list(current)
+        current[i] = sections[i].compact
+        steps.append(current)
+    return steps
+
+
+def fit_text_sections(top: str, sections: list[str]) -> str:
+    """Fit the sections: drop full copies first, then trailing sections.
+
+    Copies go largest section first (see compaction_steps). If every
+    section is compact and it still does not fit, keep the longest prefix
+    of compact sections whose final-form length fits. Whole sections only,
+    so a cut never leaves a code fence open. The omission notice is part of
+    the measured body, so what is returned always fits MAX_COMMENT_BYTES
+    unless even the top plus the notice is over budget — then the
+    over-budget body is returned and the caller refuses it.
+    """
+    steps = compaction_steps(sections)
+    for step in steps:
+        body = assemble_text(top, step, len(step))
+        if final_len(body) <= MAX_COMMENT_BYTES:
+            return body
+    leanest = steps[-1]
+    for keep in range(len(leanest) - 1, -1, -1):
+        body = assemble_text(top, leanest, keep)
         if final_len(body) <= MAX_COMMENT_BYTES:
             return body
     return body
@@ -1467,28 +1661,12 @@ def text_parts_from_results(results: dict, head_sha: str) -> tuple:
         )
         if status == "unchanged":
             continue
-        diff = "".join(
-            difflib.unified_diff(
-                before_text.splitlines(keepends=True),
-                after_text.splitlines(keepends=True),
-                fromfile="before",
-                tofile="after",
-            )
-        )
         heading = f"### {code_span(_inline(entry['id']))}"
         if entry.get("title", ""):
             heading += f": {code_span(_inline(entry['title']))}"
         command = " ".join(_inline(arg) for arg in entry["command"])
         sections.append(
-            heading + "\n\n"
-            + code_span(command)
-            + "\n\n"
-            + fence(diff, "diff")
-            + "\n<details><summary>Full before</summary>\n\n"
-            + fence(before_text)
-            + "\n</details>\n<details><summary>Full after</summary>\n\n"
-            + fence(after_text)
-            + "\n</details>\n"
+            scenario_section(heading, code_span(command), before_text, after_text)
         )
     for ident in removed:
         rows.append(f"| {code_span(_inline(ident))} | removed | — | — |")
@@ -1583,14 +1761,6 @@ def _comment_from_runs(
         )
         if status == "unchanged":
             continue
-        diff = "".join(
-            difflib.unified_diff(
-                before_text.splitlines(keepends=True),
-                after_text.splitlines(keepends=True),
-                fromfile="before",
-                tofile="after",
-            )
-        )
         # Scenario ids and titles come from the head tree's scenarios file, so
         # they are PR-authored data: both go through code_span (which grows
         # the backticks when the value contains any) so neither can inject
@@ -1599,15 +1769,12 @@ def _comment_from_runs(
         if scenario.get("title", ""):
             heading += f": {code_span(scenario['title'])}"
         sections.append(
-            heading + "\n\n"
-            + code_span("housesitter " + " ".join(scenario["argv"]))
-            + "\n\n"
-            + fence(diff, "diff")
-            + "\n<details><summary>Full before</summary>\n\n"
-            + fence(before_text)
-            + "\n</details>\n<details><summary>Full after</summary>\n\n"
-            + fence(after_text)
-            + "\n</details>\n"
+            scenario_section(
+                heading,
+                code_span("housesitter " + " ".join(scenario["argv"])),
+                before_text,
+                after_text,
+            )
         )
     for scenario in base_scenarios:
         if scenario["id"] not in head_ids:
@@ -1644,8 +1811,9 @@ def _comment_from_runs(
         head += ["**No output change.**", ""]
     top = "\n".join(head) + "\n"
 
-    # Keep whole sections only, so a cut never leaves a code fence open.
-    # The omission notice is part of the measured final form (see final_len).
+    # Copies go first, then whole trailing sections, so a cut never leaves a
+    # code fence open. The omission notice is part of the measured final
+    # form (see final_len).
     body = fit_text_sections(top, sections)
     return append_ui_section(body, ui_dir, repo=repo, pr=pr, head_sha=head_sha)
 
