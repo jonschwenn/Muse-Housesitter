@@ -90,6 +90,7 @@ def _fields() -> tuple:
         f("data.aps[].satisfaction_pct", "integer"),
         f("data.aps[].uplink_type", "string"),
         f("data.aps[].uplink_speed_mbps", "integer"),
+        f("data.aps[].uptime_ratio_to_peers", "number"),
         f("data.aps[].radios", "array", nullable=False),
         f("data.aps[].radios[].band", "string", nullable=False),
         f("data.aps[].radios[].channel", "integer"),
@@ -103,6 +104,35 @@ def _fields() -> tuple:
         f("data.aps[].radios[].client_count", "integer"),
         f("data.aps[].radios[].satisfaction_pct", "integer"),
         f("data.aps[].radios[].tx_retry_pct_cumulative", "number"),
+        f("data.aps[].radios[].state", "string"),
+        f("data.aps[].radios[].channel_reported", "integer"),
+        f("data.aps[].bands", "array", nullable=False),
+        f("data.aps[].bands[].band", "string", nullable=False),
+        f("data.aps[].bands[].radio_count", "integer", nullable=False),
+        f("data.aps[].bands[].state", "string"),
+        f("data.aps[].bands[].channel", "integer"),
+        f("data.aps[].bands[].channel_setting", "string"),
+        f("data.aps[].bands[].width_mhz", "integer"),
+        f("data.aps[].bands[].tx_power_dbm", "integer"),
+        f("data.aps[].bands[].tx_power_mode", "string"),
+        f("data.aps[].bands[].channel_utilization_pct", "integer"),
+        f("data.aps[].bands[].other_airtime_pct", "integer"),
+        f("data.aps[].bands[].neighbour_scan", "string", nullable=False),
+        f("data.aps[].bands[].client_count", "integer", nullable=False),
+        f("data.aps[].bands[].client_count_reported", "integer"),
+        f("data.aps[].bands[].signal_clients_with_data", "integer",
+          nullable=False),
+        f("data.aps[].bands[].signal_median_dbm", "number"),
+        f("data.aps[].bands[].rate_basis", "string", nullable=False),
+        f("data.aps[].bands[].tx_rate_clients_with_data", "integer",
+          nullable=False),
+        f("data.aps[].bands[].tx_rate_median_mbps", "number"),
+        f("data.aps[].bands[].rx_rate_clients_with_data", "integer",
+          nullable=False),
+        f("data.aps[].bands[].rx_rate_median_mbps", "number"),
+        f("data.aps[].bands[].retry_clients_with_data", "integer",
+          nullable=False),
+        f("data.aps[].bands[].tx_retry_pct_recent_median", "number"),
         f("data.clients", "array", nullable=False),
         f("data.clients[].id", "string", nullable=False,
           identifier=True),
@@ -271,6 +301,7 @@ class UniFiWifi(sdk.Module):
         clients, no_ap_clients, no_ap_total, client_warnings = (
             normalise.normalise_clients(stations, aps)
         )
+        aps = normalise.with_derived(aps, clients)
         summary, summary_warnings = normalise.build_summary(
             aps, clients, no_ap_total
         )
@@ -409,6 +440,7 @@ class UniFiWifi(sdk.Module):
                 raise sdk.CommandError(
                     "upstream_unexpected", str(exc)
                 ) from None
+            clean_aps = normalise.with_derived(clean_aps, clean_clients)
             clean_summary, _ = normalise.build_summary(
                 clean_aps, clean_clients, saved_no_ap_count
             )
@@ -458,6 +490,9 @@ class UniFiWifi(sdk.Module):
         clean_clients, section_client_warnings = (
             normalise.revalidate_clients(clients, clean_aps)
         )
+        if section == "aps":
+            # Derived from every AP and the whole client list, then paged.
+            clean_aps = normalise.with_derived(clean_aps, clean_clients)
         items = clean_aps if section == "aps" else clean_clients
         page_items = list(items[offset:])
         out: dict[str, Any] = {section: page_items}

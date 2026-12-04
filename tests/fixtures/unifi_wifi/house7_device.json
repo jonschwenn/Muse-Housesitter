@@ -1,0 +1,420 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "mac": "02:00:00:00:07:01",
+      "name": "Hall",
+      "model": "U7-Pro",
+      "version": "8.0.19",
+      "type": "uap",
+      "state": 1,
+      "uptime": 1209600,
+      "num_sta": 8,
+      "satisfaction": 92,
+      "uplink": {
+        "type": "wire",
+        "speed": 2500
+      },
+      "radio_table": [
+        {
+          "name": "wifi0",
+          "radio": "ng",
+          "channel": "1",
+          "ht": "20",
+          "tx_power_mode": "auto"
+        },
+        {
+          "name": "wifi1",
+          "radio": "na",
+          "channel": "36",
+          "ht": "80",
+          "tx_power_mode": "high"
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "name": "wifi0",
+          "channel": 1,
+          "state": "RUN",
+          "tx_power": 17,
+          "cu_total": 23,
+          "cu_self_rx": 2,
+          "cu_self_tx": 4,
+          "num_sta": 3,
+          "satisfaction": 91,
+          "tx_packets": 41000,
+          "tx_retries": 850
+        },
+        {
+          "name": "wifi1",
+          "channel": 36,
+          "state": "RUN",
+          "tx_power": 23,
+          "cu_total": 33,
+          "cu_self_rx": 3,
+          "cu_self_tx": 4,
+          "num_sta": 5,
+          "satisfaction": 91,
+          "tx_packets": 41000,
+          "tx_retries": 850
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:07:02",
+      "name": "Kitchen",
+      "model": "U7-Pro",
+      "version": "8.0.19",
+      "type": "uap",
+      "state": 1,
+      "uptime": 1213200,
+      "num_sta": 8,
+      "satisfaction": 92,
+      "uplink": {
+        "type": "wire",
+        "speed": 2500
+      },
+      "radio_table": [
+        {
+          "name": "wifi0",
+          "radio": "ng",
+          "channel": "6",
+          "ht": "20",
+          "tx_power_mode": "auto"
+        },
+        {
+          "name": "wifi1",
+          "radio": "na",
+          "channel": "52",
+          "ht": "80",
+          "tx_power_mode": "high"
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "name": "wifi0",
+          "channel": 6,
+          "state": "RUN",
+          "tx_power": 17,
+          "cu_total": 26,
+          "cu_self_rx": 2,
+          "cu_self_tx": 5,
+          "num_sta": 4,
+          "satisfaction": 92,
+          "tx_packets": 42000,
+          "tx_retries": 900
+        },
+        {
+          "name": "wifi1",
+          "channel": 149,
+          "state": "RUN",
+          "tx_power": 23,
+          "cu_total": 36,
+          "cu_self_rx": 3,
+          "cu_self_tx": 5,
+          "num_sta": 4,
+          "satisfaction": 92,
+          "tx_packets": 42000,
+          "tx_retries": 900
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:07:03",
+      "name": "Den",
+      "model": "U7-Pro",
+      "version": "8.0.19",
+      "type": "uap",
+      "state": 1,
+      "uptime": 1206000,
+      "num_sta": 6,
+      "satisfaction": 92,
+      "uplink": {
+        "type": "wire",
+        "speed": 2500
+      },
+      "radio_table": [
+        {
+          "name": "wifi0",
+          "radio": "ng",
+          "channel": "auto",
+          "ht": "20",
+          "tx_power_mode": "auto"
+        },
+        {
+          "name": "wifi1",
+          "radio": "na",
+          "channel": "auto",
+          "ht": "80",
+          "tx_power_mode": "high"
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "name": "wifi0",
+          "channel": 11,
+          "state": "RUN",
+          "tx_power": 17,
+          "cu_total": 29,
+          "cu_self_rx": 2,
+          "cu_self_tx": 3,
+          "num_sta": 2,
+          "satisfaction": 93,
+          "tx_packets": 43000,
+          "tx_retries": 950
+        },
+        {
+          "name": "wifi1",
+          "channel": 44,
+          "state": "RUN",
+          "tx_power": 23,
+          "cu_total": 39,
+          "cu_self_rx": 3,
+          "cu_self_tx": 3,
+          "num_sta": 4,
+          "satisfaction": 93,
+          "tx_packets": 43000,
+          "tx_retries": 950
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:07:04",
+      "name": "Office",
+      "model": "U7-Pro",
+      "version": "8.0.19",
+      "type": "uap",
+      "state": 1,
+      "uptime": 1211400,
+      "num_sta": 7,
+      "satisfaction": 92,
+      "uplink": {
+        "type": "wire",
+        "speed": 2500
+      },
+      "radio_table": [
+        {
+          "name": "wifi0",
+          "radio": "ng",
+          "channel": "11",
+          "ht": "20",
+          "tx_power_mode": "auto"
+        },
+        {
+          "name": "wifi1",
+          "radio": "na",
+          "channel": "149",
+          "ht": "80",
+          "tx_power_mode": "high"
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "name": "wifi0",
+          "channel": 11,
+          "state": "RUN",
+          "tx_power": 17,
+          "cu_total": 32,
+          "cu_self_rx": 2,
+          "cu_self_tx": 4,
+          "num_sta": 2,
+          "satisfaction": 94,
+          "tx_packets": 44000,
+          "tx_retries": 1000
+        },
+        {
+          "name": "wifi1",
+          "channel": 149,
+          "state": "RUN",
+          "tx_power": 23,
+          "cu_total": 42,
+          "cu_self_rx": 3,
+          "cu_self_tx": 4,
+          "num_sta": 5,
+          "satisfaction": 94,
+          "tx_packets": 44000,
+          "tx_retries": 1000
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:07:05",
+      "name": "Bedroom",
+      "model": "U7-Pro",
+      "version": "8.0.19",
+      "type": "uap",
+      "state": 1,
+      "uptime": 2419200,
+      "num_sta": 6,
+      "satisfaction": 92,
+      "uplink": {
+        "type": "wire",
+        "speed": 2500
+      },
+      "radio_table": [
+        {
+          "name": "wifi0",
+          "radio": "ng",
+          "channel": "1",
+          "ht": "20",
+          "tx_power_mode": "auto"
+        },
+        {
+          "name": "wifi1",
+          "radio": "na",
+          "channel": "40",
+          "ht": "80",
+          "tx_power_mode": "high"
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "name": "wifi0",
+          "channel": 1,
+          "state": "RUN",
+          "tx_power": 17,
+          "cu_total": 35,
+          "cu_self_rx": 2,
+          "cu_self_tx": 5,
+          "num_sta": 3,
+          "satisfaction": 95,
+          "tx_packets": 45000,
+          "tx_retries": 1050
+        },
+        {
+          "name": "wifi1",
+          "channel": 40,
+          "state": "RUN",
+          "tx_power": 23,
+          "cu_total": 45,
+          "cu_self_rx": 3,
+          "cu_self_tx": 5,
+          "num_sta": 3,
+          "satisfaction": 95,
+          "tx_packets": 45000,
+          "tx_retries": 1050
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:07:06",
+      "name": "Garage",
+      "model": "U7-Pro",
+      "version": "8.0.19",
+      "type": "uap",
+      "state": 1,
+      "uptime": 1208000,
+      "num_sta": 5,
+      "satisfaction": 92,
+      "uplink": {
+        "type": "wire",
+        "speed": 2500
+      },
+      "radio_table": [
+        {
+          "name": "wifi0",
+          "radio": "ng",
+          "channel": "6",
+          "ht": "20",
+          "tx_power_mode": "auto"
+        },
+        {
+          "name": "wifi1",
+          "radio": "na",
+          "channel": "157",
+          "ht": "80",
+          "tx_power_mode": "high"
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "name": "wifi0",
+          "channel": 6,
+          "state": "RUN",
+          "tx_power": 17,
+          "cu_total": 38,
+          "cu_self_rx": 2,
+          "cu_self_tx": 3,
+          "num_sta": 5,
+          "satisfaction": 96,
+          "tx_packets": 46000,
+          "tx_retries": 1100
+        },
+        {
+          "name": "wifi1",
+          "channel": 157,
+          "state": "RUN",
+          "tx_power": 23,
+          "cu_total": 48,
+          "cu_self_rx": 3,
+          "cu_self_tx": 3,
+          "num_sta": 0,
+          "satisfaction": 96,
+          "tx_packets": 46000,
+          "tx_retries": 1100
+        }
+      ]
+    },
+    {
+      "mac": "02:00:00:00:07:07",
+      "name": "Studio",
+      "model": "U7-Pro",
+      "version": "8.0.19",
+      "type": "uap",
+      "state": 1,
+      "uptime": 1210000,
+      "num_sta": 5,
+      "satisfaction": 92,
+      "uplink": {
+        "type": "wire",
+        "speed": 2500
+      },
+      "radio_table": [
+        {
+          "name": "wifi0",
+          "radio": "na",
+          "channel": "48",
+          "ht": "80",
+          "tx_power_mode": "high"
+        },
+        {
+          "name": "wifi1",
+          "radio": "6e",
+          "channel": "37",
+          "ht": "160",
+          "tx_power_mode": "high"
+        }
+      ],
+      "radio_table_stats": [
+        {
+          "name": "wifi0",
+          "channel": 48,
+          "state": "RUN",
+          "tx_power": 23,
+          "cu_total": 41,
+          "cu_self_rx": 2,
+          "cu_self_tx": 4,
+          "num_sta": 3,
+          "satisfaction": 97,
+          "tx_packets": 47000,
+          "tx_retries": 1150
+        },
+        {
+          "name": "wifi1",
+          "channel": 37,
+          "state": "RUN",
+          "tx_power": 21,
+          "cu_total": 51,
+          "cu_self_rx": 3,
+          "cu_self_tx": 4,
+          "num_sta": 2,
+          "satisfaction": 97,
+          "tx_packets": 47000,
+          "tx_retries": 1150
+        }
+      ]
+    }
+  ]
+}
