@@ -1,0 +1,289 @@
+{
+ "version": 1,
+ "browser": {
+  "channel": "chrome",
+  "version": "158.0.8127.88"
+ },
+ "captures": [
+  {
+   "fixture": "edge",
+   "view": "index-phone",
+   "status": "changed",
+   "base": "edge__index-phone__base.png",
+   "head": "edge__index-phone__head.png",
+   "diff": "edge__index-phone__diff.png",
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "edge",
+   "view": "index-desktop",
+   "status": "changed",
+   "base": "edge__index-desktop__base.png",
+   "head": "edge__index-desktop__head.png",
+   "diff": "edge__index-desktop__diff.png",
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "edge",
+   "view": "index-desktop-dark",
+   "status": "changed",
+   "base": "edge__index-desktop-dark__base.png",
+   "head": "edge__index-desktop-dark__head.png",
+   "diff": "edge__index-desktop-dark__diff.png",
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "edge",
+   "view": "eink",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "empty",
+   "view": "index-phone",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "empty",
+   "view": "index-desktop",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "empty",
+   "view": "index-desktop-dark",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "empty",
+   "view": "eink",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "error",
+   "view": "index-phone",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "error",
+   "view": "index-desktop",
+   "status": "changed",
+   "base": "error__index-desktop__base.png",
+   "head": "error__index-desktop__head.png",
+   "diff": "error__index-desktop__diff.png",
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "error",
+   "view": "index-desktop-dark",
+   "status": "changed",
+   "base": "error__index-desktop-dark__base.png",
+   "head": "error__index-desktop-dark__head.png",
+   "diff": "error__index-desktop-dark__diff.png",
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "error",
+   "view": "eink",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "failed",
+   "view": "index-phone",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "failed",
+   "view": "index-desktop",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "failed",
+   "view": "index-desktop-dark",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "failed",
+   "view": "eink",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "hostile",
+   "view": "index-phone",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "hostile",
+   "view": "index-desktop",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "hostile",
+   "view": "index-desktop-dark",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "hostile",
+   "view": "eink",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "large",
+   "view": "index-phone",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "large",
+   "view": "index-desktop",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "large",
+   "view": "index-desktop-dark",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "large",
+   "view": "eink",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "typical",
+   "view": "index-phone",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "typical",
+   "view": "index-desktop",
+   "status": "changed",
+   "base": "typical__index-desktop__base.png",
+   "head": "typical__index-desktop__head.png",
+   "diff": "typical__index-desktop__diff.png",
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "typical",
+   "view": "index-desktop-dark",
+   "status": "changed",
+   "base": "typical__index-desktop-dark__base.png",
+   "head": "typical__index-desktop-dark__head.png",
+   "diff": "typical__index-desktop-dark__diff.png",
+   "diff_error": null,
+   "head_problems": []
+  },
+  {
+   "fixture": "typical",
+   "view": "eink",
+   "status": "unchanged",
+   "base": null,
+   "head": null,
+   "diff": null,
+   "diff_error": null,
+   "head_problems": []
+  }
+ ]
+}
