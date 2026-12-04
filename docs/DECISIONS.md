@@ -1000,6 +1000,25 @@ Recheck Wonder after the plan or quota changes.
   probe as the one core exception besides the dashboard listener.
 - **Status.** Approved by Jon on 2026-11-28. A two-way door.
 
+### D45. AP band output keeps measurements and drops derived flags (2026-11-28, 2026-12-04, Jon)
+
+- **Decision.** On 2026-11-28, Jon kept `uptime_ratio_to_peers` and dropped
+  the uptime threshold flag. On 2026-12-04, Jon dropped
+  `channel_differs_from_setting` and `retry_data_missing_for_most`.
+- **Why.** The uptime ratio compares the AP's uptime with the median
+  uptime of its peers. Hard rule 2 leaves it to Muse to judge how far
+  from 1 matters. Muse can also compare the radio's reported channel
+  with its integer setting and compare the band's retry data count
+  with its client count. The two flags gave Muse no new information.
+  Together they cost about 315 bytes per AP with three radios on three
+  bands, about 8% of a snapshot at the 88 KiB envelope limit, and 3.7%
+  of the typical dashboard fixture. They also required extra code and
+  tests to keep edits to saved snapshots from faking the flags.
+- **Rejected.** Fixed uptime cutoffs of 3/2 and 2/3 of the peer median,
+  scoring or ranking APs, keeping both flags, and keeping only the
+  channel comparison flag on radios.
+- **Status.** Approved by Jon. A two-way door.
+
 ### D46. Keep PR evidence diffs by dropping full copies first (2026-12-03, Jon)
 - **Decision.** Each changed scenario shown in the PR evidence comment
   includes a diff. The diff breaks long JSON text after each `\n` escape.
