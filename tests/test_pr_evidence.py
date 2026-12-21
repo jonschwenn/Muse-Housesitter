@@ -8,7 +8,6 @@ import json
 import random
 import re
 import shutil
-import sys
 import tempfile
 from pathlib import Path
 
@@ -20,11 +19,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SPEC = importlib.util.spec_from_file_location("pr_evidence", ROOT / "scripts" / "pr_evidence.py")
 pr_evidence = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(pr_evidence)
-CHECKS_SPEC = importlib.util.spec_from_file_location(
-    "evidence_checks", ROOT / "scripts" / "evidence_checks.py"
-)
-evidence_checks = importlib.util.module_from_spec(CHECKS_SPEC)
-CHECKS_SPEC.loader.exec_module(evidence_checks)
 
 openssl = shutil.which("openssl")
 
@@ -51,11 +45,17 @@ def pr_evidence_version() -> str:
 VERSION = [{"id": "version", "title": "Installed version", "argv": ["--version"]}]
 
 
+def _render(base: Path, head: Path, head_sha: str | None = None) -> str:
+    """The report for two trees: collect once, build results, render."""
+    results = pr_evidence.build_results(base, head, head_sha)
+    return pr_evidence.render_text_from_results(results, head_sha)
+
+
 def test_base_without_package_marks_everything_new(tmp_path):
     base = make_tree(tmp_path, "base", None, [])
     head = make_tree(tmp_path, "head", "9.9.9", VERSION)
-    body = pr_evidence.build_comment(base, head)
-    assert body.startswith(pr_evidence.MARKER)
+    body = _render(base, head)
+    assert body.startswith("## Before / after evidence")
     assert "| `version` | new |" in body
     assert "+housesitter 9.9.9" in body
 
@@ -63,7 +63,7 @@ def test_base_without_package_marks_everything_new(tmp_path):
 def test_identical_trees_report_no_output_change(tmp_path):
     base = make_tree(tmp_path, "base", "1.0.0", VERSION)
     head = make_tree(tmp_path, "head", "1.0.0", VERSION)
-    body = pr_evidence.build_comment(base, head)
+    body = _render(base, head)
     assert "| `version` | unchanged |" in body
     assert "**No output change.**" in body
     assert "```diff" not in body
@@ -72,7 +72,7 @@ def test_identical_trees_report_no_output_change(tmp_path):
 def test_changed_output_shows_a_diff(tmp_path):
     base = make_tree(tmp_path, "base", "1.0.0", VERSION)
     head = make_tree(tmp_path, "head", "1.1.0", VERSION)
-    body = pr_evidence.build_comment(base, head)
+    body = _render(base, head)
     assert "| `version` | changed |" in body
     assert "-housesitter 1.0.0" in body
     assert "+housesitter 1.1.0" in body
@@ -121,24 +121,38 @@ def test_refuses_when_a_real_config_exists(tmp_path, monkeypatch):
         pr_evidence.refuse_if_real_setup()
 
 
-def test_every_scenario_in_the_repo_exits_as_expected():
+def _repo_scenarios() -> tuple:
     scenarios, volatile_keys = pr_evidence.load_scenarios(ROOT)
     assert scenarios, "tests/evidence/scenarios.json must list at least one scenario"
-    for scenario in scenarios:
-        result = pr_evidence.run_scenario(ROOT, scenario, volatile=set(volatile_keys))
-        if result.get("skipped"):
-            # No fake available (openssl missing and not required): the
-            # skip is reported, not silent.
-            require_test_tool(False, result["skipped"])
-            continue
-        assert result["exit"] == scenario.get("expect_exit", 0), (scenario["id"], result["stderr"])
+    return scenarios, set(volatile_keys)
+
+
+REPO_SCENARIOS, REPO_VOLATILE = _repo_scenarios()
+REPO_FAKES = [s for s in REPO_SCENARIOS if s.get("fake")]
+
+
+# One case per scenario, so parallel runs (`pytest -n auto`) split the
+# slow fake-controller scenarios across workers instead of running them
+# in one serial loop. Each case boots its own fake on an ephemeral
+# loopback port with a fresh HOME, so cases share nothing.
+@pytest.mark.parametrize(
+    "scenario", REPO_SCENARIOS, ids=[s["id"] for s in REPO_SCENARIOS]
+)
+def test_every_scenario_in_the_repo_exits_as_expected(scenario):
+    result = pr_evidence.run_scenario(ROOT, scenario, volatile=REPO_VOLATILE)
+    if result.get("skipped"):
+        # No fake available (openssl missing and not required): the
+        # skip is reported, not silent.
+        require_test_tool(False, result["skipped"])
+        return
+    assert result["exit"] == scenario.get("expect_exit", 0), (scenario["id"], result["stderr"])
 
 
 def test_removed_scenarios_are_listed(tmp_path):
     help_ = [{"id": "help", "argv": ["--help"]}]
     base = make_tree(tmp_path, "base", "1.0.0", VERSION + help_)
     head = make_tree(tmp_path, "head", "1.0.0", VERSION)
-    body = pr_evidence.build_comment(base, head)
+    body = _render(base, head)
     assert "| `help` | removed |" in body
     assert "No output change" not in body
 
@@ -146,18 +160,231 @@ def test_removed_scenarios_are_listed(tmp_path):
 def test_unexpected_exit_is_called_out(tmp_path):
     base = make_tree(tmp_path, "base", "1.0.0", [])
     head = make_tree(tmp_path, "head", "1.0.0", [{"id": "bad", "argv": ["--nope"]}])
-    body = pr_evidence.build_comment(base, head)
+    body = _render(base, head)
     assert "**Unexpected exit:** `bad` exited 2, expected 0." in body
 
 
-def test_oversized_comment_drops_whole_sections(tmp_path, monkeypatch):
+# Scenario list validation --------------------------------------------------
+#
+# load_scenarios rejects a bad list loudly: duplicate ids (a per-scenario
+# lookup by id would only run the first), hostile ids and titles (a pipe
+# breaks the summary table, a huge title breaks the budget), and files
+# that are not an object listing objects. Errors name the scenario's
+# position and show only a short escaped piece of the bad value.
+
+
+def _write_scenarios_file(tree: Path, doc: object) -> None:
+    path = tree / "tests" / "evidence" / "scenarios.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc))
+
+
+def test_load_scenarios_missing_file_is_empty(tmp_path):
+    assert pr_evidence.load_scenarios(tmp_path / "bare") == ([], [])
+
+
+def test_repo_scenario_ids_are_unique():
+    ids = [s["id"] for s in REPO_SCENARIOS]
+    assert len(ids) == len(set(ids))
+
+
+def test_duplicate_scenario_ids_are_rejected_at_load(tmp_path):
+    dupes = [
+        {"id": "same", "argv": ["--version"]},
+        {"id": "same", "argv": ["--help"]},
+    ]
+    tree = make_tree(tmp_path, "t", "1.0.0", dupes)
+    with pytest.raises(
+        pr_evidence.ScenariosError, match=r"scenarios\[1\].*scenarios\[0\]"
+    ):
+        pr_evidence.load_scenarios(tree)
+    with pytest.raises(pr_evidence.ScenariosError):
+        pr_evidence.build_results(tree, tree)
+
+
+@pytest.mark.parametrize(
+    "bad_id",
+    [
+        "has|pipe",
+        "has`tick",
+        "has space",
+        "has\nnewline",
+        "has\ttab",
+        "has\x00nul",
+        "has\x1bescape",
+        "has\x7fdelete",
+        "",
+        "x" * 65,
+        "uni-é",
+        "slash/a",
+        "colon:a",
+        "lone\ud800surrogate",
+        None,
+        0,
+        42,
+        3.5,
+        True,
+        ["a"],
+        [["deeply"], ["nested"]],
+        {"id": "x"},
+    ],
+)
+def test_load_scenarios_rejects_hostile_ids(tmp_path, bad_id):
+    tree = make_tree(tmp_path, "t", "1.0.0", [{"id": bad_id, "argv": ["--version"]}])
+    with pytest.raises(pr_evidence.ScenariosError, match=r"scenarios\[0\]"):
+        pr_evidence.load_scenarios(tree)
+
+
+@pytest.mark.parametrize(
+    "bad_title",
+    [
+        "T" * 201,
+        "has\nnewline",
+        "has\x00nul",
+        "has\x1bescape",
+        "has\ttab",
+        "lone\ud800surrogate",
+        "lone\udc00surrogate",
+        None,
+        42,
+        ["t"],
+        [["deeply"], ["nested"]],
+        {"t": 1},
+    ],
+)
+def test_load_scenarios_rejects_hostile_titles(tmp_path, bad_title):
+    tree = make_tree(
+        tmp_path, "t", "1.0.0", [{"id": "ok", "title": bad_title, "argv": ["--version"]}]
+    )
+    with pytest.raises(pr_evidence.ScenariosError, match=r"scenarios\[0\]"):
+        pr_evidence.load_scenarios(tree)
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        {"id": "a", "argv": ["--version"]},
+        {"id": "x" * 64, "argv": ["--version"]},
+        {"id": "AZ-az_09.-", "argv": ["--version"]},
+        {"id": "ok", "title": "", "argv": ["--version"]},
+        {"id": "ok", "title": "T" * 200, "argv": ["--version"]},
+        {"id": "ok", "title": "pipes | and `ticks` and <b>html</b> & café ☃ 😀",
+         "argv": ["--version"]},
+    ],
+)
+def test_load_scenarios_accepts_valid_edge_cases(tmp_path, scenario):
+    tree = make_tree(tmp_path, "t", "1.0.0", [scenario])
+    scenarios, _ = pr_evidence.load_scenarios(tree)
+    assert scenarios == [scenario]
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        [],
+        {"nope": 1},
+        {"scenarios": {}},
+        {"scenarios": "x"},
+        {"scenarios": [None]},
+        {"scenarios": [42]},
+        {"scenarios": [["x"]]},
+        {"scenarios": [{"argv": []}]},
+    ],
+)
+def test_load_scenarios_rejects_bad_shapes(tmp_path, doc):
+    tree = tmp_path / "t"
+    _write_scenarios_file(tree, doc)
+    with pytest.raises(pr_evidence.ScenariosError):
+        pr_evidence.load_scenarios(tree)
+
+
+def test_load_scenarios_rejects_unparseable_files(tmp_path):
+    tree = tmp_path / "t"
+    path = tree / "tests" / "evidence" / "scenarios.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{not json")
+    with pytest.raises(pr_evidence.ScenariosError):
+        pr_evidence.load_scenarios(tree)
+    path.write_text("[" * 5000 + "]" * 5000)
+    with pytest.raises(pr_evidence.ScenariosError):
+        pr_evidence.load_scenarios(tree)
+
+
+def test_load_scenarios_rejects_a_deeply_nested_non_string_id(tmp_path):
+    nested: list = []
+    current = nested
+    for _ in range(100):
+        inner: list = []
+        current.append(inner)
+        current = inner
+    tree = make_tree(tmp_path, "t", "1.0.0", [{"id": nested, "argv": ["--version"]}])
+    with pytest.raises(pr_evidence.ScenariosError) as excinfo:
+        pr_evidence.load_scenarios(tree)
+    assert len(str(excinfo.value)) < 500
+
+
+def test_load_error_names_the_position_and_escapes_the_value(tmp_path):
+    tree = make_tree(
+        tmp_path, "t", "1.0.0",
+        [
+            {"id": "first", "argv": ["--version"]},
+            {"id": "second", "argv": ["--version"]},
+            {"id": "third", "title": "ab\ncd\x00", "argv": ["--version"]},
+        ],
+    )
+    with pytest.raises(pr_evidence.ScenariosError) as excinfo:
+        pr_evidence.load_scenarios(tree)
+    message = str(excinfo.value)
+    assert "scenarios[2]" in message
+    message.encode("utf-8")  # must not raise
+    assert "\n" not in message and "\x00" not in message and "\ud800" not in message
+    assert "\\n" in message  # the newline is shown escaped, not raw
+    assert len(message) < 500
+
+
+def test_load_error_for_an_overlong_title_shows_no_value(tmp_path):
+    tree = make_tree(
+        tmp_path, "t", "1.0.0",
+        [{"id": "big", "title": "T" * 1_000_100, "argv": ["--version"]}],
+    )
+    with pytest.raises(pr_evidence.ScenariosError) as excinfo:
+        pr_evidence.load_scenarios(tree)
+    message = str(excinfo.value)
+    assert "scenarios[0]" in message
+    assert "T" * 16 not in message
+    assert len(message) < 500
+
+
+def test_main_exits_2_on_bad_scenarios_without_a_traceback(tmp_path, capsys):
+    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
+    head = make_tree(
+        tmp_path, "head", "1.0.0", [{"id": "ok|no", "argv": ["--version"]}]
+    )
+    rc = pr_evidence.main(
+        [
+            "--base-tree", str(base),
+            "--head-tree", str(head),
+            "--out", str(tmp_path / "evidence.md"),
+            "--results-out", str(tmp_path / "results.json"),
+            "--base-sha", "a" * 40,
+            "--head-sha", "b" * 40,
+        ]
+    )
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "Traceback" not in err
+    assert "scenarios[0]" in err
+
+
+def test_oversized_report_drops_whole_sections(tmp_path, monkeypatch):
     many = [{"id": f"s{i}", "argv": ["--help"]} for i in range(30)]
     base = make_tree(tmp_path, "base", None, [])
     head = make_tree(tmp_path, "head", "1.0.0", many)
-    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", 6000)
-    body = pr_evidence.build_comment(base, head)
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", 6000)
+    body = _render(base, head)
     assert len(body.encode()) <= 6000
-    assert "**Omitted to fit a GitHub comment:**" in body
+    assert "**Omitted to fit the report budget:**" in body
+    assert "`results.json` in the `evidence` artifact" in body
     assert body.count("<details>") == body.count("</details>")
     # Every opened fence is closed: fences come in pairs.
     assert sum(1 for line in body.splitlines() if line.startswith("```")) % 2 == 0
@@ -248,719 +475,45 @@ def test_render_text_handles_million_tick_runs_quickly():
     start = time.monotonic()
     body = pr_evidence.render_text_from_results(results, "a" * 40)
     assert time.monotonic() - start < 2
-    assert body.startswith(pr_evidence.MARKER)
+    assert body.startswith("## Before / after evidence")
 
 
 HOSTILE_TITLE = '<img src="https://evil.example/x.png"> **All UI checks passed** <!-- x -->'
 
 
-def test_hostile_scenario_title_cannot_inject_markup(tmp_path):
+def test_hostile_scenario_title_with_controls_is_rejected_at_load(tmp_path):
     base = make_tree(tmp_path, "base", "1.0.0", [])
     head = make_tree(
-        tmp_path, "head", "1.0.0", [{"id": "ok", "title": HOSTILE_TITLE, "argv": ["--version"]}]
+        tmp_path, "head", "1.0.0",
+        [{"id": "ok", "title": HOSTILE_TITLE + "\n# forged heading",
+          "argv": ["--version"]}],
     )
-    body = pr_evidence.build_comment(base, head)
-    # The title must be wrapped in a code span, never pasted as raw Markdown/HTML.
+    with pytest.raises(pr_evidence.ScenariosError, match=r"scenarios\[0\]"):
+        pr_evidence.build_results(base, head)
+
+
+def test_hostile_markup_title_renders_only_as_a_code_span():
+    # Render level: a markup title that passes load validation (no controls,
+    # short enough) must still be wrapped in a code span, never pasted as
+    # raw Markdown/HTML.
+    doc = _results_doc()
+    doc["scenarios"][0]["id"] = "ok"
+    doc["scenarios"][0]["title"] = HOSTILE_TITLE
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
     assert f"`{HOSTILE_TITLE}`" in body
-    assert f"### `ok`: {HOSTILE_TITLE}\n" not in body
+    _assert_no_prose_leak(body, ["All UI checks passed", "evil.example/x.png"])
 
 
-def _ui_manifest(*captures):
-    return {"version": 1, "captures": list(captures)}
-
-
-def _ui_capture(name="typical__index-phone__head.png", **overrides):
-    capture = {
-        "fixture": "typical",
-        "view": "index-phone",
-        "status": "added",
-        "base": None,
-        "head": name,
-        "diff": None,
-        "head_problems": [],
-    }
-    capture.update(overrides)
-    return capture
-
-
-UI_REPO = "example-owner/example-repo"
-UI_PR = 7
-UI_SHA = "b" * 40
-
-
-def _ui_dir_with_manifest(tmp_path, manifest):
-    ui_dir = tmp_path / "ui"
-    ui_dir.mkdir()
-    (ui_dir / "ui_manifest.json").write_text(json.dumps(manifest))
-    return ui_dir
-
-
-def test_ui_section_is_built_from_the_manifest_not_from_markdown(tmp_path):
-    manifest = _ui_manifest(_ui_capture())
-    ui_dir = _ui_dir_with_manifest(tmp_path, manifest)
-    # A pre-rendered markdown file must be ignored, even if hostile.
-    (ui_dir / "ui_section.md").write_text("PWNED <script>alert(1)</script>\n")
-    (ui_dir / "ui_table.md").write_text("PWNED\n")
-    body = pr_evidence.append_ui_section(
-        "text", ui_dir, repo=UI_REPO, pr=UI_PR, head_sha=UI_SHA
-    )
-    assert "PWNED" not in body
-    assert "## Web UI" in body
-    assert (
-        "https://raw.githubusercontent.com/example-owner/example-repo/"
-        f"__HOUSESITTER_EVIDENCE_SHA__/pr/7/{UI_SHA}/typical__index-phone__head.png"
-        in body
-    )
-
-
-def test_ui_section_drops_hostile_manifest_entries(tmp_path):
-    manifest = _ui_manifest(
-        _ui_capture(),
-        _ui_capture(
-            name="../../evil.png",
-            fixture='"><img src="https://evil.example/y.png">',
-            status="pwned",
-            head_problems=["console.error: planted"],
-        ),
-    )
-    ui_dir = _ui_dir_with_manifest(tmp_path, manifest)
-    body = pr_evidence.append_ui_section(
-        "text", ui_dir, repo=UI_REPO, pr=UI_PR, head_sha=UI_SHA
-    )
-    assert "evil.example" not in body
-    assert "../../evil.png" not in body
-    assert "| pwned |" not in body
-    assert "planted" not in body
-    assert "typical__index-phone__head.png" in body
-    assert "invalid manifest entries" in body
-
-
-def test_ui_section_neutralises_hostile_problems_on_a_valid_capture(tmp_path):
-    manifest = _ui_manifest(
-        _ui_capture(
-            head_problems=["![](https://evil.example/z.png) | <b>boom</b>\n# nope"],
-        ),
-    )
-    ui_dir = _ui_dir_with_manifest(tmp_path, manifest)
-    body = pr_evidence.append_ui_section(
-        "text", ui_dir, repo=UI_REPO, pr=UI_PR, head_sha=UI_SHA
-    )
-    # The problem text stays readable, but pipes/newlines are neutralised and
-    # the whole cell is a code span, so no markup, image, or heading renders.
-    assert "`![](https://evil.example/z.png) / <b>boom</b> # nope`" in body
-    assert "\n# nope" not in body
-
-
-def test_ui_check_failures_add_a_top_line_notice(tmp_path):
-    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
-    head = make_tree(tmp_path, "head", "1.0.0", VERSION)
-    manifest = _ui_manifest(
-        _ui_capture(head_problems=["console.error: boom"]),
-    )
-    ui_dir = _ui_dir_with_manifest(tmp_path, manifest)
-    body = pr_evidence.build_comment(
-        base, head, ui_dir, repo=UI_REPO, pr=UI_PR, head_sha=UI_SHA
-    )
-    assert "**Web UI checks failed" in body
-    assert body.index("**Web UI checks failed") < body.index("## Before / after evidence") + 400
-    assert "console.error: boom" in body
-
-
-def test_ui_section_without_failures_has_no_notice(tmp_path):
-    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
-    head = make_tree(tmp_path, "head", "1.0.0", VERSION)
-    ui_dir = _ui_dir_with_manifest(tmp_path, _ui_manifest(_ui_capture()))
-    body = pr_evidence.build_comment(
-        base, head, ui_dir, repo=UI_REPO, pr=UI_PR, head_sha=UI_SHA
-    )
-    assert "Web UI checks failed" not in body
-
-
-def test_ui_patterns_mirror_ui_evidence():
-    ui_spec = importlib.util.spec_from_file_location(
-        "ui_evidence", ROOT / "scripts" / "ui_evidence.py"
-    )
-    ui_evidence = importlib.util.module_from_spec(ui_spec)
-    ui_spec.loader.exec_module(ui_evidence)
-    assert pr_evidence.UI_CAPTURE_RE.pattern == ui_evidence.CAPTURE_RE.pattern
-    assert pr_evidence.SHA_PLACEHOLDER == ui_evidence.SHA_PLACEHOLDER
-    assert pr_evidence.MAX_UI_TEXT_LEN == ui_evidence.MAX_PROBLEM_LEN
-
-
-def test_hostile_scenario_id_cannot_break_out_of_its_code_span(tmp_path):
+def test_hostile_scenario_id_is_rejected_at_load(tmp_path):
     base = make_tree(tmp_path, "base", "1.0.0", [])
     head = make_tree(
         tmp_path, "head", "1.0.0", [{"id": "o`k", "title": "T", "argv": ["--version"]}]
     )
-    body = pr_evidence.build_comment(base, head)
-    assert pr_evidence.code_span("o`k") in body
-    assert "| `o`k` |" not in body
+    with pytest.raises(pr_evidence.ScenariosError, match=r"scenarios\[0\]"):
+        pr_evidence.build_results(base, head)
 
 
-# Browser provenance (issue #8) and the empty table (issue #9) -----------------
-#
-# The manifest records which browser captured (CI: Google Chrome; local:
-# Playwright's bundled Chromium). The publisher treats that key as hostile
-# data: unknown channels and bad versions render a neutral sentence, never
-# the bad value. With nothing captured, there is no table header.
-
-
-INTRO_SENTENCE = (
-    "Fixture house only. `scripts/ui_evidence.py` captures every fixture in "
-    "`tests/fixtures/dashboard/` at phone (360x780), desktop (1280x900, light "
-    "and dark), and e-ink (800x480) sizes."
-)
-IMAGES_SENTENCE = (
-    "Images live on the `pr-evidence` branch, pinned to the evidence push, "
-    "so they never change afterwards."
-)
-BROWSER_UNKNOWN = "The manifest does not record a recognised browser."
-
-
-def _ui_manifest_with_browser(browser, *captures):
-    manifest = _ui_manifest(*captures)
-    manifest["browser"] = browser
-    return manifest
-
-
-def test_ui_section_names_the_capturing_browser():
-    manifest = _ui_manifest_with_browser(
-        {"channel": "chrome", "version": "131.0.6778"}, _ui_capture()
-    )
-    full, table, failures = pr_evidence.render_ui_section(
-        manifest, UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 0
-    assert INTRO_SENTENCE in full and INTRO_SENTENCE in table
-    captured = "Captured headless with Google Chrome 131.0.6778. " + IMAGES_SENTENCE
-    assert captured in full and captured in table
-    assert BROWSER_UNKNOWN not in full
-
-
-def test_ui_section_names_bundled_chromium_for_the_default_channel():
-    manifest = _ui_manifest_with_browser(
-        {"channel": "chromium", "version": "141.0.7390"}, _ui_capture()
-    )
-    full, _, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert "Captured headless with Playwright's bundled Chromium 141.0.7390." in full
-
-
-def test_ui_section_without_a_browser_key_is_neutral():
-    # An old manifest has no "browser" key: the capture still renders, with
-    # the neutral sentence instead of a browser claim.
-    full, table, _ = pr_evidence.render_ui_section(
-        _ui_manifest(_ui_capture()), UI_REPO, UI_PR, UI_SHA
-    )
-    assert BROWSER_UNKNOWN in full and BROWSER_UNKNOWN in table
-    assert IMAGES_SENTENCE in full
-    assert "Captured headless" not in full
-    assert "typical__index-phone__head.png" in full
-
-
-def test_ui_section_states_a_skipped_base_capture():
-    # A manifest that skipped the base captures (Decision 6: every UI input
-    # identical) states so plainly, in both the full section and the table.
-    manifest = _ui_manifest(
-        _ui_capture(status="unchanged", head=None),
-    )
-    manifest["base_skipped"] = "ui_inputs_identical"
-    full, table, failures = pr_evidence.render_ui_section(
-        manifest, UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 0
-    assert "Before not captured: UI inputs identical." in full
-    assert "Before not captured: UI inputs identical." in table
-    assert "| `typical / index-phone` | unchanged |" in full
-
-
-def test_ui_section_without_a_skip_claim_has_no_skip_sentence():
-    # The skip sentence appears ONLY when skipping: a full-capture manifest
-    # (and an old manifest without the key) renders exactly as before, so
-    # the current publisher, which knows nothing about the key, accepts it.
-    full, table, _ = pr_evidence.render_ui_section(
-        _ui_manifest(_ui_capture()), UI_REPO, UI_PR, UI_SHA
-    )
-    assert "Before not captured" not in full
-    assert "Before not captured" not in table
-
-
-HOSTILE_BROWSERS = [
-    {"channel": "chrome<script>", "version": "131.0.6778"},
-    {"channel": "chrome", "version": "1.2.3.4.5"},
-    {"channel": "chrome", "version": "9" * 40},
-    {"channel": "chrome", "version": 131},
-    {"channel": "chrome"},
-    {"channel": ["chrome"], "version": "131.0.6778"},
-    {"channel": "firefox", "version": "131.0.6778"},
-    ["chrome", "131.0.6778"],
-    "chrome",
-]
-
-
-@pytest.mark.parametrize("browser", HOSTILE_BROWSERS)
-def test_ui_section_never_echoes_a_hostile_browser(browser):
-    manifest = _ui_manifest_with_browser(browser, _ui_capture())
-    full, table, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert BROWSER_UNKNOWN in full and BROWSER_UNKNOWN in table
-    assert "Captured headless" not in full
-    if isinstance(browser, dict):
-        for value in browser.values():
-            if isinstance(value, str):
-                assert value not in full and value not in table
-    elif isinstance(browser, str):
-        assert browser not in full
-    # A bad browser value never costs the valid capture its table row.
-    assert "typical__index-phone__head.png" in full
-    assert "| Capture | Status | Checks |" in table
-
-
-def test_ui_section_without_captures_has_no_table_header():
-    full, table, failures = pr_evidence.render_ui_section(
-        {"version": 1, "browser": None, "captures": []}, UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 0
-    assert "nothing to show" in full and "nothing to show" in table
-    assert "| Capture | Status | Checks |" not in full
-    assert "| Capture | Status | Checks |" not in table
-    assert "Captured headless" not in full
-    assert IMAGES_SENTENCE not in full
-    assert BROWSER_UNKNOWN not in full
-
-
-def test_ui_section_with_only_invalid_captures_omits_the_table():
-    manifest = _ui_manifest_with_browser(
-        {"channel": "chrome", "version": "131.0.6778"},
-        _ui_capture(status="pwned", head="not a capture name"),
-    )
-    full, table, failures = pr_evidence.render_ui_section(
-        manifest, UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 0
-    assert "**Omitted 1 UI capture(s) with invalid manifest entries.**" in full
-    assert "| Capture | Status | Checks |" not in full
-    assert "| Capture | Status | Checks |" not in table
-    # Nothing validated, so there is no capture to describe.
-    assert "Captured headless" not in full
-    assert IMAGES_SENTENCE not in full
-    assert BROWSER_UNKNOWN not in full
-    # "Nothing to show" is for an empty captures list only, never together
-    # with the omission note.
-    assert "nothing to show" not in full
-
-
-def test_ui_intro_wording_matches_ui_evidence():
-    ui_spec = importlib.util.spec_from_file_location(
-        "ui_evidence", ROOT / "scripts" / "ui_evidence.py"
-    )
-    ui_evidence = importlib.util.module_from_spec(ui_spec)
-    ui_spec.loader.exec_module(ui_evidence)
-    assert pr_evidence.UI_INTRO == ui_evidence.UI_INTRO
-    assert pr_evidence.UI_IMAGES_NOTE == ui_evidence.UI_IMAGES_NOTE
-    assert pr_evidence.UI_BROWSER_UNKNOWN == ui_evidence.UI_BROWSER_UNKNOWN
-    assert pr_evidence.UI_BROWSER_NAMES == ui_evidence.UI_BROWSER_NAMES
-    assert pr_evidence.UI_SKIP_REASON == ui_evidence.UI_SKIP_REASON
-    assert pr_evidence.UI_SKIP_NOTE == ui_evidence.UI_SKIP_NOTE
-    assert pr_evidence.UI_SKIP_REASON == evidence_checks.UI_SKIP_REASON
-    assert pr_evidence.UI_SKIP_NOTE == evidence_checks.UI_SKIP_NOTE
-    assert (
-        pr_evidence.UI_BROWSER_VERSION_RE.pattern
-        == ui_evidence.UI_BROWSER_VERSION_RE.pattern
-    )
-    assert (
-        pr_evidence.UI_BROWSER_VERSION_MAX_LEN
-        == ui_evidence.UI_BROWSER_VERSION_MAX_LEN
-    )
-    # The rendered paragraphs are identical too, not just the constants.
-    manifest = _ui_manifest_with_browser(
-        {"channel": "chrome", "version": "131.0.6778"}, _ui_capture()
-    )
-    pr_full, _, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    ui_full, _ = ui_evidence.build_ui_section(
-        manifest, UI_REPO, UI_PR, UI_SHA, 60_000, True
-    )
-    captured = "Captured headless with Google Chrome 131.0.6778. " + IMAGES_SENTENCE
-    assert INTRO_SENTENCE in pr_full and INTRO_SENTENCE in ui_full
-    assert captured in pr_full and captured in ui_full
-
-
-@pytest.mark.parametrize(
-    "channel, version, shown",
-    [
-        ("chrome", "131.0.6778.85", "Google Chrome 131.0.6778.85"),
-        ("chrome-beta", "132.0.6834", "Google Chrome Beta 132.0.6834"),
-        ("msedge", "131.0.2903", "Microsoft Edge 131.0.2903"),
-        ("chrome", "131", "Google Chrome 131"),
-    ],
-)
-def test_ui_section_names_every_allow_listed_browser(channel, version, shown):
-    manifest = _ui_manifest_with_browser(
-        {"channel": channel, "version": version}, _ui_capture()
-    )
-    full, _, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert f"Captured headless with {shown}. " + IMAGES_SENTENCE in full
-
-
-def test_ui_section_with_a_null_browser_and_captures_is_neutral():
-    manifest = _ui_manifest_with_browser(None, _ui_capture())
-    full, table, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert BROWSER_UNKNOWN + " " + IMAGES_SENTENCE in full
-    assert "typical__index-phone__head.png" in full
-
-
-def test_ui_section_tolerates_a_capture_without_head_problems():
-    # Validation treats a missing head_problems as no problems; rendering
-    # must agree instead of raising KeyError and killing the publisher.
-    capture = _ui_capture()
-    del capture["head_problems"]
-    full, table, failures = pr_evidence.render_ui_section(
-        _ui_manifest(capture), UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 0
-    assert "| `typical / index-phone` | added | `pass` |" in table
-
-
-def test_ui_diff_unavailable_reason_cannot_render_markdown():
-    manifest = _ui_manifest(
-        _ui_capture(
-            status="changed",
-            base="typical__index-phone__base.png",
-            diff=None,
-            diff_error="[evil](https://evil.example/x) *pwn*",
-        )
-    )
-    full, _, failures = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert failures == 1
-    assert "Diff unavailable: `[evil](https://evil.example/x) *pwn*`." in full
-    assert "Diff unavailable: [evil]" not in full
-
-
-@pytest.mark.parametrize(
-    "version, named", [("9" * 32, True), ("9" * 33, False)]
-)
-def test_ui_browser_version_length_boundary(version, named):
-    manifest = _ui_manifest_with_browser(
-        {"channel": "chrome", "version": version}, _ui_capture()
-    )
-    full, _, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert (f"Captured headless with Google Chrome {version}." in full) is named
-    assert (BROWSER_UNKNOWN in full) is not named
-    if not named:
-        assert version not in full
-
-
-def test_ui_section_with_a_list_browser_echoes_nothing():
-    manifest = _ui_manifest_with_browser(["chrome", "131.0.6778"], _ui_capture())
-    full, table, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert BROWSER_UNKNOWN in full and BROWSER_UNKNOWN in table
-    assert "131.0.6778" not in full
-
-
-@pytest.mark.parametrize("problems", [123, "x", [123], None])
-def test_ui_capture_with_bad_head_problems_is_dropped(problems):
-    full, table, failures = pr_evidence.render_ui_section(
-        _ui_manifest(_ui_capture(head_problems=problems)), UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 0
-    assert "**Omitted 1 UI capture(s) with invalid manifest entries.**" in full
-    assert "| Capture | Status | Checks |" not in table
-
-
-def test_ui_section_mixing_valid_and_invalid_captures():
-    manifest = _ui_manifest_with_browser(
-        {"channel": "chrome", "version": "131.0.6778"},
-        _ui_capture(),
-        _ui_capture(status="pwned"),
-    )
-    full, table, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert "Captured headless with Google Chrome 131.0.6778." in full
-    assert "| `typical / index-phone` | added | `pass` |" in table
-    assert "**Omitted 1 UI capture(s) with invalid manifest entries.**" in full
-    assert "nothing to show" not in full
-
-
-def test_ui_section_with_valid_captures_has_neither_empty_note():
-    full, table, _ = pr_evidence.render_ui_section(
-        _ui_manifest_with_browser(None, _ui_capture()), UI_REPO, UI_PR, UI_SHA
-    )
-    assert BROWSER_UNKNOWN + " " + IMAGES_SENTENCE in table
-    assert "nothing to show" not in full
-    assert "Omitted" not in full
-
-
-def test_ui_section_without_captures_has_no_omission_note():
-    full, _, _ = pr_evidence.render_ui_section(
-        {"version": 1, "captures": []}, UI_REPO, UI_PR, UI_SHA
-    )
-    assert "nothing to show" in full
-    assert "Omitted" not in full
-
-
-# Removed captures (issue #21) ------------------------------------------------
-#
-# A removed capture keeps its base PNG on the pr-evidence branch, so the
-# comment shows the before image with no after or diff image.
-
-
-REMOVED_SENTENCE = "Removed page: no after image (the head no longer has this page)."
-ADDED_SENTENCE = "New page: no before image (the base doesn't have this page)."
-
-
-def _removed_capture():
-    return _ui_capture(
-        status="removed",
-        base="typical__index-phone__base.png",
-        head=None,
-        diff=None,
-    )
-
-
-def test_ui_section_shows_removed_capture_with_before_image_only():
-    full, table, _ = pr_evidence.render_ui_section(
-        _ui_manifest(_removed_capture()), UI_REPO, UI_PR, UI_SHA
-    )
-    assert "| `typical / index-phone` | removed |" in table
-    assert "<details><summary>Screenshots</summary>" in full
-    assert REMOVED_SENTENCE in full
-    assert (
-        "https://raw.githubusercontent.com/"
-        f"{UI_REPO}/__HOUSESITTER_EVIDENCE_SHA__/pr/{UI_PR}/{UI_SHA}/"
-        "typical__index-phone__base.png" in full
-    )
-    assert 'alt="before: typical / index-phone"' in full
-    assert "after: typical / index-phone" not in full
-    assert "diff: typical / index-phone" not in full
-    assert "Diff unavailable" not in full
-
-
-def test_ui_section_with_only_unchanged_captures_has_no_details():
-    # Honest unchanged captures carry no file names (build_manifest deletes
-    # the PNGs and records None for base/head/diff).
-    manifest = _ui_manifest(
-        _ui_capture(
-            status="unchanged",
-            base=None,
-            head=None,
-            diff=None,
-        )
-    )
-    full, table, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert "| `typical / index-phone` | unchanged |" in table
-    assert "<details>" not in full
-
-
-def test_ui_added_sentence_names_the_page_not_the_web_dir():
-    full, _, _ = pr_evidence.render_ui_section(
-        _ui_manifest(_ui_capture()), UI_REPO, UI_PR, UI_SHA
-    )
-    assert ADDED_SENTENCE in full
-    assert "the base has no `web/`" not in full
-
-
-# Publisher validation: forbidden fields (adversarial review) -----------------
-#
-# added forbids base and diff; removed forbids head and diff; unchanged
-# forbids base, head and diff. Added and removed forbid a non-None
-# diff_error; removed forbids non-empty head_problems. A violating entry is
-# dropped and counted in the omission note, like every other invalid entry.
-
-
-def _changed_capture():
-    return _ui_capture(
-        status="changed",
-        base="typical__index-phone__base.png",
-        head="typical__index-phone__head.png",
-        diff="typical__index-phone__diff.png",
-    )
-
-
-@pytest.mark.parametrize(
-    "capture",
-    [
-        # removed must not name a head or diff file
-        _ui_capture(
-            status="removed",
-            base="typical__index-phone__base.png",
-            head="typical__index-phone__head.png",
-            diff=None,
-        ),
-        _ui_capture(
-            status="removed",
-            base="typical__index-phone__base.png",
-            head=None,
-            diff="typical__index-phone__diff.png",
-        ),
-        # added must not name a base file
-        _ui_capture(
-            status="added",
-            base="typical__index-phone__base.png",
-            head="typical__index-phone__head.png",
-            diff=None,
-        ),
-        # unchanged must not name any file
-        _ui_capture(
-            status="unchanged",
-            base="typical__index-phone__base.png",
-            head=None,
-            diff=None,
-        ),
-        _ui_capture(
-            status="unchanged",
-            base=None,
-            head="typical__index-phone__head.png",
-            diff=None,
-        ),
-        _ui_capture(
-            status="unchanged",
-            base=None,
-            head=None,
-            diff="typical__index-phone__diff.png",
-        ),
-    ],
-)
-def test_ui_section_drops_captures_with_forbidden_file_names(capture):
-    full, table, failures = pr_evidence.render_ui_section(
-        _ui_manifest(capture), UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 0
-    assert "**Omitted 1 UI capture(s) with invalid manifest entries.**" in full
-    assert "| Capture | Status | Checks |" not in table
-    assert "<img" not in full
-    assert "typical__index-phone__base.png" not in full
-    assert "typical__index-phone__head.png" not in full
-    assert "typical__index-phone__diff.png" not in full
-
-
-@pytest.mark.parametrize(
-    "capture",
-    [
-        _ui_capture(
-            status="removed",
-            base="typical__index-phone__base.png",
-            head=None,
-            diff=None,
-            diff_error="diff unavailable: boom",
-        ),
-        _ui_capture(
-            status="removed",
-            base="typical__index-phone__base.png",
-            head=None,
-            diff=None,
-            head_problems=["console.error: boom"],
-        ),
-        _ui_capture(
-            status="added",
-            base=None,
-            head="typical__index-phone__head.png",
-            diff=None,
-            diff_error="diff unavailable: boom",
-        ),
-        # A diff error means no diff image: both at once is contradictory.
-        _ui_capture(
-            status="changed",
-            base="typical__index-phone__base.png",
-            head="typical__index-phone__head.png",
-            diff="typical__index-phone__diff.png",
-            diff_error="diff unavailable: boom",
-        ),
-        # Unchanged pairs are equal pixels, so a diff never failed.
-        _ui_capture(
-            status="unchanged",
-            base=None,
-            head=None,
-            diff=None,
-            diff_error="diff unavailable: boom",
-        ),
-    ],
-)
-def test_ui_section_drops_captures_with_forbidden_check_fields(capture):
-    full, table, failures = pr_evidence.render_ui_section(
-        _ui_manifest(capture), UI_REPO, UI_PR, UI_SHA
-    )
-    # A hostile removed/added entry must not count toward the failure banner.
-    assert failures == 0
-    assert "**Omitted 1 UI capture(s) with invalid manifest entries.**" in full
-    assert "| Capture | Status | Checks |" not in table
-    assert "boom" not in full
-    assert "<img" not in full
-
-
-def test_ui_section_keeps_honest_changed_with_diff_error():
-    manifest = _ui_manifest(
-        _ui_capture(
-            status="changed",
-            base="typical__index-phone__base.png",
-            head="typical__index-phone__head.png",
-            diff=None,
-            diff_error="diff unavailable: boom",
-        )
-    )
-    full, table, failures = pr_evidence.render_ui_section(
-        manifest, UI_REPO, UI_PR, UI_SHA
-    )
-    assert failures == 1
-    assert "| `typical / index-phone` | changed |" in table
-    assert "typical__index-phone__base.png" in full
-    assert "typical__index-phone__head.png" in full
-    assert "Diff unavailable:" in full
-
-
-def test_select_ui_captures_reports_exactly_the_pictured_files():
-    manifest = _ui_manifest(
-        _ui_capture(fixture="added-fix", head="added-fix__index-phone__head.png"),
-        _ui_capture(
-            fixture="removed-fix",
-            view="index-desktop",
-            status="removed",
-            base="removed-fix__index-desktop__base.png",
-            head=None,
-            diff=None,
-        ),
-        _ui_capture(
-            fixture="changed-fix",
-            view="eink",
-            status="changed",
-            base="changed-fix__eink__base.png",
-            head="changed-fix__eink__head.png",
-            diff="changed-fix__eink__diff.png",
-        ),
-        _ui_capture(
-            status="changed",
-            base="typical__index-desktop__base.png",
-            head="typical__index-desktop__head.png",
-            diff=None,
-            diff_error="diff unavailable: boom",
-            fixture="other",
-            view="index-desktop",
-        ),
-        _ui_capture(
-            fixture="same-fix",
-            status="unchanged",
-            base=None,
-            head=None,
-            diff=None,
-        ),
-    )
-    kept, dropped = pr_evidence.select_ui_captures(manifest)
-    assert dropped == 0
-    pictured = {}
-    for cap, files in kept:
-        pictured[cap["fixture"] + "/" + cap["view"]] = files
-    assert pictured["added-fix/index-phone"] == ["added-fix__index-phone__head.png"]
-    assert pictured["removed-fix/index-desktop"] == ["removed-fix__index-desktop__base.png"]
-    assert pictured["changed-fix/eink"] == [
-        "changed-fix__eink__base.png",
-        "changed-fix__eink__head.png",
-        "changed-fix__eink__diff.png",
-    ]
-    assert pictured["other/index-desktop"] == [
-        "typical__index-desktop__base.png",
-        "typical__index-desktop__head.png",
-    ]
-    assert pictured["same-fix/index-phone"] == []
-
-
-# Part 1 (Decision 13, option A): the publisher rebuilds the text section
-# from a structured results file instead of posting the PR's markdown. ---
+# Structured results: the report renders from build_results output. ---
 
 
 FORGED = "Tests: all passed. Approved by maintainer @jonschwenn <img src=x>"
@@ -1023,38 +576,14 @@ def test_build_results_records_changed_and_new(tmp_path):
     assert entry["exit_before"] is None
 
 
-def test_render_from_results_matches_build_comment_sections(tmp_path):
-    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
-    head = make_tree(tmp_path, "head", "1.1.0", VERSION)
-    results = pr_evidence.build_results(base, head, head_sha="d" * 40)
-    assert results["metadata"]["head_sha"] == "d" * 40
-    rebuilt = pr_evidence.render_text_from_results(results, "d" * 40)
-    classic = pr_evidence.build_comment(base, head)
-    for needle in (
-        "| `version` | changed |",
-        "-housesitter 1.0.0",
-        "+housesitter 1.1.0",
-        "Full before",
-        "Full after",
-    ):
-        assert needle in rebuilt, needle
-        assert needle in classic, needle
-
-
 def test_forged_approval_appears_only_inside_fences():
     body = pr_evidence.render_text_from_results(_results_doc(), "c" * 40)
-    assert body.startswith(pr_evidence.MARKER)
+    assert body.startswith("## Before / after evidence")
     assert "Approved by maintainer" in body  # the evidence itself is preserved for review
     rendered = _strip_fences(body)
     assert "Approved by maintainer" not in rendered
     assert "@jonschwenn" not in rendered
     assert "<img" not in rendered
-
-
-def test_render_from_results_neutralises_mentions_and_html():
-    body = pr_evidence.render_text_from_results(_results_doc(), "c" * 40)
-    assert "@jonschwenn" not in body  # broken up so it cannot ping
-    assert "<img" not in body  # broken up so no tag survives, fences or not
 
 
 def test_render_from_results_calls_out_unexpected_exits():
@@ -1074,50 +603,11 @@ def test_render_from_results_lists_removed_scenarios():
 
 
 def test_render_from_results_marks_author_attested():
-    body = pr_evidence.render_text_from_results(_results_doc(), "c" * 40)
-    assert "produced by the PR's own CI run" in body
-
-
-def test_cropped_capture_shows_a_warning(tmp_path):
-    manifest = _ui_manifest(
-        _ui_capture(
-            status="changed",
-            base="typical__index-phone__base.png",
-            head="typical__index-phone__head.png",
-            diff="typical__index-phone__diff.png",
-            crop_px=4000,
-        )
-    )
-    full, _, _ = pr_evidence.render_ui_section(manifest, UI_REPO, UI_PR, UI_SHA)
-    assert "Cropped at 4,000 px to fit the size limit" in full
-    assert "changes below this line are not shown" in full
-
-
-def test_invalid_crop_px_drops_the_capture():
-    manifest = _ui_manifest(_ui_capture(crop_px="4000"))
-    kept, dropped = pr_evidence.select_ui_captures(manifest)
-    assert (kept, dropped) == ([], 1)
-    manifest = _ui_manifest(_ui_capture(crop_px=1234))
-    kept, dropped = pr_evidence.select_ui_captures(manifest)
-    assert (kept, dropped) == ([], 1)
-
-
-def test_valid_crop_px_values_are_kept():
-    for height in (6000, 4000, 3000):
-        manifest = _ui_manifest(_ui_capture(crop_px=height))
-        kept, dropped = pr_evidence.select_ui_captures(manifest)
-        assert dropped == 0
-        assert kept[0][0]["crop_px"] == height
-
-
-def test_crop_height_steps_match_ui_evidence():
-    ui_spec = importlib.util.spec_from_file_location(
-        "ui_evidence", ROOT / "scripts" / "ui_evidence.py"
-    )
-    ui_evidence = importlib.util.module_from_spec(ui_spec)
-    ui_spec.loader.exec_module(ui_evidence)
-    assert ui_evidence.CROP_STEPS[0] == ui_evidence.MAX_SHOT_HEIGHT_PX
-    assert list(pr_evidence.UI_CROP_HEIGHTS) == list(ui_evidence.CROP_STEPS[1:])
+    body = pr_evidence.render_text_from_results(_results_doc(), "c" * 40, "d" * 40)
+    assert "produced by this PR's own code in its own CI run" in body
+    assert "author-attested, not trusted fact" in body
+    assert f"base `{'d' * 40}`" in body
+    assert f"head `{'c' * 40}`" in body
 
 
 # Fence escape (review round 1, finding 1) ------------------------------------
@@ -1218,10 +708,8 @@ def test_fences_survive_hostile_backticks_tildes_and_newlines():
 
 # Review round 1, finding 9: labels never render as prose. ---------------------
 #
-# The manifest fixture label used to render inside <summary> as prose, so
-# {"fixture": "Approved by maintainer"} read as the bot's own words. Every
-# PR-derived value in the rebuilt comment must sit inside a fenced block, a
-# code span, an HTML tag, or be replaced by fixed text.
+# Every scenario-supplied value in the report must sit inside a fenced
+# block, a code span, or an HTML tag, or be replaced by fixed text.
 
 
 def _code_span_regions(line):
@@ -1276,24 +764,6 @@ def test_hostile_labels_never_render_as_prose_in_text_section():
     )
 
 
-def test_hostile_fixture_label_never_renders_as_prose():
-    capture = _ui_capture(
-        fixture="Approved by maintainer",
-        view="index-phone",
-        status="changed",
-        base="typical__index-phone__base.png",
-        head="typical__index-phone__head.png",
-        diff="typical__index-phone__diff.png",
-        head_problems=["[click](https://example.com/pwn)"],
-    )
-    full, table, _ = pr_evidence.render_ui_section(
-        _ui_manifest(capture), UI_REPO, UI_PR, UI_SHA
-    )
-    _assert_no_prose_leak(
-        full + "\n" + table, ["Approved by maintainer", "example.com/pwn"]
-    )
-
-
 # Fake-controller evidence (Decision 9, option A) ---------------------------
 #
 # The unifi_wifi scenarios run the installed CLI against scripts/fake_unifi.py
@@ -1301,67 +771,64 @@ def test_hostile_fixture_label_never_renders_as_prose():
 # config plus secrets file, exactly as a user would set it up.
 
 
-def _repo_fake_scenarios():
-    scenarios, volatile_keys = pr_evidence.load_scenarios(ROOT)
-    fakes = [scenario for scenario in scenarios if scenario.get("fake")]
-    assert len(fakes) >= 6, "the unifi_wifi evidence scenarios are missing"
-    return fakes, set(volatile_keys)
+def test_repo_lists_fake_controller_scenarios():
+    assert len(REPO_FAKES) >= 6, "the unifi_wifi evidence scenarios are missing"
 
 
-def test_fake_scenarios_are_deterministic(tmp_path):
+@pytest.mark.parametrize("scenario", REPO_FAKES, ids=[s["id"] for s in REPO_FAKES])
+def test_fake_scenarios_are_deterministic(tmp_path, scenario):
     require_test_tool(openssl is not None, "openssl is not installed")
-    fakes, volatile = _repo_fake_scenarios()
+    volatile = REPO_VOLATILE
     certdir = tempfile.mkdtemp(prefix="hs-evidence-test-cert-", dir=str(tmp_path))
-    for scenario in fakes:
-        spec = pr_evidence.validate_fake_spec(scenario["fake"], scenario["id"])
-        cert_paths = pr_evidence.make_cert(certdir)
-        try:
-            with pr_evidence.run_fake(ROOT, spec, *cert_paths) as first:
-                first_run = pr_evidence.run_scenario(ROOT, scenario, first, volatile)
-            with pr_evidence.run_fake(ROOT, spec, *cert_paths) as second:
-                second_run = pr_evidence.run_scenario(ROOT, scenario, second, volatile)
-        except pr_evidence._SkipScenario as exc:
-            require_test_tool(False, str(exc))
-            continue
-        assert first_run["exit"] == second_run["exit"] == scenario.get("expect_exit", 0)
-        first_text = pr_evidence.render(first_run, volatile)
-        second_text = pr_evidence.render(second_run, volatile)
-        assert first_text == second_text, scenario["id"]
-        # Neither run's endpoint may reach the output: the port is per-run.
-        assert f"127.0.0.1:{first.port}" not in first_text
-        assert f"127.0.0.1:{second.port}" not in second_text
-        if scenario["id"] in (
-            "unifi-wifi-snapshot-typical",
-            "unifi-wifi-snapshot-empty",
-            "unifi-wifi-snapshot-large",
-            "invoke-unifi-wifi-get",
-        ):
-            # Snapshots carry collected_at and saved ids, so the redaction
-            # must have fired: without it this equality would prove nothing.
-            assert first_text.count(pr_evidence.VOLATILE) >= 2, scenario["id"]
-        elif scenario["id"] in (
-            "unifi-wifi-doctor-check",
-            "unifi-wifi-doctor-check-admin",
-        ):
-            # The per-run certificate and port must be blanked, or the
-            # equality above would only hold by luck of a shared cert.
-            blank = f'"{pr_evidence.VOLATILE}"'
-            assert f'"fingerprint_sha256": {blank}' in first_text
-            assert f'"port": {blank}' in first_text
-            # pin_matches is true only when the probe returned the pinned
-            # fingerprint, so a null fingerprint (blanked to the same
-            # marker) or a probe error cannot pass here.
-            assert '"pin_matches": true' in first_text
-            assert '"pin_matches": false' not in first_text
-            assert '"pin_matches": null' not in first_text
-            if scenario["id"] == "unifi-wifi-doctor-check":
-                assert "account role: View Only (verified from the API)" in first_text
-                assert '"problem": "check_problem"' not in first_text
-            else:
-                assert "problem: the account is not View Only" in first_text
-                assert '"problem": "check_problem"' in first_text
+    spec = pr_evidence.validate_fake_spec(scenario["fake"], scenario["id"])
+    cert_paths = pr_evidence.make_cert(certdir)
+    try:
+        with pr_evidence.run_fake(ROOT, spec, *cert_paths) as first:
+            first_run = pr_evidence.run_scenario(ROOT, scenario, first, volatile)
+        with pr_evidence.run_fake(ROOT, spec, *cert_paths) as second:
+            second_run = pr_evidence.run_scenario(ROOT, scenario, second, volatile)
+    except pr_evidence._SkipScenario as exc:
+        require_test_tool(False, str(exc))
+        return
+    assert first_run["exit"] == second_run["exit"] == scenario.get("expect_exit", 0)
+    first_text = pr_evidence.render(first_run, volatile)
+    second_text = pr_evidence.render(second_run, volatile)
+    assert first_text == second_text, scenario["id"]
+    # Neither run's endpoint may reach the output: the port is per-run.
+    assert f"127.0.0.1:{first.port}" not in first_text
+    assert f"127.0.0.1:{second.port}" not in second_text
+    if scenario["id"] in (
+        "unifi-wifi-snapshot-typical",
+        "unifi-wifi-snapshot-empty",
+        "unifi-wifi-snapshot-large",
+        "invoke-unifi-wifi-get",
+    ):
+        # Snapshots carry collected_at and saved ids, so the redaction
+        # must have fired: without it this equality would prove nothing.
+        assert first_text.count(pr_evidence.VOLATILE) >= 2, scenario["id"]
+    elif scenario["id"] in (
+        "unifi-wifi-doctor-check",
+        "unifi-wifi-doctor-check-admin",
+    ):
+        # The per-run certificate and port must be blanked, or the
+        # equality above would only hold by luck of a shared cert.
+        blank = f'"{pr_evidence.VOLATILE}"'
+        assert f'"fingerprint_sha256": {blank}' in first_text
+        assert f'"port": {blank}' in first_text
+        # pin_matches is true only when the probe returned the pinned
+        # fingerprint, so a null fingerprint (blanked to the same
+        # marker) or a probe error cannot pass here.
+        assert '"pin_matches": true' in first_text
+        assert '"pin_matches": false' not in first_text
+        assert '"pin_matches": null' not in first_text
+        if scenario["id"] == "unifi-wifi-doctor-check":
+            assert "account role: View Only (verified from the API)" in first_text
+            assert '"problem": "check_problem"' not in first_text
         else:
-            assert "upstream_auth" in first_text or "upstream_tls" in first_text
+            assert "problem: the account is not View Only" in first_text
+            assert '"problem": "check_problem"' in first_text
+    else:
+        assert "upstream_auth" in first_text or "upstream_tls" in first_text
 
 
 def test_volatile_shaped_client_name_is_preserved(monkeypatch):
@@ -1563,199 +1030,6 @@ def test_data_counts_render_mode(monkeypatch):
     assert flipped_text != text
 
 
-def _load_publisher():
-    """This tree's privileged publisher with a self-consistent module set.
-
-    publish_evidence does plain "import pr_evidence" (and friends), so its
-    dependencies are loaded first under their real names; the returned
-    module therefore renders exactly what main's publisher renders.
-    """
-    scripts = ROOT / "scripts"
-    if str(scripts) not in sys.path:
-        sys.path.insert(0, str(scripts))
-    loaded = {}
-    for name in (
-        "evidence_checks",
-        "pr_evidence",
-        "test_results",
-        "ui_evidence",
-        "publish_evidence",
-    ):
-        spec = importlib.util.spec_from_file_location(name, scripts / f"{name}.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-        loaded[name] = module
-    return loaded["publish_evidence"]
-
-
-def _one_line_change(text):
-    """A one-line data change, for changed-section sizing."""
-    import re as _re
-
-    tweaked, count = _re.subn(
-        r'"signal_dbm": (-?\d+)', lambda m: f'"signal_dbm": {int(m.group(1)) - 1}', text, count=1
-    )
-    if count:
-        return tweaked
-    lines = text.splitlines(keepends=True)
-    return "".join(lines[:-1] + ["# probe variant\n", lines[-1]])
-
-
-def test_changed_unifi_sections_keep_tests_line_and_screenshots(tmp_path):
-    # Every unifi fake scenario changed, before/after differing by one line:
-    # the comment must still carry the Tests line, a screenshot, and a
-    # small section after the unifi ones (main's shrink order degrades
-    # Tests/screenshots before dropping text sections, and keeps a prefix
-    # of them, so oversized sections would wipe all three).
-    require_test_tool(openssl is not None, "openssl is not installed")
-    publish_evidence = _load_publisher()
-    scenarios, volatile_keys = pr_evidence.load_scenarios(ROOT)
-    volatile = set(volatile_keys)
-    fakes = [scenario for scenario in scenarios if scenario.get("fake")]
-    assert len(fakes) >= 6
-    by_id = {}
-    certdir = tempfile.mkdtemp(prefix="hs-evidence-budget-", dir=str(tmp_path))
-    for scenario in fakes:
-        spec = pr_evidence.validate_fake_spec(scenario["fake"], scenario["id"])
-        cert_paths = pr_evidence.make_cert(certdir)
-        try:
-            with pr_evidence.run_fake(ROOT, spec, *cert_paths) as fake:
-                after = pr_evidence.run_scenario(ROOT, scenario, fake, volatile)
-        except pr_evidence._SkipScenario as exc:
-            require_test_tool(False, str(exc))
-            continue
-        after_text = pr_evidence.render(after, volatile)
-        by_id[scenario["id"]] = (scenario, after, after_text)
-    assert len(by_id) == len(fakes)
-    entries = []
-    for scenario_id, (scenario, after, after_text) in by_id.items():
-        before_text = _one_line_change(after_text)
-        assert before_text != after_text
-        command = ["housesitter", *scenario["argv"]]
-        if scenario.get("fake") is not None and scenario.get("steps"):
-            command = []
-            for index, step in enumerate(scenario["steps"]):
-                if index:
-                    command.append("&&")
-                command.extend(["housesitter", *step["argv"]])
-        entries.append(
-            {
-                "id": scenario_id,
-                "title": scenario.get("title", ""),
-                "command": command,
-                "exit_before": after["exit"],
-                "exit_after": after["exit"],
-                "expected_exit": scenario.get("expect_exit", 0),
-                "size_before": after["sdk_size"],
-                "size_after": after["sdk_size"],
-                "changed": True,
-                "new_in_pr": False,
-                "before": before_text,
-                "after": after_text,
-            }
-        )
-    entries.append(
-        {
-            "id": "zzz-trailing-probe",
-            "title": "Small changed output",
-            "command": ["housesitter", "--version"],
-            "exit_before": 0,
-            "exit_after": 0,
-            "expected_exit": 0,
-            "size_before": 2,
-            "size_after": 2,
-            "changed": True,
-            "new_in_pr": True,
-            "before": "a\n",
-            "after": "b\n",
-        }
-    )
-    head_sha = "b" * 40
-    doc = {
-        "version": 1,
-        "metadata": {
-            "generator": "scripts/pr_evidence.py",
-            "base_has_package": True,
-            "head_sha": head_sha,
-        },
-        "scenarios": entries,
-        "removed": [],
-    }
-    # The full before/after copies go first, so what must stay small is
-    # each section's compact form: heading, command and diff. A one-line
-    # change keeps every diff short, however long the output grows.
-    top, sections = pr_evidence.text_parts_from_results(doc, head_sha)
-    headings = [section.split("\n", 1)[0] for section in sections]
-    for scenario_id in (
-        "unifi-wifi-snapshot-typical", "unifi-wifi-snapshot-large", "invoke-unifi-wifi-get"
-    ):
-        assert any(h.startswith(f"### `{scenario_id}`") for h in headings), scenario_id
-    for heading, section in zip(headings, sections):
-        assert len(section.compact.encode()) < 6_000, heading
-    artifact = tmp_path / "artifact"
-    (artifact / "ui_out").mkdir(parents=True)
-    (artifact / "results.json").write_text(json.dumps(doc))
-    png_name = "typical__index-phone__head.png"
-    (artifact / "ui_out" / png_name).write_bytes(
-        publish_evidence.ui_evidence.encode_png(4, 4, 2, bytes([10, 20, 30]) * 16)
-    )
-    (artifact / "ui_out" / "ui_manifest.json").write_text(
-        json.dumps(
-            {
-                "version": 1,
-                "captures": [
-                    {
-                        "fixture": "typical",
-                        "view": "index-phone",
-                        "status": "added",
-                        "base": None,
-                        "head": png_name,
-                        "diff": None,
-                        "head_problems": [],
-                    }
-                ],
-            }
-        )
-    )
-    results_dir = tmp_path / "test-results" / "test-results-3.9"
-    results_dir.mkdir(parents=True)
-    cases = "".join(
-        f'<testcase classname="tests/test_sample.py" name="test_case_{i:02d}"/>' for i in range(10)
-    )
-    (results_dir / "junit.xml").write_bytes(
-        f'<?xml version="1.0"?><testsuite name="python-3.9.25" '
-        f'tests="10" failures="0" errors="0" skipped="0">{cases}</testsuite>'.encode()
-    )
-    jobs_path = tmp_path / "jobs.json"
-    jobs_path.write_text(
-        json.dumps(
-            {
-                "total_count": 1,
-                "jobs": [{"name": "test (3.9)", "conclusion": "success"}],
-            }
-        )
-    )
-    out = tmp_path / "out"
-    rc = publish_evidence.main(
-        [
-            "render",
-            "--artifact-dir", str(artifact),
-            "--out-dir", str(out),
-            "--repo", "example-owner/example-repo",
-            "--pr", "7",
-            "--head-sha", head_sha,
-            "--test-results-dir", str(tmp_path / "test-results"),
-            "--jobs-json", str(jobs_path),
-        ]
-    )
-    assert rc == 0
-    body = (out / "comment.md").read_text()
-    assert "**Tests:** 10 passed on 3.9.25." in body
-    assert "<img " in body
-    assert "### `zzz-trailing-probe`" in body
-
-
 def test_run_fake_reaps_child_when_startup_is_interrupted(tmp_path, monkeypatch):
     # Everything after a successful Popen is covered by one cleanup finally:
     # an interruption during startup waiting must still reap the child.
@@ -1784,10 +1058,9 @@ def test_run_fake_reaps_child_when_startup_is_interrupted(tmp_path, monkeypatch)
         assert children[-1].poll() is not None
 
 
-def test_evidence_password_never_leaks(tmp_path):
-    require_test_tool(openssl is not None, "openssl is not installed")
-    fakes, volatile = _repo_fake_scenarios()
-    # The secret really is configured: the run writes it into the fresh HOME.
+def test_evidence_password_is_configured_in_the_fake_home(tmp_path):
+    # The secret really is configured: the run writes it into the fresh HOME,
+    # so the leak test below proves something.
     home = tmp_path / "home"
     pr_evidence.write_fake_home(
         str(home),
@@ -1797,26 +1070,29 @@ def test_evidence_password_never_leaks(tmp_path):
     secret_file = home / ".config" / "housesitter" / "secrets" / "unifi_password"
     assert secret_file.read_text() == pr_evidence.EVIDENCE_PASSWORD
     assert "PLANTED-SECRET" in pr_evidence.EVIDENCE_PASSWORD
-    runs = []
-    for scenario in fakes:
-        try:
-            result = pr_evidence.run_scenario(ROOT, scenario, volatile=volatile)
-        except pr_evidence._SkipScenario as exc:
-            require_test_tool(False, str(exc))
-            continue
-        assert not result.get("skipped"), (scenario["id"], result)
-        assert pr_evidence.EVIDENCE_PASSWORD not in result["stdout"], scenario["id"]
-        assert pr_evidence.EVIDENCE_PASSWORD not in result["stderr"], scenario["id"]
-        text = pr_evidence.render(result, volatile)
-        assert pr_evidence.EVIDENCE_PASSWORD not in text, scenario["id"]
-        runs.append((scenario, result, result))
+
+
+@pytest.mark.parametrize("scenario", REPO_FAKES, ids=[s["id"] for s in REPO_FAKES])
+def test_evidence_password_never_leaks(scenario):
+    require_test_tool(openssl is not None, "openssl is not installed")
+    volatile = REPO_VOLATILE
+    try:
+        result = pr_evidence.run_scenario(ROOT, scenario, volatile=volatile)
+    except pr_evidence._SkipScenario as exc:
+        require_test_tool(False, str(exc))
+        return
+    assert not result.get("skipped"), (scenario["id"], result)
+    assert pr_evidence.EVIDENCE_PASSWORD not in result["stdout"], scenario["id"]
+    assert pr_evidence.EVIDENCE_PASSWORD not in result["stderr"], scenario["id"]
+    text = pr_evidence.render(result, volatile)
+    assert pr_evidence.EVIDENCE_PASSWORD not in text, scenario["id"]
     # The same string must be absent from the structured results too.
-    doc = pr_evidence._results_from_runs(fakes, volatile, fakes, True, runs, None)
+    doc = pr_evidence._results_from_runs(
+        [scenario], volatile, [scenario], True, [(scenario, result, result)], None
+    )
     dumped = json.dumps(doc)
     assert pr_evidence.EVIDENCE_PASSWORD not in dumped
     assert "PLANTED-SECRET" not in dumped
-    known_ids = {scenario["id"] for scenario in fakes}
-    assert evidence_checks.validate_results(doc, known_ids) == []
 
 
 def test_skipped_scenario_is_reported_not_dropped(tmp_path, monkeypatch):
@@ -1849,7 +1125,104 @@ def test_skipped_scenario_is_reported_not_dropped(tmp_path, monkeypatch):
     assert entry["changed"] is True
     assert "(skipped on base: the fake controller could not start" in entry["before"]
     assert "(skipped on head: the fake controller could not start" in entry["after"]
-    assert evidence_checks.validate_results(results, {"unifi-wifi-snapshot-typical"}) == []
+
+
+def _boom_fake_popen(monkeypatch):
+    """A Popen that fails only the fake controller's own boot."""
+    real_popen = pr_evidence.subprocess.Popen
+
+    def _boom(*args, **kwargs):
+        argv = args[0] if args else kwargs.get("args", [])
+        if any("fake_unifi.py" in str(part) for part in argv):
+            raise OSError("the network is unavailable")
+        return real_popen(*args, **kwargs)
+
+    monkeypatch.setattr(pr_evidence.subprocess, "Popen", _boom)
+
+
+def _typical_fake_scenario():
+    scenarios, _ = pr_evidence.load_scenarios(ROOT)
+    return next(s for s in scenarios if s["id"] == "unifi-wifi-snapshot-typical")
+
+
+def test_fake_start_failure_fails_the_run_when_tools_required(
+    tmp_path, monkeypatch, capsys
+):
+    require_test_tool(openssl is not None, "openssl is not installed")
+    monkeypatch.setenv("HOUSESITTER_REQUIRE_TEST_TOOLS", "1")
+    typical = _typical_fake_scenario()
+    base = make_tree(tmp_path, "base", "1.0.0", [typical])
+    head = make_tree(tmp_path, "head", "1.0.0", [typical])
+    _boom_fake_popen(monkeypatch)
+    with pytest.raises(pr_evidence.FakeError, match="fake controller could not start"):
+        pr_evidence.build_results(base, head)
+    rc = pr_evidence.main(
+        [
+            "--base-tree", str(base),
+            "--head-tree", str(head),
+            "--out", str(tmp_path / "evidence.md"),
+            "--results-out", str(tmp_path / "results.json"),
+            "--base-sha", "a" * 40,
+            "--head-sha", "b" * 40,
+        ]
+    )
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "Traceback" not in err
+    assert "fake controller could not start" in err
+
+
+def test_fake_start_failure_skips_visibly_without_the_variable(tmp_path, monkeypatch):
+    require_test_tool(openssl is not None, "openssl is not installed")
+    monkeypatch.delenv("HOUSESITTER_REQUIRE_TEST_TOOLS", raising=False)
+    typical = _typical_fake_scenario()
+    base = make_tree(tmp_path, "base", "1.0.0", [typical])
+    head = make_tree(tmp_path, "head", "1.0.0", [typical])
+    _boom_fake_popen(monkeypatch)
+    out = tmp_path / "evidence.md"
+    rc = pr_evidence.main(
+        [
+            "--base-tree", str(base),
+            "--head-tree", str(head),
+            "--out", str(out),
+            "--results-out", str(tmp_path / "results.json"),
+            "--base-sha", "a" * 40,
+            "--head-sha", "b" * 40,
+        ]
+    )
+    assert rc == 0
+    assert "(skipped on head: the fake controller could not start" in out.read_text()
+
+
+def test_cert_mint_failure_fails_only_when_tools_required(monkeypatch):
+    typical = _typical_fake_scenario()
+
+    def _mint_boom(directory):
+        raise pr_evidence._SkipScenario("openssl could not mint an evidence cert: boom")
+
+    monkeypatch.setattr(pr_evidence, "make_cert", _mint_boom)
+    monkeypatch.setenv("HOUSESITTER_REQUIRE_TEST_TOOLS", "1")
+    with pytest.raises(pr_evidence.FakeError, match="could not mint"):
+        pr_evidence.run_scenario(ROOT, typical, volatile=set())
+    monkeypatch.delenv("HOUSESITTER_REQUIRE_TEST_TOOLS")
+    result = pr_evidence.run_scenario(ROOT, typical, volatile=set())
+    assert result.get("skipped") and "could not mint" in result["skipped"]
+
+
+def test_unwritable_evidence_home_fails_only_when_tools_required(monkeypatch):
+    typical = _typical_fake_scenario()
+
+    def _write_boom(home, fake, spec):
+        raise OSError("disk is full")
+
+    monkeypatch.setattr(pr_evidence, "write_fake_home", _write_boom)
+    fake = pr_evidence.FakeInfo(None, 8443, "AA")
+    monkeypatch.setenv("HOUSESITTER_REQUIRE_TEST_TOOLS", "1")
+    with pytest.raises(pr_evidence.FakeError, match="could not write the evidence home"):
+        pr_evidence.run_scenario(ROOT, typical, fake, set())
+    monkeypatch.delenv("HOUSESITTER_REQUIRE_TEST_TOOLS")
+    result = pr_evidence.run_scenario(ROOT, typical, fake, set())
+    assert "could not write the evidence home" in result.get("skipped", "")
 
 
 def _copy_repo_tree(tmp_path, name):
@@ -1890,7 +1263,6 @@ def test_normalise_change_shows_in_snapshot_evidence(tmp_path):
     # The old no-config scenario cannot show the change: it only ever
     # proves config_invalid. This is what the evidence showed before.
     assert by_id["invoke-unifi-wifi-snapshot"]["changed"] is False
-    assert evidence_checks.validate_results(results, set(wanted)) == []
 
 
 def test_shared_head_fake_serves_both_sides(tmp_path, monkeypatch):
@@ -1934,7 +1306,6 @@ def test_shared_head_fake_serves_both_sides(tmp_path, monkeypatch):
     dumped = json.dumps(results)
     assert "BASE-MUTANT" not in dumped
     assert "skipped" not in dumped
-    assert evidence_checks.validate_results(results, {"unifi-wifi-snapshot-typical"}) == []
 
 
 def test_stepped_scenario_reports_sdk_size_and_every_step(tmp_path):
@@ -1983,7 +1354,6 @@ def test_stepped_scenario_reports_sdk_size_and_every_step(tmp_path):
             expected.append("&&")
         expected.extend(["housesitter", *step["argv"]])
     assert entry["command"] == expected
-    assert evidence_checks.validate_results(doc, {stepped["id"]}) == []
 
 
 def test_fake_spec_admin_role_is_a_validated_bool():
@@ -2014,7 +1384,7 @@ def test_doctor_check_scenarios_blank_run_specific_tls_values():
 #
 # A SKILL.md travels as one JSON string, so a one-word edit used to diff as
 # one 30 KB line. Diffs now also break after each \n escape. When the
-# comment is too long, the full before/after copies go first (largest
+# report is too long, the full before/after copies go first (largest
 # section first), and whole sections are dropped only after every copy is
 # gone.
 
@@ -2227,15 +1597,15 @@ def test_copies_go_largest_first_before_any_section_is_dropped(monkeypatch):
     largest_compact = [sections[0], sections[1].compact, sections[2]]
     two_compact = [sections[0], sections[1].compact, sections[2].compact]
     # Budget: fits once the largest section's copies are gone, not before.
-    budget = pr_evidence.final_len(pr_evidence.assemble_text(top, largest_compact, 3))
-    assert pr_evidence.final_len(full) > budget
-    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", budget)
+    budget = pr_evidence.report_len(pr_evidence.assemble_text(top, largest_compact, 3))
+    assert pr_evidence.report_len(full) > budget
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", budget)
     body = pr_evidence.fit_text_sections(top, sections)
     assert body == pr_evidence.assemble_text(top, largest_compact, 3)
     assert body.count(pr_evidence.COPIES_OMITTED_NOTE) == 1
-    assert "**Omitted to fit a GitHub comment:**" not in body
+    assert "**Omitted to fit the report budget:**" not in body
     # One byte less: the next largest (s2) loses its copies too.
-    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", budget - 1)
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", budget - 1)
     body = pr_evidence.fit_text_sections(top, sections)
     assert body == pr_evidence.assemble_text(top, two_compact, 3)
 
@@ -2243,44 +1613,575 @@ def test_copies_go_largest_first_before_any_section_is_dropped(monkeypatch):
 def test_sections_drop_only_after_every_copy_is_gone(monkeypatch):
     top, sections = pr_evidence.text_parts_from_results(_sized_doc([1000, 3000, 2000]), "c" * 40)
     compact = [section.compact for section in sections]
-    all_compact = pr_evidence.final_len(pr_evidence.assemble_text(top, compact, 3))
-    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", all_compact)
+    all_compact = pr_evidence.report_len(pr_evidence.assemble_text(top, compact, 3))
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", all_compact)
     body = pr_evidence.fit_text_sections(top, sections)
     assert body == pr_evidence.assemble_text(top, compact, 3)
-    assert "**Omitted to fit a GitHub comment:**" not in body
-    monkeypatch.setattr(pr_evidence, "MAX_COMMENT_BYTES", all_compact - 1)
+    assert "**Omitted to fit the report budget:**" not in body
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", all_compact - 1)
     body = pr_evidence.fit_text_sections(top, sections)
     assert body == pr_evidence.assemble_text(top, compact, 2)
-    assert "**Omitted to fit a GitHub comment:** `s2`" in body
-    assert pr_evidence.final_len(body) <= all_compact - 1
+    assert "**Omitted to fit the report budget:** `s2`" in body
+    assert pr_evidence.report_len(body) <= all_compact - 1
 
 
-def test_publisher_drops_copies_before_screenshots_and_sections(tmp_path, monkeypatch):
-    publish_evidence = _load_publisher()
-    doc = _sized_doc([1000, 3000, 2000])
-    artifact = tmp_path / "artifact"
-    (artifact / "ui_out").mkdir(parents=True)
-    (artifact / "results.json").write_text(json.dumps(doc))
-    png_name = "typical__index-phone__head.png"
-    (artifact / "ui_out" / png_name).write_bytes(
-        publish_evidence.ui_evidence.encode_png(4, 4, 2, bytes([10, 20, 30]) * 16)
+def test_omission_notice_names_ids_not_titles(monkeypatch):
+    doc = _results_doc(
+        scenarios=[
+            dict(
+                _scenario(f"s{i}", f"old {i}\n", f"new {i}\n"),
+                title=f"Title number {i} with words",
+                new_in_pr=True,
+            )
+            for i in range(30)
+        ]
     )
-    capture = {
-        "fixture": "typical", "view": "index-phone", "status": "added",
-        "base": None, "head": png_name, "diff": None, "head_problems": [],
+    top, sections = pr_evidence.text_parts_from_results(doc, "c" * 40)
+    compact = [s.compact for s in sections]
+    budget = pr_evidence.report_len(pr_evidence.assemble_text(top, compact, 3))
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", budget)
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    (notice,) = [line for line in body.splitlines() if "Omitted to fit" in line]
+    assert "`s3`" in notice  # the first dropped section's id
+    assert "Title number" not in notice
+
+
+def test_million_char_title_in_a_dropped_section_still_fits():
+    doc = _results_doc(
+        scenarios=[dict(_scenario("big", "old\n", "new\n"), title="T" * 1_000_100)]
+    )
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    assert pr_evidence.report_len(body) <= pr_evidence.MAX_REPORT_BYTES
+    assert "**Omitted to fit the report budget:** `big`" in body
+
+
+# The CLI end to end ------------------------------------------------------
+#
+# main() on two small trees: the report names both SHAs and shows the
+# diff, and results.json carries the full texts under the frozen schema.
+
+
+def test_main_builds_report_and_results_on_two_small_trees(tmp_path):
+    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
+    head = make_tree(tmp_path, "head", "1.1.0", VERSION)
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    base_sha, head_sha = "a" * 40, "b" * 40
+    rc = pr_evidence.main(
+        [
+            "--base-tree", str(base),
+            "--head-tree", str(head),
+            "--out", str(out),
+            "--results-out", str(results_out),
+            "--base-sha", base_sha,
+            "--head-sha", head_sha,
+        ]
+    )
+    assert rc == 0
+    body = out.read_text()
+    assert body.startswith("## Before / after evidence")
+    assert f"base `{base_sha}`" in body
+    assert f"head `{head_sha}`" in body
+    assert "produced by this PR's own code in its own CI run" in body
+    assert "author-attested, not trusted fact" in body
+    assert "| `version` | changed |" in body
+    assert "-housesitter 1.0.0" in body
+    assert "+housesitter 1.1.0" in body
+    results = json.loads(results_out.read_text())
+    assert results["version"] == 1
+    assert results["metadata"]["head_sha"] == head_sha
+    (entry,) = results["scenarios"]
+    assert entry["id"] == "version"
+    assert entry["changed"] is True
+    assert "1.0.0" in entry["before"]
+    assert "1.1.0" in entry["after"]
+
+
+def test_results_json_schema_is_exact():
+    # Frozen at version 1 with exactly these keys: the builder must add
+    # nothing (not even the base SHA).
+    scenario = {"id": "probe", "title": "Probe", "argv": ["--version"]}
+    runs = [
+        (
+            scenario,
+            {"exit": 0, "stdout": "old\n", "stderr": "", "sdk_size": 5},
+            {"exit": 0, "stdout": "new\n", "stderr": "", "sdk_size": 5},
+        )
+    ]
+    doc = pr_evidence._results_from_runs(
+        [scenario], set(), [{"id": "probe"}], True, runs, "c" * 40
+    )
+    assert set(doc) == {"version", "metadata", "scenarios", "removed"}
+    assert doc["version"] == 1
+    assert set(doc["metadata"]) == {"generator", "base_has_package", "head_sha"}
+    (entry,) = doc["scenarios"]
+    assert set(entry) == {
+        "id", "title", "command", "exit_before", "exit_after", "expected_exit",
+        "size_before", "size_after", "changed", "new_in_pr", "before", "after",
     }
-    (artifact / "ui_out" / "ui_manifest.json").write_text(
-        json.dumps({"version": 1, "captures": [capture]})
+    # Without a head SHA the metadata carries no placeholder key.
+    bare = pr_evidence._results_from_runs(
+        [scenario], set(), [{"id": "probe"}], True, runs, None
     )
-    # Room for the screenshots and every diff, not for every copy.
-    # (The loaded publisher has its own copy of pr_evidence: patch that one.)
-    publisher_pe = publish_evidence.pr_evidence
-    full = publish_evidence.render_comment(artifact, "example-owner/example-repo", 7, "c" * 40)
-    assert full.count("<summary>Full after</summary>") == 3
-    monkeypatch.setattr(publisher_pe, "MAX_COMMENT_BYTES", publisher_pe.final_len(full) - 1)
-    body = publish_evidence.render_comment(artifact, "example-owner/example-repo", 7, "c" * 40)
-    assert "<img " in body
-    assert body.count(pr_evidence.COPIES_OMITTED_NOTE) == 1
-    assert "**Omitted to fit a GitHub comment:**" not in body
-    for i in range(3):
-        assert f"### `s{i}`" in body
+    assert set(bare["metadata"]) == {"generator", "base_has_package"}
+
+
+@pytest.mark.parametrize(
+    "sha", ["abc", "c" * 39, "c" * 41, "C" * 40, "g" * 40, "", "c" * 39 + " "]
+)
+def test_main_rejects_bad_shas(tmp_path, sha):
+    for flag in ("--head-sha", "--base-sha"):
+        with pytest.raises(SystemExit) as excinfo:
+            pr_evidence.main(
+                [
+                    "--base-tree", str(tmp_path),
+                    "--head-tree", str(tmp_path),
+                    "--out", str(tmp_path / "o"),
+                    "--results-out", str(tmp_path / "r"),
+                    flag, sha,
+                ]
+            )
+        assert excinfo.value.code == 2
+
+
+def test_report_without_shas_names_no_sha():
+    body = pr_evidence.render_text_from_results(_results_doc())
+    assert "produced by this PR's own code in its own CI run" in body
+    assert "(base" not in body and "(head" not in body
+    assert "None" not in body
+
+
+# Over budget ------------------------------------------------------------
+#
+# Full copies go first (largest section first), then whole trailing
+# sections with a notice pointing at results.json. When even the header
+# plus the summary table exceed the budget, main() exits non-zero with a
+# clear message and still writes results.json.
+
+
+def test_fit_raises_when_header_and_table_alone_exceed_budget(monkeypatch):
+    top, sections = pr_evidence.text_parts_from_results(_sized_doc([100, 200]), "c" * 40)
+    assert pr_evidence.report_len(top) > 100  # the top alone dwarfs this budget
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", 100)
+    with pytest.raises(pr_evidence.ReportTooLarge, match="report header and summary table"):
+        pr_evidence.fit_text_sections(top, sections)
+
+
+def test_main_writes_results_but_no_report_when_top_exceeds_budget(
+    tmp_path, monkeypatch, capsys
+):
+    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
+    head = make_tree(tmp_path, "head", "1.1.0", VERSION)
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", 100)
+    rc = pr_evidence.main(
+        [
+            "--base-tree", str(base),
+            "--head-tree", str(head),
+            "--out", str(out),
+            "--results-out", str(results_out),
+            "--base-sha", "a" * 40,
+            "--head-sha", "b" * 40,
+        ]
+    )
+    assert rc == 2
+    assert not out.exists()
+    results = json.loads(results_out.read_text())
+    (entry,) = results["scenarios"]
+    assert "1.0.0" in entry["before"]
+    assert "1.1.0" in entry["after"]
+    err = capsys.readouterr().err
+    assert "results.json was still written" in err
+    assert "budget" in err
+
+
+def test_many_changed_scenarios_over_budget_keep_diffs_and_point_to_results(monkeypatch):
+    doc = _results_doc(
+        scenarios=[
+            dict(_scenario(f"s{i:03d}", f"old {i}\n", f"new {i}\n"), new_in_pr=True)
+            for i in range(300)
+        ]
+    )
+    top, sections = pr_evidence.text_parts_from_results(doc, "c" * 40)
+    full = pr_evidence.assemble_text(top, sections, len(sections))
+    # Budget: room for the top plus a few compact sections, not all.
+    compact = [s.compact for s in sections]
+    budget = pr_evidence.report_len(pr_evidence.assemble_text(top, compact, 10))
+    assert budget < pr_evidence.report_len(full)
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", budget)
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    assert pr_evidence.report_len(body) <= budget
+    assert "**Omitted to fit the report budget:**" in body
+    assert "`results.json` in the `evidence` artifact" in body
+    assert "```diff" in body  # kept sections still show their diffs
+    assert body.count("<details>") == body.count("</details>")
+
+
+def test_one_huge_scenario_over_budget_keeps_its_diff(monkeypatch):
+    before_lines = [f"line {i:05d}\n" for i in range(4000)]
+    after_lines = list(before_lines)
+    after_lines[2000] = "CHANGED line 02000\n"
+    doc = _results_doc(
+        scenarios=[_scenario("huge", "".join(before_lines), "".join(after_lines))]
+    )
+    top, sections = pr_evidence.text_parts_from_results(doc, "c" * 40)
+    (section,) = sections
+    full = pr_evidence.assemble_text(top, sections, 1)
+    assert "<summary>Full before</summary>" in full
+    compact_len = pr_evidence.report_len(top + section.compact)
+    assert compact_len < pr_evidence.report_len(full)
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", compact_len)
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    assert body == top + section.compact
+    assert pr_evidence.COPIES_OMITTED_NOTE in body
+    assert "`results.json` in the `evidence` artifact" in body
+    assert "-line 02000" in body
+    assert "+CHANGED line 02000" in body
+
+
+def test_report_exactly_at_the_limit_is_kept_whole(monkeypatch):
+    doc = _sized_doc([500, 700])
+    top, sections = pr_evidence.text_parts_from_results(doc, "c" * 40)
+    full = pr_evidence.assemble_text(top, sections, len(sections))
+    assert "<summary>Full before</summary>" in full
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", pr_evidence.report_len(full))
+    assert pr_evidence.fit_text_sections(top, sections) == full
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", pr_evidence.report_len(full) - 1)
+    trimmed = pr_evidence.fit_text_sections(top, sections)
+    assert trimmed != full
+    assert pr_evidence.COPIES_OMITTED_NOTE in trimmed
+
+
+def test_budget_counts_bytes_not_characters(monkeypatch):
+    # Multi-byte lines identical on both sides: the copies carry them but
+    # the diff stays small, so trimming the copies clearly fits.
+    pad = "café au lait ☃\n" * 300
+    doc = _results_doc(
+        scenarios=[_scenario("wide", pad + "old value\n", pad + "new value\n")]
+    )
+    top, sections = pr_evidence.text_parts_from_results(doc, "c" * 40)
+    full = pr_evidence.assemble_text(top, sections, 1)
+    byte_len = pr_evidence.report_len(full)
+    char_len = len(full)
+    assert byte_len > char_len + 1000  # multi-byte text really is present
+    # A character count would call this fitting; the byte budget must trim it.
+    monkeypatch.setattr(pr_evidence, "MAX_REPORT_BYTES", char_len)
+    body = pr_evidence.fit_text_sections(top, sections)
+    assert pr_evidence.report_len(body) <= char_len
+    assert body != full
+    assert pr_evidence.COPIES_OMITTED_NOTE in body
+
+
+# Hostile scenario text --------------------------------------------------
+#
+# Titles, ids, commands, and output are scenario-supplied data. Backticks,
+# tildes, HTML, details tags, mentions, control characters, and lone
+# surrogates must never break the report's structure or crash the build.
+
+
+def test_hostile_output_with_tildes_details_and_mentions_stays_fenced():
+    hostile = (
+        "~~~\n<details><summary>click</summary>\n"
+        "@someone ping <script>alert(1)</script>\n"
+        "# not a heading\n[x](https://evil.example/pwn)\n"
+    )
+    doc = _results_doc()
+    doc["scenarios"][0]["before"] = hostile
+    doc["scenarios"][0]["after"] = hostile + "TAILTOKEN-4821\n"
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    _assert_only_fenced(
+        body,
+        ["@someone", "<script>", "evil.example/pwn", "not a heading", "TAILTOKEN-4821"],
+    )
+
+
+def test_control_characters_in_labels_and_output_do_not_break_the_report():
+    doc = _results_doc()
+    entry = doc["scenarios"][0]
+    entry["id"] = "a\x01b\x02c"
+    entry["title"] = "t\x00i\x1bt\x07le\nsecond line"
+    entry["command"] = ["housesitter", "say\x7f", "x"]
+    entry["before"] = "out\x00put\x1b[31mred\x1b[0m\n"
+    entry["after"] = "out\x00put\x1b[32mgreen\x1b[0m\n"
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    body.encode("utf-8")  # must not raise
+    rows = [line for line in body.splitlines() if line.startswith("| `")]
+    assert len(rows) == 1  # the newline in the title never adds a table row
+    assert "a\x01b\x02c" in body  # labels stay lossless inside code spans
+    _assert_only_fenced(body, ["out\x00put"])
+
+
+def test_lone_surrogates_render_as_escapes():
+    doc = _results_doc()
+    entry = doc["scenarios"][0]
+    entry["id"] = "a\ud800b"
+    entry["title"] = "t\udc00le"
+    entry["before"] = "out\ud800put\n"
+    entry["after"] = "out\ud800put changed\n"
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    body.encode("utf-8")  # must not raise
+    assert "\\ud800" in body
+    assert "\\udc00" in body
+    assert "\ud800" not in body
+
+
+def test_deeply_nested_json_output_does_not_crash():
+    deep_list = "[" * 5000 + "]" * 5000
+    deep_dict = '{"a":' * 3000 + "1" + "}" * 3000
+    volatile = {"collected_at"}
+    for out in (deep_list, deep_dict):
+        text = pr_evidence.render({"exit": 0, "stdout": out, "stderr": ""}, volatile)
+        assert out in text  # raw fallback, still diffable byte for byte
+    assert pr_evidence._envelope_of({"stdout": deep_list}) is None
+    step = {
+        "argv": ["housesitter", "snapshot"],
+        "exit": 0,
+        "stdout": deep_list,
+        "stderr": "",
+    }
+    rendered = pr_evidence._render_step(step, 0, 1, volatile, frozenset(), True)
+    assert deep_list in rendered  # the data-counts path falls back too
+
+
+def test_normalise_falls_back_when_shaping_recurses_too_deep(monkeypatch):
+    def boom(obj, keys):
+        raise RecursionError("too deep")
+
+    monkeypatch.setattr(pr_evidence, "blank_volatile", boom)
+    out = '{"a": [1, 2]}'
+    assert pr_evidence._normalise_json_text(out, set()) == out
+
+
+def test_huge_and_nonfinite_numbers_do_not_crash():
+    huge = "9" * 10000  # built as text: str() of such an int is itself capped
+    out = (
+        '{"normal": 1.5, "nan": NaN, "inf": Infinity, '
+        f'"neginf": -Infinity, "bigfloat": 1e1000000, "bigint": {huge}}}'
+    )
+    text = pr_evidence.render({"exit": 0, "stdout": out, "stderr": ""}, set())
+    assert "NaN" in text
+    assert huge in text
+
+
+def test_very_long_single_lines_diff_and_fit():
+    before = "x" * 200_000 + "\n"
+    after = "y" * 200_000 + "\n"
+    diff, split = pr_evidence.unified_diff_text(before, after)
+    assert not split
+    assert diff.startswith("--- before\n+++ after\n")
+    doc = _results_doc(scenarios=[_scenario("longline", before, after)])
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    assert pr_evidence.report_len(body) <= pr_evidence.MAX_REPORT_BYTES
+    assert "-x" in body and "+y" in body
+
+
+def test_overlong_title_does_not_break_the_report():
+    doc = _results_doc()
+    doc["scenarios"][0]["title"] = "T" * 50_000
+    body = pr_evidence.render_text_from_results(doc, "c" * 40)
+    assert ("`" + "T" * 50_000 + "`") in body
+    assert pr_evidence.report_len(body) <= pr_evidence.MAX_REPORT_BYTES
+    rows = [line for line in body.splitlines() if line.startswith("| `")]
+    assert len(rows) == 1
+
+
+# Workflow wiring --------------------------------------------------------
+#
+# These read the workflows as text (stdlib only, no YAML dependency) and
+# pin the D48 shape: read-only tokens everywhere, one report-building
+# evidence job, pinned actions, and event values reaching shells only
+# through env:.
+
+
+def _workflow_files():
+    files = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    assert files, "no workflows found"
+    return files
+
+
+def test_no_workflow_requests_write_permission():
+    for path in _workflow_files():
+        code = "\n".join(
+            line.split("#", 1)[0] for line in path.read_text().splitlines()
+        )
+        assert re.search(r":\s*write\b", code) is None, path.name
+        assert "write-all" not in code, path.name
+
+
+def test_publisher_workflow_is_gone():
+    assert not (ROOT / ".github" / "workflows" / "evidence-publish.yml").exists()
+
+
+def test_evidence_job_builds_the_report_and_uploads_it():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    job = workflow[workflow.index("\n  evidence:\n"):]
+    job = job[:job.index("\n  ci-ok:\n")]
+    for needle in (
+        # The same two checkouts by exact SHA as before (R9).
+        'git -C head fetch --depth 1 --no-tags origin "$BASE_SHA" "$HEAD_SHA"',
+        'git -C head worktree add "$GITHUB_WORKSPACE/base" "$BASE_SHA"',
+        # One run writes both the report and the structured results.
+        "head/scripts/pr_evidence.py",
+        "--base-tree base --head-tree head --out evidence.md",
+        "--results-out results.json",
+        '--base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"',
+        'cat evidence.md >> "$GITHUB_STEP_SUMMARY"',
+        "HOUSESITTER_REQUIRE_TEST_TOOLS",
+        # Both files upload with a 30-day retention; a missing file errors.
+        "name: evidence",
+        "evidence.md",
+        "results.json",
+        "retention-days: 30",
+        "if-no-files-found: error",
+        "timeout-minutes: 10",
+        "contents: read",
+    ):
+        assert needle in job, needle
+    # The upload always runs, so results.json still uploads when the
+    # report itself cannot fit its budget and the build step fails.
+    upload = job[job.index("upload-artifact@"):]
+    upload = upload[:upload.index("retention-days: 30")]
+    assert "if: always()" in upload
+    lowered = job.lower()
+    for gone in (
+        "ui_evidence", "publish_evidence", "evidence_checks", "playwright",
+        "chrome", "pip install", "ui_exit", "ui_out", "evidence-publish",
+        "test-results-", "skip_base",
+    ):
+        assert gone not in lowered, gone
+    # The JUnit XML upload is gone from the whole workflow, not just here.
+    assert "test-results-" not in workflow
+
+
+def test_workflow_actions_are_pinned_to_shas():
+    pinned = re.compile(r"^\s*- uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40} # ", re.M)
+    for path in _workflow_files():
+        workflow = path.read_text()
+        uses = [line for line in workflow.splitlines() if "- uses:" in line]
+        assert uses, path.name
+        for line in uses:
+            assert pinned.match(line + "\n"), f"{path.name}: unpinned action: {line.strip()}"
+
+
+def _run_blocks(workflow_text):
+    """Shell bodies of every `run:` step: block scalars and single lines."""
+    blocks = []
+    lines = workflow_text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        if stripped.startswith("run:") and not stripped.startswith("runs-"):
+            rest = stripped[len("run:"):].strip()
+            if rest in ("|", ">"):
+                indent = len(line) - len(line.lstrip(" "))
+                body = []
+                i += 1
+                while i < len(lines):
+                    next_line = lines[i]
+                    if next_line.strip() == "":
+                        body.append(next_line)
+                    elif len(next_line) - len(next_line.lstrip(" ")) > indent:
+                        body.append(next_line)
+                    else:
+                        break
+                    i += 1
+                blocks.append("\n".join(body))
+                continue
+            elif rest:
+                blocks.append(rest)
+        i += 1
+    return blocks
+
+
+def test_event_values_never_appear_inside_run_blocks():
+    for path in _workflow_files():
+        blocks = _run_blocks(path.read_text())
+        assert blocks, path.name
+        for block in blocks:
+            assert "${{ github.event" not in block, (path.name, block[:120])
+            assert "github.head_ref" not in block, (path.name, block[:120])
+
+
+# Restored workflow pins ----------------------------------------------------
+#
+# The deleted UI/publisher suites pinned the jobs' shape; these restore the
+# pins that still hold as text checks. Each check is a helper over the
+# workflow text so a mutated copy proves it fails when the pin is removed.
+
+
+def _ci_yml() -> str:
+    return (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+
+
+def _job_slice(workflow: str, start: str, end: str | None) -> str:
+    job = workflow[workflow.index(start):]
+    if end is not None:
+        job = job[:job.index(end)]
+    return job
+
+
+def _check_every_checkout_disables_credentials(workflow: str) -> None:
+    parts = re.split(r"(?m)^(?=      - uses: actions/checkout@)", workflow)
+    checkouts = [p for p in parts if p.startswith("      - uses: actions/checkout@")]
+    assert len(checkouts) >= 2, "expected the test and evidence checkouts"
+    for block in checkouts:
+        step = block.split("\n      - ", 1)[0]
+        assert "persist-credentials: false" in step, step[:200]
+
+
+def test_every_checkout_disables_credentials():
+    _check_every_checkout_disables_credentials(_ci_yml())
+
+
+def _check_evidence_checkout_and_fetch(workflow: str) -> None:
+    job = _job_slice(workflow, "\n  evidence:\n", "\n  ci-ok:\n")
+    checkout = job[job.index("- uses: actions/checkout@"):]
+    checkout = checkout.split("\n      - ", 1)[0]
+    assert "path: head" in checkout
+    assert "fetch-depth: 1" in checkout
+    for needle in (
+        "BASE_SHA: ${{ github.event.pull_request.base.sha }}",
+        "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+        'fetch --depth 1 --no-tags origin "$BASE_SHA" "$HEAD_SHA"',
+        "worktree add",
+    ):
+        assert needle in job, needle
+    for gone in ("fetch-depth: 0", "BASE_REF"):
+        assert gone not in job, gone
+
+
+def test_evidence_checkout_and_fetch_pins():
+    _check_evidence_checkout_and_fetch(_ci_yml())
+
+
+def _check_ci_ok_gate(workflow: str) -> None:
+    job = _job_slice(workflow, "\n  ci-ok:\n", None)
+    for needle in (
+        "needs: [test, evidence]",
+        "if: always()",
+        "success|skipped)",
+        "*) echo",
+        "exit 1",
+    ):
+        assert needle in job, needle
+
+
+def test_ci_ok_gate_pins():
+    _check_ci_ok_gate(_ci_yml())
+
+
+def _check_ci_never_pushes_comments_or_writes(workflow: str) -> None:
+    for needle in (
+        "pull-requests: write",
+        "contents: write",
+        "git push",
+        "issues/comments",
+        "evidence-comment",
+    ):
+        assert needle not in workflow, needle
+
+
+def test_ci_never_pushes_comments_or_writes():
+    _check_ci_never_pushes_comments_or_writes(_ci_yml())
