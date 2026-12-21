@@ -2225,6 +2225,8 @@ class TestDeepNesting:
             "section": sdk.Param("string", "Which list to continue."),
             "offset": sdk.Param("integer", "Where to continue."),
             "id": sdk.Param("string", "Saved result id."),
+            "deep_list": sdk.Param("array", "Nested list to replay."),
+            "deep_dict": sdk.Param("object", "Nested object to replay."),
         },
         fields=(
             sdk.Field("data.items[]", "integer"),
@@ -2251,7 +2253,10 @@ class TestDeepNesting:
             {"items": list(range(30000)), "note": "n"},
             sdk.Paging(
                 command="get", lists=("items",),
-                params={"id": "x", "deep": deep},
+                params={
+                    "id": "x",
+                    "deep_list" if isinstance(deep, list) else "deep_dict": deep,
+                },
             ),
             save,
         )
@@ -2320,6 +2325,26 @@ class TestDeepNesting:
         outcome, _ = self.run_paged(tmp_path, deep, save)
         assert outcome.exit_code == 0
         assert outcome.envelope["truncated"] is True
+        # The follow-up call Muse would make is accepted as well.
+        accepted = runner.validate_params(
+            self.GET_COMMAND, outcome.envelope["more"]["params"]
+        )
+        assert accepted["section"] == "items"
+
+    def test_replay_check_fails_cleanly_without_mocks(self, tmp_path):
+        # At the default recursion limit, some depths serialise but
+        # overflow in the replay check's param validation. Which depths
+        # depends on the Python version and the stack, so this walks
+        # across them: each gives a page or the clean error, never an
+        # exception. The mocked tests below pin each handler exactly.
+        for depth in range(200, 1001, 100):
+            outcome, _ = self.run_paged(tmp_path, _deep_list(depth), None)
+            if outcome.exit_code == 0:
+                assert outcome.envelope["truncated"] is True
+                continue
+            failed(outcome, "upstream_unexpected")
+            assert outcome.error_reason == "the result is not valid JSON"
+        assert stored_files(tmp_path) == []
 
     def check_caller_too_deep(self, tmp_path, raw):
         """Run probe params that must fail before the handler runs."""
@@ -2400,9 +2425,8 @@ class TestDeepNesting:
         # The self-replay check (the D39 endless-paging guard) must map
         # RecursionError to the same clean error as unserialisable
         # paging params: returning False would silently switch the guard
-        # off. No natural input reaches only this path on every Python
-        # (the size fit serialises the same params first), so the
-        # RecursionError is forced with a mock.
+        # off. The size fit serialises the same params first, so no input
+        # overflows here alone on every Python: force it with a mock.
         def boom(value):
             raise RecursionError("forced for the replay check")
 
