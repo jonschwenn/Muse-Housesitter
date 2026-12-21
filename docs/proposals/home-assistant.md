@@ -1,0 +1,175 @@
+# Home Assistant as a Housesitter data source
+
+Draft, 2026-12-18. **Planned**. No code exists.
+
+## Questions for Jon
+
+- Approve three GET routes for config, states and filtered history, with
+  `sensor` and `binary_sensor` as the default collection domains?
+- Require verified HTTPS, or allow the explicit HTTP exception below?
+- For later live checks, which HA test instance will you set up with a
+  dedicated non-admin account and token? Save the token in the local
+  secrets directory. Never paste it in chat.
+
+The reader would run on the Pi alongside the Muse SDK. Code waits for
+Jon's spec approval and Ember to pass stage 1, with Spark at max as the
+fallback. [Minimum-core plan](minimum-core.md#tracks)
+
+## Spook
+
+Spook is an MIT-licensed community integration for HA, maintained by Franck
+Nijhof and installed through HACS. It requires HA 2026.12.1 or later. Its
+actions, repairs, automation triggers, helpers, admin panel and AI tools
+run inside HA. Spook has no network API of its own.
+[Spook](https://spook.boo) · [Spook repository](https://github.com/frenck/spook)
+· [Spook security](https://spook.boo/security)
+
+Even a read-like action such as `repairs.list` uses the same service-call
+route as actions that disable entities, delete backups or restart HA.
+Clients call these actions through `POST /api/services/<domain>/<action>`
+or WebSocket `call_service`. The module registry permits POST only on literal
+paths ending in `login` or `logout`. Opening the service route would expose read and
+write actions through the same API, and a broad path match could admit
+either. Repairs are outside `/api/states` because they are separate from
+entities. If HA exposes any Spook entities in its states response, the
+reader can treat them like any other eligible entity.
+[Spook actions](https://spook.boo/actions) · [Spook repairs](https://spook.boo/all-repairs)
+· [HA REST API](https://developers.home-assistant.io/docs/api/rest/)
+· [HA WebSocket API](https://developers.home-assistant.io/docs/api/websocket/)
+
+## HA APIs and hard rule 1
+
+- **REST.** GET reads include health, configuration, states, history,
+  logbook, calendars, cameras, error logs, and lists of components, events
+  and services. V1 allows exactly three GET routes for config, states and
+  filtered history. The core rejects the health route's trailing slash.
+  Template rendering and config checking use admin POSTs, outside the v1
+  allow-list. Setting or deleting state, firing events, calling services and
+  submitting intents or conversation requests are also outside it.
+  [HA REST API](https://developers.home-assistant.io/docs/api/rest/)
+- **WebSocket.** `get_states`, `get_config`, `get_services` and entity
+  registry listings are reads. The display listing includes area and
+  device IDs. The cited API page does not document area or device registry
+  listing commands. Entity subscriptions deliver updates, while service
+  calls, event firing and changes to exposure settings can write.
+  [HA WebSocket API](https://developers.home-assistant.io/docs/api/websocket/)
+- **HA's MCP server.** One `POST /api/mcp` surface carries tools. The
+  Device control set can read and control exposed entities. The Home
+  Assistant set requires admin access and can call any action or reload
+  config entries. The main URL has an opt-in read-only setting and the
+  per-set URLs lack that setting. The server uses OAuth 2.0 with PKCE
+  and Streamable HTTP with an SSE fallback. Entity names reach clients as
+  supplied. [HA MCP server](https://www.home-assistant.io/integrations/mcp_server/)
+  · [HA LLM tools](https://www.home-assistant.io/integrations/llm/)
+
+| Option | What it needs | Hard rule 1 verdict |
+|--------|---------------|---------------------|
+| REST reader | Core HTTP client and three allow-listed GET routes. | Meets the rule with the proposed allow-list. |
+| WebSocket | A new core transport and message-type allow-list. Python's stdlib has no WebSocket client. | Outside the current rule. Requires Jon's explicit amendment and a decision entry. |
+| HA's MCP server | OAuth, streaming and HA tool exposure settings. | Outside the current rule. The path allow-list cannot distinguish reads from controls and Housesitter cannot verify HA's read-only switch. |
+| Add-on or custom integration | Deployment in HA and work tied to its releases. An integration runs with the full `hass` object. | Outside the proposed read boundary. In-process access bypasses the core allow-list, and the deployment moves collection away from the SDK on the Pi. |
+
+## Account, token and hard rule 6
+
+Use a dedicated non-admin HA user in the Read only group where available.
+HA documents a read-only permission group. Whether an owner can assign it
+in the HA UI is unverified. Long-lived tokens are created in the user's
+profile, are valid for ten years, and act as that user without separate
+token scopes. The owner can revoke it in the profile. With `doctor --check`,
+the module checks `GET /api/config` and asks the owner to confirm the role.
+[HA authentication](https://developers.home-assistant.io/docs/auth_api/)
+· [HA permissions](https://developers.home-assistant.io/docs/auth_permissions/)
+
+Store the token in `~/.config/housesitter/secrets/<name>` with mode 600.
+Config names the file through `token_secret`. The secrets directory is beside the active config.
+Use `ctx.secret` for Context log redaction. The token travels only in
+the Authorization header of allow-listed requests. Redirects are never
+followed. Keep it out of config, arguments, saves, output and errors.
+We recommend requiring verified HTTPS with system trust, a CA file or a
+certificate pin. HA defaults to plain HTTP, so the owner must set up TLS
+first. Jon could instead approve an explicit plain-HTTP setting that warns
+on every result and sends the token readable on the LAN. Anyone who
+obtains the token gets the account's permissions, which can include
+entity control if Read only is unavailable.
+
+## Untrusted text and hard rule 8
+
+HA entity IDs, friendly names, states and units are data supplied through
+HA. Give them typed fields, cap their lengths and use the runner's control
+character stripping. Keep them out of command descriptions, warnings and
+instructions. Build new records from declared fields. Read only four
+attributes for current states: `friendly_name`, `unit_of_measurement`,
+`device_class` and `state_class`. Other attributes can contain tokens
+directly or in URLs. [HA REST state objects](https://developers.home-assistant.io/docs/api/rest/)
+
+## Privacy
+
+The default domains are `sensor,binary_sensor`. The owner opts in to
+other domains such as lights, locks and alarm panels. HA's states listing
+returns entities the token's user can read. Domain filtering happens on
+the Pi before saving or returning results. History asks HA for explicitly
+named entities and drops any others it returns. Config contributes version,
+time zone and selected units. The design excludes location name,
+coordinates, elevation, context user IDs, images and personal logs.
+
+State readings and timestamps can reveal routines or presence even with
+the default domains. Results go to the owner's Muse. Entity IDs are
+returned by default under D2 and omitted with `identifiers: "none"`.
+That setting still leaves names and state readings in the output. Saved
+files keep full normalised records locally under the SDK run-as account
+and follow Housesitter retention. [Decision D2](../DECISIONS.md#d2-personal-tool-real-identifiers-by-default-no-hashing-2026-11-04-jon)
+· [Identifiers and privacy](../ARCHITECTURE.md#7-identifiers-and-privacy)
+
+## What v1 cannot see
+
+V1 has no area or device registry names, Spook repairs, camera images,
+calendar entries, logbook, or error log. A snapshot is one observation
+of HA's state. History covers the recorded states HA returns for the
+requested entities and window. It gives Muse timestamps for those records
+without filling gaps, averaging, or inferring what happened between them.
+
+## Checklist for a new system
+
+1. Run the reader on the Pi through the core HTTP client. Define the
+   allow-list, deadlines, retention, paging and oversized-response errors.
+2. Use the least-privilege account available and read credentials through
+   `ctx.secret`. Say what doctor checks and what the owner must confirm.
+3. Build typed records field by field, marking identifiers and untrusted
+   text. Drop unnecessary personal data. Leave interpretation to Muse.
+4. Get Jon's spec approval. Start with invented fixtures, pin output fields
+   and exercise conformance. Write the module's `SKILL.md` with command
+   guidance, reliability, privacy and collection limits.
+   [Module guide](../MODULES.md) · [UniFi spec](../modules/unifi_wifi.md)
+
+## Open items
+
+- **HA-1.** Verify that HA accepts unencoded UTC timestamps ending in
+  `Z` in the history path and query. The core refuses any `%` in either.
+- **HA-2.** Verify whether owners can assign Read only in the HA UI.
+- **HA-3.** The `HEAD /api/error_log` admin probe is out. HA's HEAD
+  behaviour is unverified. Revisit only with test evidence.
+- **HA-4.** Measure a large installation's states response against the
+  8 MiB body cap. A larger body fails the snapshot with
+  `upstream_unexpected` and leaves no partial save.
+- **HA-5.** **Planned** behind its own decision entry and hard-rule
+  amendment: a WebSocket read transport for area and device names.
+- **HA-6.** Jon chooses the HTTPS policy.
+- **HA-7.** Confirm history response mapping and the selected unit fields
+  on a test instance. Review the limits and schemas in the
+  [draft module spec](../modules/home_assistant.md).
+- **HA-8.** Decide saved listing for both modules, including the page size.
+  [UniFi spec](../modules/unifi_wifi.md#7-open-items-for-this-module)
+
+## Proposed entry D50. Home Assistant REST reader (2026-12-18)
+
+- **Decision.** Run `home_assistant` beside the Muse SDK on the Pi. Use
+  three allow-listed GET routes, a dedicated non-admin account and a token
+  from the secrets directory. Verified HTTPS is proposed, pending Jon's
+  choice. Save snapshots and bounded histories on demand.
+- **Why.** The core can enforce the REST method and path boundary. The
+  module gives Muse current states and recorded history without taking
+  actions or calculating verdicts.
+- **Rejected.** Spook actions, HA's MCP server, an add-on or custom
+  integration, a WebSocket transport in v1, and state change, personal
+  log and image endpoints.
+- **Status.** Proposed, pending Jon
