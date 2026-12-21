@@ -81,6 +81,7 @@ class TestDashboardConfig:
         assert config.dashboard.port == 8080
         assert config.dashboard.allowed_hosts == ()
         assert config.dashboard.house_label is None
+        assert config.dashboard.stale_after_hours == 24
 
     def test_explicit_values(self, tmp_path):
         seed.write_test_config(tmp_path, dashboard={
@@ -176,6 +177,49 @@ class TestDashboardConfig:
         assert code == 1
         assert "config_invalid" in err.getvalue()
         assert "housesitter.dashboard.port" in err.getvalue()
+
+    def test_stale_after_hours_explicit(self, tmp_path):
+        seed.write_test_config(
+            tmp_path, dashboard={"stale_after_hours": 12}
+        )
+        assert load_config(
+            registry(), env={"HOME": str(tmp_path)}
+        ).dashboard.stale_after_hours == 12
+
+    def test_stale_after_hours_null_turns_check_off(self, tmp_path):
+        seed.write_test_config(
+            tmp_path, dashboard={"stale_after_hours": None}
+        )
+        assert load_config(
+            registry(), env={"HOME": str(tmp_path)}
+        ).dashboard.stale_after_hours is None
+
+    @pytest.mark.parametrize(
+        "value", [0, -1, True, False, "24", float("nan"), float("inf")]
+    )
+    def test_bad_stale_after_hours_rejected(self, tmp_path, value):
+        seed.write_test_config(
+            tmp_path, dashboard={"stale_after_hours": value}
+        )
+        with pytest.raises(ConfigError) as excinfo:
+            load_config(registry(), env={"HOME": str(tmp_path)})
+        assert (
+            excinfo.value.key
+            == "housesitter.dashboard.stale_after_hours"
+        )
+
+    def test_config_check_validates_stale_after_hours(self, tmp_path):
+        seed.write_test_config(
+            tmp_path, dashboard={"stale_after_hours": 0}
+        )
+        out, err = io.StringIO(), io.StringIO()
+        code = cli_main(
+            ["config-check"], env={"HOME": str(tmp_path)},
+            stdout=out, stderr=err, registry=registry(),
+        )
+        assert code == 1
+        assert "config_invalid" in err.getvalue()
+        assert "housesitter.dashboard.stale_after_hours" in err.getvalue()
 
 
 # -- view states --------------------------------------------------------------

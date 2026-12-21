@@ -345,7 +345,7 @@ class TestReadOnly:
         assert snapshot_tree() == before
 
     def test_source_imports_nothing_that_touches_network(self):
-        for name in ("serve", "dashboard"):
+        for name in ("serve", "dashboard", "status", "activity"):
             path = ROOT / "src" / "housesitter" / "core" / f"{name}.py"
             tree = ast.parse(path.read_text(encoding="utf-8"))
             imported: set = set()
@@ -613,7 +613,7 @@ class TestBuiltWheelPrerequisites:
 
 class TestPackaging:
     EXPECTED_WEB = ("index.html", "eink.html", "dashboard.js", "format.js",
-                    "dashboard.css", "eink.css")
+                    "dashboard.css", "eink.css", "status.css")
 
     def test_wheel_ships_web_files(self, built_wheel):
         import zipfile

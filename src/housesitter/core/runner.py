@@ -27,12 +27,13 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from housesitter import __version__, sdk
+from housesitter.core import activity as _activity
 from housesitter.core import builtins as _builtins
 from housesitter.core import envelope
 from housesitter.core.config import ConfigError, load_config
 from housesitter.core.context import ModuleContext
 from housesitter.core.http import NotAllowed, UpstreamError
-from housesitter.core.store import FileStore, StoreError
+from housesitter.core.store import FileStore, StoreError, data_root
 
 # Params arrive as one JSON object; cap the raw input at 1 MiB.
 MAX_PARAMS_BYTES = 1024 * 1024
@@ -46,6 +47,11 @@ _STRAY_WARNING = (
     "The module wrote {} bytes to stdout or stderr outside its result; "
     "Housesitter discarded them."
 )
+
+# Fixed warning when a collecting run's history write fails. On success
+# it joins the envelope before size fitting; on error it goes to the log
+# stream ahead of the CLI's final error line.
+_HISTORY_WARNING = "Run history could not be written."
 
 _TIMEOUT_REASON = "the command did not finish within its time limit"
 _FAILED_REASON = "the module failed unexpectedly"
@@ -966,6 +972,10 @@ def run_command(
 ) -> Outcome:
     """Run one command and return its outcome (envelope plus exit code).
 
+    Collecting module commands (``Command.collects``) record a start and
+    a finish in the module's run history; core commands and plain reads
+    record nothing. History never fails a collection.
+
     ``log_stream`` defaults to ``sys.stderr``. This module never imports
     the stdio guard, so the default cannot reach the guard's reserved
     real stream: callers running under a guard must pass that stream
@@ -1026,12 +1036,15 @@ def run_command(
                 "config_invalid",
                 f"module {module_id} is not enabled in the config",
             )
-        retention = module_cfg.retention
-        settings: Mapping[str, Any] = module_cfg.settings
-        try:
-            instance: Any = registry.get_module(module_id).cls()
-        except Exception:
-            return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+        if not command.collects:
+            retention = module_cfg.retention
+            settings: Mapping[str, Any] = module_cfg.settings
+            try:
+                instance: Any = registry.get_module(module_id).cls()
+            except Exception:
+                return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+        # Collecting commands set up inside _run_collecting, after the
+        # start is recorded, so setup failures are finished errors too.
     else:
         retention = config.retention
         settings = {}
@@ -1039,303 +1052,420 @@ def run_command(
             registry, config, env_map, commands_dir=commands_dir
         )
 
-    try:
-        params = validate_params(command, parse_raw_params(raw))
-        # The handler receives the live dict and may mutate it (or values
-        # nested inside it). The self-replay guard compares against this deep
-        # copy, taken before the call, so handler mutations cannot hide a
-        # replay. Validated params are JSON values, which ``_copy_json``
-        # copies fully.
-        params_before_handler = _copy_json(params)
-    except sdk.CommandError as exc:
-        return _fail(module_id, exc.code, exc.reason)
-    except RecursionError:
-        # Caller params nested past the recursion limit: validation
-        # (``sdk._has_non_finite`` walks values recursively) or the copy
-        # above. Never echo the value.
-        return _fail(module_id, "bad_params", "params are nested too deeply")
+    def _execute(extra_leading: tuple = (), *, setup: tuple) -> Outcome:
+        """Validate params, run the handler, project, fit, save, envelope.
 
-    try:
-        data_store = FileStore(module_id, env=env_map, retention=retention)
-    except StoreError as exc:
-        return _fail(module_id, exc.code, exc.reason)
-    except Exception:
-        return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-
-    if deadline_override_s is not None:
-        deadline_monotonic = t_start + deadline_override_s
-    else:
-        deadline_monotonic = t_start + command.timeout_ms / 1000 - 3
-
-    try:
-        ctx = ModuleContext(
-            _builtins.CoreModule() if is_core else instance,
-            settings,
-            secrets_dir=config.secrets_dir,
-            deadline_monotonic=deadline_monotonic,
-            now=now,
-            store=data_store,
-            client_factory=client_factory,
-        )
-    except Exception:
-        return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-
-    handler = getattr(instance, command.handler, None)
-    if not callable(handler):
-        return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-
-    logger = logging.getLogger("housesitter")
-    lines: list[str] = []
-    handler_obj = _StderrHandler(stream, lines)
-    logger.addHandler(handler_obj)
-    box: dict[str, Any] = {}
-    try:
-        collected_default = ctx.now()
-
-        def _target() -> None:
-            try:
-                # Bound method: getattr(instance, command.handler)(ctx, params).
-                box["value"] = handler(ctx, params)
-            except BaseException as exc:  # noqa: BLE001 - mapped below
-                box["error"] = exc
-
-        worker = threading.Thread(target=_target, daemon=True)
-        remaining = max(0.0, deadline_monotonic - clock())
-        worker.start()
-        worker.join(remaining)
-        if worker.is_alive():
-            return Outcome(
-                exit_code=1,
-                envelope=envelope.build_error("timeout", _TIMEOUT_REASON),
-                error_module=module_id,
-                error_code="timeout",
-                error_reason=_TIMEOUT_REASON,
-                worker_alive=True,
-                log_lines=lines,
-            )
-        if "error" in box:
-            exc = box["error"]
-            if isinstance(exc, sdk.CommandError):
-                return _fail(module_id, exc.code, exc.reason)
-            if isinstance(exc, UpstreamError):
-                return _fail(module_id, exc.code, exc.message)
-            if isinstance(exc, NotAllowed):
-                return _fail(module_id, "not_allowed", _NOT_ALLOWED_REASON)
-            if isinstance(exc, StoreError):
-                return _fail(module_id, exc.code, exc.reason)
-            return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-        result = box.get("value")
-        if not isinstance(result, sdk.Result):
-            return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-    finally:
-        try:
-            handler_obj.flush()
-        except Exception:
-            pass
-        logger.removeHandler(handler_obj)
-
-    # Stray output discarded by the stdio guard, counted right after the
-    # worker returned: first, so the warning cap can never drop it, and
-    # before size fitting, so it counts in the budget. Writes after the
-    # count is sampled are discarded without a warning (writes between
-    # handler return and the sample are counted).
-    stray_bytes = 0
-    if stray_output is not None:
-        try:
-            stray_bytes = int(stray_output())
-        except Exception:
-            stray_bytes = 0
-        if stray_bytes < 0:
-            stray_bytes = 0
-    stray_first = (
-        [_STRAY_WARNING.format(stray_bytes)] if stray_bytes else []
-    )
-
-    if is_core:
-        schema_name = f"housesitter.{command.name}/{command.schema_version}"
-    else:
-        schema_name = (
-            f"housesitter.{module_id}.{command.name}/{command.schema_version}"
-        )
-    try:
-        prepared = prepare_output(
-            result,
-            command,
-            identifiers=config.identifiers,
-            extra_warnings=ctx.warnings,
-            leading_warnings=stray_first,
-            default_now=collected_default,
-        )
-    except _FieldMismatch as exc:
-        return _fail(module_id, "upstream_unexpected", str(exc))
-    except Exception:
-        return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-    label = prepared.label
-    collected_str = prepared.collected_at
-    warnings = prepared.warnings
-    out_data = prepared.data
-    out_source = prepared.source
-    out_compact = prepared.compact
-    clean_data = prepared.full_data
-    clean_source = prepared.full_source
-
-    module_version = __version__ if is_core else instance.version
-    # Fit against a stand-in saved id of exactly the real id's length:
-    # store ids are ``<kind>_YYYYMMDDTHHMMSSZ_xxxx`` (ASCII), so the
-    # measured size is identical. The fit decides before anything is
-    # saved, so projection and fitting failures leave no saved file.
-    standin_id = (
-        f"{result.save}_00000000T000000Z_0000"
-        if result.save is not None
-        else None
-    )
-    fixed = {
-        "schema": schema_name,
-        "module": module_id,
-        "module_version": module_version,
-        "housesitter_version": __version__,
-        "collected_at": collected_str,
-        "source": out_source,
-        "warnings": warnings,
-        "saved": standin_id,
-        "label": label,
-    }
-
-    def fit_once(active: dict) -> tuple:
-        """Fit projected data to the budget: full, compact, then paging.
-
-        Returns ``(data, truncated, more)``. Raises
-        :class:`_PagingNotFetchable`, :class:`_NoProgress`,
-        :class:`_RepeatPage`, :class:`_TooBigPaging`, :class:`_TooBig`,
-        or :class:`_EnvelopeNotJson`.
+        One wrapper (``_run_collecting``) calls this for collecting
+        commands so history recording covers every return path below.
+        ``extra_leading`` warnings join the size budget before fitting,
+        and ``setup`` is the ``(retention, settings, instance)`` triple
+        the caller prepared (after the start, for collecting runs).
         """
-        candidate = envelope.build_ok(
-            data=out_data, truncated=False, more=None, **active
-        )
-        if _envelope_fits(candidate):
-            return out_data, False, None
-        if out_compact is not None and out_compact is not _ABSENT:
-            candidate = envelope.build_ok(
-                data=out_compact, truncated=False, more=None, **active
-            )
-            if _envelope_fits(candidate):
-                return out_compact, False, None
-            working = out_compact
-        else:
-            working = out_data
-        if result.paging is None:
-            raise _TooBig
-        # The self-replay guard does not apply when the result is
-        # saved: ``more`` names the newly saved id, which cannot equal
-        # the id of any existing file (the link never overwrites), so
-        # the follow-up is a different call and is itself checked when
-        # it runs. The start-entry zero-progress check still applies.
-        guard_command = None if result.save is not None else full_name
-        guard_params = (
-            None if result.save is not None else params_before_handler
-        )
-        truncated = _truncate(
-            working, result.paging, active["saved"], module_id, active,
-            registry=registry, is_core=is_core,
-            current_command=guard_command,
-            current_params=guard_params,
-        )
-        if truncated is None:
-            # No declared paging list is present as a list.
-            raise _TooBig
-        final_data, more = truncated
-        final = envelope.build_ok(
-            data=final_data, truncated=True, more=more, **active
-        )
-        if not _envelope_fits(final):  # pragma: no cover - search guarantees fit
-            raise _TooBig
-        return final_data, True, more
+        retention, settings, instance = setup
 
-    def fit_failure(exc: Exception) -> Outcome:
-        """Map a fitting failure to its stable error (ARCHITECTURE §5)."""
-        if isinstance(exc, _PagingNotFetchable):
-            reason = _PAGING_REASON
-        elif isinstance(exc, _RepeatPage):
-            reason = _REPEAT_REASON
-        elif isinstance(exc, _NoProgress):
-            reason = (
-                f"one item in {exc.section} is larger than the output limit"
-            )
-        elif isinstance(exc, _TooBigPaging):
-            reason = (
-                "the result is too large even with paging: "
-                f"the part that cannot be paged is {exc.size} bytes; "
-                f"the output limit is {envelope.BUDGET_BYTES} bytes"
-            )
-        else:
-            reason = _TOO_BIG_REASON
-        return _fail(module_id, "upstream_unexpected", reason)
-
-    try:
-        final_data, is_truncated, more = fit_once(fixed)
-    except (
-        _PagingNotFetchable, _NoProgress, _RepeatPage, _TooBigPaging,
-        _TooBig,
-    ) as exc:
-        return fit_failure(exc)
-    except _EnvelopeNotJson:
-        return _fail(
-            module_id, "upstream_unexpected", "the result is not valid JSON"
-        )
-
-    if result.save is not None:
-        # Only now, after every check passed, save the sanitised full
-        # result from before projection (with identifiers and undeclared
-        # keys), then re-run the fit with the real id. The real id has
-        # the stand-in's length, so the fit decides the same way.
-        obj = {
-            "schema": schema_name,
-            "module": module_id,
-            "module_version": (
-                __version__ if is_core else instance.version
-            ),
-            "housesitter_version": __version__,
-            "collected_at": collected_str,
-            "label": label,
-            "source": clean_source,
-            "data": clean_data,
-            "warnings": warnings,
-        }
         try:
-            saved_id = data_store.save(result.save, obj, label)
+            params = validate_params(command, parse_raw_params(raw))
+            # The handler receives the live dict and may mutate it (or values
+            # nested inside it). The self-replay guard compares against this deep
+            # copy, taken before the call, so handler mutations cannot hide a
+            # replay. Validated params are JSON values, which ``_copy_json``
+            # copies fully.
+            params_before_handler = _copy_json(params)
+        except sdk.CommandError as exc:
+            return _fail(module_id, exc.code, exc.reason)
+        except RecursionError:
+            # Caller params nested past the recursion limit: validation
+            # (``sdk._has_non_finite`` walks values recursively) or the copy
+            # above. Never echo the value.
+            return _fail(module_id, "bad_params", "params are nested too deeply")
+
+        try:
+            data_store = FileStore(module_id, env=env_map, retention=retention)
         except StoreError as exc:
             return _fail(module_id, exc.code, exc.reason)
         except Exception:
             return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-        fixed = {**fixed, "saved": saved_id}
+
+        if deadline_override_s is not None:
+            deadline_monotonic = t_start + deadline_override_s
+        else:
+            deadline_monotonic = t_start + command.timeout_ms / 1000 - 3
+
+        try:
+            ctx = ModuleContext(
+                _builtins.CoreModule() if is_core else instance,
+                settings,
+                secrets_dir=config.secrets_dir,
+                deadline_monotonic=deadline_monotonic,
+                now=now,
+                store=data_store,
+                client_factory=client_factory,
+            )
+        except Exception:
+            return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+
+        handler = getattr(instance, command.handler, None)
+        if not callable(handler):
+            return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+
+        logger = logging.getLogger("housesitter")
+        lines: list[str] = []
+        handler_obj = _StderrHandler(stream, lines)
+        logger.addHandler(handler_obj)
+        box: dict[str, Any] = {}
+        try:
+            collected_default = ctx.now()
+
+            def _target() -> None:
+                try:
+                    # Bound method: getattr(instance, command.handler)(ctx, params).
+                    box["value"] = handler(ctx, params)
+                except BaseException as exc:  # noqa: BLE001 - mapped below
+                    box["error"] = exc
+
+            worker = threading.Thread(target=_target, daemon=True)
+            remaining = max(0.0, deadline_monotonic - clock())
+            worker.start()
+            worker.join(remaining)
+            if worker.is_alive():
+                return Outcome(
+                    exit_code=1,
+                    envelope=envelope.build_error("timeout", _TIMEOUT_REASON),
+                    error_module=module_id,
+                    error_code="timeout",
+                    error_reason=_TIMEOUT_REASON,
+                    worker_alive=True,
+                    log_lines=lines,
+                )
+            if "error" in box:
+                exc = box["error"]
+                if isinstance(exc, sdk.CommandError):
+                    return _fail(module_id, exc.code, exc.reason)
+                if isinstance(exc, UpstreamError):
+                    return _fail(module_id, exc.code, exc.message)
+                if isinstance(exc, NotAllowed):
+                    return _fail(module_id, "not_allowed", _NOT_ALLOWED_REASON)
+                if isinstance(exc, StoreError):
+                    return _fail(module_id, exc.code, exc.reason)
+                return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+            result = box.get("value")
+            if not isinstance(result, sdk.Result):
+                return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+        finally:
+            try:
+                handler_obj.flush()
+            except Exception:
+                pass
+            logger.removeHandler(handler_obj)
+
+        # Stray output discarded by the stdio guard, counted right after the
+        # worker returned: first, so the warning cap can never drop it, and
+        # before size fitting, so it counts in the budget. Writes after the
+        # count is sampled are discarded without a warning (writes between
+        # handler return and the sample are counted).
+        stray_bytes = 0
+        if stray_output is not None:
+            try:
+                stray_bytes = int(stray_output())
+            except Exception:
+                stray_bytes = 0
+            if stray_bytes < 0:
+                stray_bytes = 0
+        stray_first = (
+            [_STRAY_WARNING.format(stray_bytes)] if stray_bytes else []
+        )
+
+        if is_core:
+            schema_name = f"housesitter.{command.name}/{command.schema_version}"
+        else:
+            schema_name = (
+                f"housesitter.{module_id}.{command.name}/{command.schema_version}"
+            )
+        try:
+            prepared = prepare_output(
+                result,
+                command,
+                identifiers=config.identifiers,
+                extra_warnings=ctx.warnings,
+                leading_warnings=[*stray_first, *extra_leading],
+                default_now=collected_default,
+            )
+        except _FieldMismatch as exc:
+            return _fail(module_id, "upstream_unexpected", str(exc))
+        except Exception:
+            return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+        label = prepared.label
+        collected_str = prepared.collected_at
+        warnings = prepared.warnings
+        out_data = prepared.data
+        out_source = prepared.source
+        out_compact = prepared.compact
+        clean_data = prepared.full_data
+        clean_source = prepared.full_source
+
+        module_version = __version__ if is_core else instance.version
+        # Fit against a stand-in saved id of exactly the real id's length:
+        # store ids are ``<kind>_YYYYMMDDTHHMMSSZ_xxxx`` (ASCII), so the
+        # measured size is identical. The fit decides before anything is
+        # saved, so projection and fitting failures leave no saved file.
+        standin_id = (
+            f"{result.save}_00000000T000000Z_0000"
+            if result.save is not None
+            else None
+        )
+        fixed = {
+            "schema": schema_name,
+            "module": module_id,
+            "module_version": module_version,
+            "housesitter_version": __version__,
+            "collected_at": collected_str,
+            "source": out_source,
+            "warnings": warnings,
+            "saved": standin_id,
+            "label": label,
+        }
+
+        def fit_once(active: dict) -> tuple:
+            """Fit projected data to the budget: full, compact, then paging.
+
+            Returns ``(data, truncated, more)``. Raises
+            :class:`_PagingNotFetchable`, :class:`_NoProgress`,
+            :class:`_RepeatPage`, :class:`_TooBigPaging`, :class:`_TooBig`,
+            or :class:`_EnvelopeNotJson`.
+            """
+            candidate = envelope.build_ok(
+                data=out_data, truncated=False, more=None, **active
+            )
+            if _envelope_fits(candidate):
+                return out_data, False, None
+            if out_compact is not None and out_compact is not _ABSENT:
+                candidate = envelope.build_ok(
+                    data=out_compact, truncated=False, more=None, **active
+                )
+                if _envelope_fits(candidate):
+                    return out_compact, False, None
+                working = out_compact
+            else:
+                working = out_data
+            if result.paging is None:
+                raise _TooBig
+            # The self-replay guard does not apply when the result is
+            # saved: ``more`` names the newly saved id, which cannot equal
+            # the id of any existing file (the link never overwrites), so
+            # the follow-up is a different call and is itself checked when
+            # it runs. The start-entry zero-progress check still applies.
+            guard_command = None if result.save is not None else full_name
+            guard_params = (
+                None if result.save is not None else params_before_handler
+            )
+            truncated = _truncate(
+                working, result.paging, active["saved"], module_id, active,
+                registry=registry, is_core=is_core,
+                current_command=guard_command,
+                current_params=guard_params,
+            )
+            if truncated is None:
+                # No declared paging list is present as a list.
+                raise _TooBig
+            final_data, more = truncated
+            final = envelope.build_ok(
+                data=final_data, truncated=True, more=more, **active
+            )
+            if not _envelope_fits(final):  # pragma: no cover - search guarantees fit
+                raise _TooBig
+            return final_data, True, more
+
+        def fit_failure(exc: Exception) -> Outcome:
+            """Map a fitting failure to its stable error (ARCHITECTURE §5)."""
+            if isinstance(exc, _PagingNotFetchable):
+                reason = _PAGING_REASON
+            elif isinstance(exc, _RepeatPage):
+                reason = _REPEAT_REASON
+            elif isinstance(exc, _NoProgress):
+                reason = (
+                    f"one item in {exc.section} is larger than the output limit"
+                )
+            elif isinstance(exc, _TooBigPaging):
+                reason = (
+                    "the result is too large even with paging: "
+                    f"the part that cannot be paged is {exc.size} bytes; "
+                    f"the output limit is {envelope.BUDGET_BYTES} bytes"
+                )
+            else:
+                reason = _TOO_BIG_REASON
+            return _fail(module_id, "upstream_unexpected", reason)
+
         try:
             final_data, is_truncated, more = fit_once(fixed)
         except (
             _PagingNotFetchable, _NoProgress, _RepeatPage, _TooBigPaging,
-            _TooBig
-        ) as exc:  # pragma: no cover - same sizes decide the same fit
+            _TooBig,
+        ) as exc:
             return fit_failure(exc)
         except _EnvelopeNotJson:
             return _fail(
-                module_id, "upstream_unexpected",
-                "the result is not valid JSON",
+                module_id, "upstream_unexpected", "the result is not valid JSON"
             )
 
-    try:
-        final = envelope.build_ok(
-            data=final_data, truncated=is_truncated, more=more, **fixed
+        if result.save is not None:
+            # Only now, after every check passed, save the sanitised full
+            # result from before projection (with identifiers and undeclared
+            # keys), then re-run the fit with the real id. The real id has
+            # the stand-in's length, so the fit decides the same way.
+            obj = {
+                "schema": schema_name,
+                "module": module_id,
+                "module_version": (
+                    __version__ if is_core else instance.version
+                ),
+                "housesitter_version": __version__,
+                "collected_at": collected_str,
+                "label": label,
+                "source": clean_source,
+                "data": clean_data,
+                "warnings": warnings,
+            }
+            try:
+                saved_id = data_store.save(result.save, obj, label)
+            except StoreError as exc:
+                return _fail(module_id, exc.code, exc.reason)
+            except Exception:
+                return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+            fixed = {**fixed, "saved": saved_id}
+            try:
+                final_data, is_truncated, more = fit_once(fixed)
+            except (
+                _PagingNotFetchable, _NoProgress, _RepeatPage, _TooBigPaging,
+                _TooBig
+            ) as exc:  # pragma: no cover - same sizes decide the same fit
+                return fit_failure(exc)
+            except _EnvelopeNotJson:
+                return _fail(
+                    module_id, "upstream_unexpected",
+                    "the result is not valid JSON",
+                )
+
+        try:
+            final = envelope.build_ok(
+                data=final_data, truncated=is_truncated, more=more, **fixed
+            )
+            fits = _envelope_fits(final)
+        except _EnvelopeNotJson:
+            return _fail(
+                module_id, "upstream_unexpected", "the result is not valid JSON"
+            )
+        if not fits:  # pragma: no cover - fit_once already verified the size
+            return _fail(module_id, "upstream_unexpected", _TOO_BIG_REASON)
+        return Outcome(
+            exit_code=0, envelope=final, log_lines=lines,
+            stray_bytes=stray_bytes,
         )
-        fits = _envelope_fits(final)
-    except _EnvelopeNotJson:
-        return _fail(
-            module_id, "upstream_unexpected", "the result is not valid JSON"
+    def _run_collecting() -> Outcome:
+        """Record one collecting run's start and finish around _execute.
+
+        The start is recorded now that the command resolved and its
+        module is enabled, before parameter validation and before
+        module setup; the finish carries this call's final outcome on
+        every path after that, including a failing instantiation.
+        History never fails a collection: a failed start only warns.
+        """
+        try:
+            history_dir = data_root(env_map) / module_id
+        except Exception:
+            history_dir = None
+
+        def _history_now() -> datetime:
+            try:
+                value = now() if now is not None else datetime.now(timezone.utc)
+                if value.tzinfo is None or value.utcoffset() is None:
+                    raise ValueError("history clock must be timezone-aware")
+                return value.astimezone(timezone.utc)
+            except Exception:
+                return datetime.now(timezone.utc)
+
+        run_id = _activity.new_run_id()
+        start_ok = False
+        if history_dir is not None:
+            start_ok = _activity.record_start(
+                history_dir,
+                run_id=run_id,
+                command=full_name,
+                started_at=_history_now(),
+                timeout_ms=command.timeout_ms,
+            )
+        try:
+            setup = (
+                module_cfg.retention,
+                module_cfg.settings,
+                registry.get_module(module_id).cls(),
+            )
+        except Exception:
+            outcome = _fail(module_id, "upstream_unexpected", _FAILED_REASON)
+            if history_dir is not None:
+                try:
+                    _activity.record_finish(
+                        history_dir,
+                        run_id=run_id,
+                        finished_at=_history_now(),
+                        outcome="error",
+                        error_code=outcome.error_code,
+                    )
+                except Exception:
+                    pass
+            if not start_ok:
+                try:
+                    stream.write(_HISTORY_WARNING + "\n")
+                    stream.flush()
+                except Exception:
+                    pass
+            return outcome
+        outcome = _execute(
+            () if start_ok else (_HISTORY_WARNING,), setup=setup
         )
-    if not fits:  # pragma: no cover - fit_once already verified the size
-        return _fail(module_id, "upstream_unexpected", _TOO_BIG_REASON)
-    return Outcome(
-        exit_code=0, envelope=final, log_lines=lines,
-        stray_bytes=stray_bytes,
-    )
+        if history_dir is not None:
+            try:
+                finished = _history_now()
+                if outcome.exit_code == 0:
+                    try:
+                        size: int | None = len(
+                            envelope.serialize(outcome.envelope).encode("utf-8")
+                        )
+                    except Exception:
+                        size = None
+                    _activity.record_finish(
+                        history_dir,
+                        run_id=run_id,
+                        finished_at=finished,
+                        outcome="ok",
+                        saved=outcome.envelope.get("saved"),
+                        returned_bytes=size,
+                        truncated=outcome.envelope.get("truncated"),
+                    )
+                else:
+                    _activity.record_finish(
+                        history_dir,
+                        run_id=run_id,
+                        finished_at=finished,
+                        outcome="error",
+                        error_code=outcome.error_code,
+                    )
+            except Exception:
+                pass
+        if not start_ok and outcome.exit_code != 0:
+            # The success path already carries this warning in its
+            # envelope; on error it goes to the log stream now, ahead of
+            # the CLI's final error line.
+            try:
+                stream.write(_HISTORY_WARNING + "\n")
+                stream.flush()
+            except Exception:
+                pass
+        return outcome
+
+    if not is_core and command.collects:
+        return _run_collecting()
+    return _execute(setup=(retention, settings, instance))
+
 
 
 def format_error_line(outcome: Outcome) -> str:

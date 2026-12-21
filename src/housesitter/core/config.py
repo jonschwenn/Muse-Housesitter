@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import re
 from collections.abc import Mapping
@@ -111,7 +112,9 @@ def _check_retention(value: Any, key: str) -> int:
 
 # Dashboard server settings (docs/DASHBOARD.md §5). All optional; the
 # defaults bind the read-only server to loopback only.
-_DASHBOARD_KEYS = frozenset({"bind", "port", "allowed_hosts", "house_label"})
+_DASHBOARD_KEYS = frozenset(
+    {"bind", "port", "allowed_hosts", "house_label", "stale_after_hours"}
+)
 
 # A strict hostname: labels of letters, digits, and hyphens, dots between
 # them, no leading or trailing hyphen or dot, at most 253 characters.
@@ -128,12 +131,14 @@ _MAX_HOUSE_LABEL_LEN = 64
 @dataclass(frozen=True)
 class DashboardConfig:
     """The ``housesitter.dashboard`` section: bind, port, Host allow-list,
-    and the owner-chosen house label shown on the dashboard."""
+    the owner-chosen house label shown on the dashboard, and the stale-data
+    threshold in hours (None turns that check off)."""
 
     bind: str = "127.0.0.1"
     port: int = 8080
     allowed_hosts: tuple = ()
     house_label: str | None = None
+    stale_after_hours: float | None = 24
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -203,11 +208,27 @@ def _validate_dashboard(section: Any, key: str = "housesitter.dashboard",
             f"{key}.house_label",
             "house_label must be a string of at most 64 characters",
         )
+    stale_after_hours = section.get("stale_after_hours", 24)
+    if stale_after_hours is None:
+        stale: float | None = None
+    elif (
+        isinstance(stale_after_hours, bool)
+        or not isinstance(stale_after_hours, (int, float))
+        or not math.isfinite(stale_after_hours)
+        or not stale_after_hours > 0
+    ):
+        raise ConfigError(
+            f"{key}.stale_after_hours",
+            "stale_after_hours must be a number of hours above 0, or null",
+        )
+    else:
+        stale = float(stale_after_hours)
     return DashboardConfig(
         bind=bind,
         port=port,
         allowed_hosts=tuple(entry.lower() for entry in allowed),
         house_label=house_label,
+        stale_after_hours=stale,
     )
 
 
