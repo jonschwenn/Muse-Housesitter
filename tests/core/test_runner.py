@@ -2188,6 +2188,306 @@ class TestFitBeforeSave:
         assert stored_files(tmp_path) == []
 
 
+def _deep_list(depth, leaf=0):
+    """A list nested ``depth`` levels deep, built iteratively."""
+    value = leaf
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+def _deep_dict(depth, leaf=0):
+    """A dict nested ``depth`` levels deep, built iteratively."""
+    value = leaf
+    for _ in range(depth):
+        value = {"k": value}
+    return value
+
+
+class TestDeepNesting:
+    """Values nested past the recursion limit fail cleanly (issue #75).
+
+    ``run_command`` must return an error ``Outcome``, never let
+    ``RecursionError`` escape: module-written ``Paging.params`` become
+    ``upstream_unexpected`` ("the result is not valid JSON"), and
+    caller-supplied params become ``bad_params`` ("params are nested
+    too deeply") without running the handler. Recursion limits differ
+    between Python versions, so only depth 200,000 pins the failure;
+    at borderline depths the tests pin only that an ``Outcome`` comes
+    back and nothing is half-saved.
+    """
+
+    GET_COMMAND = sdk.Command(
+        name="get",
+        handler="get",
+        description="Page demo readings.",
+        optional={
+            "section": sdk.Param("string", "Which list to continue."),
+            "offset": sdk.Param("integer", "Where to continue."),
+            "id": sdk.Param("string", "Saved result id."),
+            "deep_list": sdk.Param("array", "Nested list to replay."),
+            "deep_dict": sdk.Param("object", "Nested object to replay."),
+        },
+        fields=(
+            sdk.Field("data.items[]", "integer"),
+            sdk.Field("data.note", "string", nullable=True),
+        ),
+    )
+
+    def make_module(self, data, paging, save):
+        def handler(self, ctx, params):
+            return sdk.Result(data=data, paging=paging, save=save)
+
+        return type(
+            "DeepModule", (sdk.Module,),
+            {
+                "id": "demo_sensor", "title": "Demo", "version": "0.1.0",
+                "config": {}, "http_allow": (),
+                "commands": (self.GET_COMMAND,),
+                "get": handler,
+            },
+        )
+
+    def run_paged(self, tmp_path, deep, save):
+        module_cls = self.make_module(
+            {"items": list(range(30000)), "note": "n"},
+            sdk.Paging(
+                command="get", lists=("items",),
+                params={
+                    "id": "x",
+                    "deep_list" if isinstance(deep, list) else "deep_dict": deep,
+                },
+            ),
+            save,
+        )
+        return run(module_cls, "housesitter.demo_sensor.get", {}, tmp_path)
+
+    def make_truncating_module(self):
+        """30,000 integers with shallow paging params, unsaved.
+
+        Truncation reaches the self-replay check (the guard only
+        applies to unsaved results), and the replay params validate,
+        so a forced RecursionError in the check is the only failure.
+        """
+        return self.make_module(
+            {"items": list(range(30000)), "note": "n"},
+            sdk.Paging(command="get", lists=("items",), params={"id": "x"}),
+            save=None,
+        )
+
+    @pytest.mark.parametrize("shape", ["list", "dict"])
+    @pytest.mark.parametrize("save", [None, "snapshot"])
+    def test_deeply_nested_paging_params_fail_cleanly(
+        self, tmp_path, shape, save
+    ):
+        # Depth 200,000 is past the recursion limit on every supported
+        # Python, so the clean error is pinned, not just no-crash.
+        if shape == "list":
+            deep = _deep_list(200000)
+        else:
+            deep = _deep_dict(200000)
+        outcome, _ = self.run_paged(tmp_path, deep, save)
+        failed(outcome, "upstream_unexpected")
+        assert outcome.error_reason == "the result is not valid JSON"
+        assert stored_files(tmp_path) == []
+
+    @pytest.mark.parametrize("depth", [1200, 5000])
+    @pytest.mark.parametrize("shape", ["list", "dict"])
+    @pytest.mark.parametrize("save", [None, "snapshot"])
+    def test_borderline_paging_params_never_raise(
+        self, tmp_path, depth, shape, save
+    ):
+        # Newer Pythons may legitimately serialise these depths, so this
+        # pins only that an Outcome comes back: exit 0 with a page, or
+        # the clean error with nothing saved.
+        if shape == "list":
+            deep = _deep_list(depth)
+        else:
+            deep = _deep_dict(depth)
+        outcome, _ = self.run_paged(tmp_path, deep, save)
+        assert outcome.exit_code in (0, 1)
+        if outcome.exit_code == 1:
+            failed(outcome, "upstream_unexpected")
+            assert outcome.error_reason == "the result is not valid JSON"
+            assert stored_files(tmp_path) == []
+        else:
+            assert outcome.envelope["ok"] is True
+            assert outcome.envelope["truncated"] is True
+
+    @pytest.mark.parametrize("shape", ["list", "dict"])
+    @pytest.mark.parametrize("save", [None, "snapshot"])
+    def test_shallow_paging_params_still_page(self, tmp_path, shape, save):
+        # Depth 200 stays servable on every supported Python.
+        if shape == "list":
+            deep = _deep_list(200)
+        else:
+            deep = _deep_dict(200)
+        outcome, _ = self.run_paged(tmp_path, deep, save)
+        assert outcome.exit_code == 0
+        assert outcome.envelope["truncated"] is True
+        # The follow-up call Muse would make is accepted as well.
+        accepted = runner.validate_params(
+            self.GET_COMMAND, outcome.envelope["more"]["params"]
+        )
+        assert accepted["section"] == "items"
+
+    def test_replay_check_fails_cleanly_without_mocks(self, tmp_path):
+        # At the default recursion limit, some depths serialise but
+        # overflow in the replay check's param validation. Which depths
+        # depends on the Python version and the stack, so this walks
+        # across them: each gives a page or the clean error, never an
+        # exception. The mocked tests below pin each handler exactly.
+        for depth in range(200, 1001, 100):
+            outcome, _ = self.run_paged(tmp_path, _deep_list(depth), None)
+            if outcome.exit_code == 0:
+                assert outcome.envelope["truncated"] is True
+                continue
+            failed(outcome, "upstream_unexpected")
+            assert outcome.error_reason == "the result is not valid JSON"
+        assert stored_files(tmp_path) == []
+
+    def check_caller_too_deep(self, tmp_path, raw):
+        """Run probe params that must fail before the handler runs."""
+        calls = []
+
+        def handler(self, ctx, params):
+            calls.append(params)
+            return echo_handler(self, ctx, params)
+
+        outcome, stderr_text = run(
+            make_probe_module(handler),
+            "housesitter.demo_sensor.probe", raw, tmp_path,
+        )
+        failed(outcome, "bad_params")
+        assert outcome.error_reason == "params are nested too deeply"
+        assert calls == []
+        dumped = json.dumps(outcome.envelope, ensure_ascii=False)
+        assert "nest-marker-1" not in dumped
+        assert "nest-marker-1" not in stderr_text
+
+    @pytest.mark.parametrize("as_bytes", [False, True])
+    def test_deeply_nested_caller_params_text_fail_cleanly(
+        self, tmp_path, as_bytes
+    ):
+        # 200,000 levels is past the JSON decoder's limit on every
+        # supported Python. The handler must not run, and the reason
+        # names the problem without echoing the value.
+        raw = (
+            '{"count": 1, "tags": '
+            + "[" * 200000 + '"nest-marker-1"' + "]" * 200000 + "}"
+        )
+        if as_bytes:
+            raw = raw.encode("utf-8")
+        self.check_caller_too_deep(tmp_path, raw)
+
+    @pytest.mark.parametrize("shape", ["list", "dict"])
+    def test_deeply_nested_caller_params_dict_fail_cleanly(
+        self, tmp_path, shape
+    ):
+        # A dict passed directly skips the decoder but still blows up
+        # in validation (sdk._has_non_finite walks values recursively)
+        # or the pre-handler copy.
+        if shape == "list":
+            raw = {"count": 1, "tags": _deep_list(200000, "nest-marker-1")}
+        else:
+            raw = {"count": 1, "opts": _deep_dict(200000, "nest-marker-1")}
+        self.check_caller_too_deep(tmp_path, raw)
+
+    def test_self_referencing_caller_params_fail_cleanly(self, tmp_path):
+        # Circular, not merely deep: no depth limit can save this, so it
+        # pins the RecursionError mapping itself. The handler must not run.
+        cyclic: list = []
+        cyclic.append(cyclic)
+        calls = []
+
+        def handler(self, ctx, params):
+            calls.append(params)
+            return echo_handler(self, ctx, params)
+
+        outcome, _ = run(
+            make_probe_module(handler),
+            "housesitter.demo_sensor.probe",
+            {"count": 1, "tags": cyclic}, tmp_path,
+        )
+        failed(outcome, "bad_params")
+        assert outcome.error_reason == "params are nested too deeply"
+        assert calls == []
+
+    def test_moderately_nested_caller_params_still_work(self, tmp_path):
+        outcome, _ = run(
+            make_probe_module(), "housesitter.demo_sensor.probe",
+            {"count": 1, "tags": _deep_list(200)}, tmp_path,
+        )
+        assert outcome.exit_code == 0
+        assert echo_data(outcome)["count"] == 1
+
+    def test_replay_wire_recursion_fails_cleanly(self, tmp_path, monkeypatch):
+        # The self-replay check (the D39 endless-paging guard) must map
+        # RecursionError to the same clean error as unserialisable
+        # paging params: returning False would silently switch the guard
+        # off. The size fit serialises the same params first, so no input
+        # overflows here alone on every Python: force it with a mock.
+        def boom(value):
+            raise RecursionError("forced for the replay check")
+
+        monkeypatch.setattr(runner, "_normalise_json_keys", boom)
+        outcome, _ = run(
+            self.make_truncating_module(),
+            "housesitter.demo_sensor.get", {}, tmp_path,
+        )
+        failed(outcome, "upstream_unexpected")
+        assert outcome.error_reason == "the result is not valid JSON"
+        assert stored_files(tmp_path) == []
+
+    def test_replay_validation_recursion_fails_cleanly(
+        self, tmp_path, monkeypatch
+    ):
+        # Same as above, but the RecursionError comes from validating
+        # the replay params (sdk._has_non_finite walks them
+        # recursively). Replay params always carry section/offset; the
+        # caller's params here do not, so only the replay call raises.
+        real_validate = runner.validate_params
+
+        def validate_replay(command, raw):
+            if "section" in raw:
+                raise RecursionError("forced for the replay check")
+            return real_validate(command, raw)
+
+        monkeypatch.setattr(runner, "validate_params", validate_replay)
+        outcome, _ = run(
+            self.make_truncating_module(),
+            "housesitter.demo_sensor.get", {}, tmp_path,
+        )
+        failed(outcome, "upstream_unexpected")
+        assert outcome.error_reason == "the result is not valid JSON"
+        assert stored_files(tmp_path) == []
+
+    def test_replay_comparison_recursion_fails_cleanly(
+        self, tmp_path, monkeypatch
+    ):
+        # Same as above, but wire normalisation and validation succeed
+        # and the RecursionError comes from the canonical-JSON
+        # comparison: only the first normalisation (the wire side) runs
+        # for real.
+        real_normalise = runner._normalise_json_keys
+        state = {"calls": 0}
+
+        def normalise_once(value):
+            state["calls"] += 1
+            if state["calls"] > 1:
+                raise RecursionError("forced for the replay check")
+            return real_normalise(value)
+
+        monkeypatch.setattr(runner, "_normalise_json_keys", normalise_once)
+        outcome, _ = run(
+            self.make_truncating_module(),
+            "housesitter.demo_sensor.get", {}, tmp_path,
+        )
+        failed(outcome, "upstream_unexpected")
+        assert outcome.error_reason == "the result is not valid JSON"
+        assert stored_files(tmp_path) == []
+
+
 class TestSelfReplayingMore:
     """A ``more`` equal to the call that produced it must fail, not loop.
 
