@@ -36,7 +36,7 @@ scenarios on both trees. A report build failure fails `evidence` and
 `ci-ok`. The report flags head exits that differ from `"expect_exit"`
 (default 0). [`tests/test_pr_evidence.py`](../tests/test_pr_evidence.py) fails on them.
 
-The table shows each scenario's status (including added and removed),
+The table shows each scenario's status (including new and removed),
 exit codes and raw stdout size as the Muse SDK measures it. For a stepped
 scenario, the size is the largest single call. Changed scenarios show a
 diff with collapsible full copies when space allows. Command output is
@@ -48,6 +48,8 @@ bytes. It drops full before and after copies from the largest sections
 first, keeping their diffs. If needed, it then drops whole scenario
 sections from the end. The omission notice points to `results.json` in the
 artifact.
+If the header and summary table alone exceed the cap, the job fails without
+a report and still uploads `results.json`.
 
 ### The fixture house
 
@@ -69,8 +71,11 @@ artifact.
   accidentally finding real setup files. PR code can read absolute paths.
 - The evidence run makes one throwaway certificate with `openssl`. A
   missing tool or a fake that cannot start is shown as a skip naming the
-  side and reason. A missing `openssl` fails the run when
-  `HOUSESITTER_REQUIRE_TEST_TOOLS=1`.
+  side and reason. With `HOUSESITTER_REQUIRE_TEST_TOOLS=1`, as in CI, any
+  such skip fails the run.
+- Scenario IDs are unique and use letters, digits, `_`, `.` and `-`, up to
+  64 characters. Titles are one line of at most 200. Anything else fails
+  the run.
 - In a fake scenario, `"steps"` shares one home across CLI calls.
   `$saved_id(N)`, `$more_command(N)` and `$more_params(N)` replay values
   from an earlier envelope, counting from zero. The report shows each
