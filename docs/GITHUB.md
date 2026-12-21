@@ -28,8 +28,7 @@ after the PR. Merged branches clean themselves up.
    - If your page offers "Require actions to be pinned to a full-length
      commit SHA", check it.
    - **Why:** CI uses only GitHub's own actions (`checkout`,
-     `setup-python`, `upload-artifact`, `download-artifact`). Nothing from
-     the marketplace can run.
+     `setup-python`, `upload-artifact`), pinned to full commit SHAs.
 2. **Fork pull request workflows from outside collaborators:** "Require
    approval for all external contributors".
    - **Why:** a stranger's PR can't run code in your Actions until you
@@ -37,20 +36,15 @@ after the PR. Merged branches clean themselves up.
 3. **Workflow permissions:** "Read repository contents and packages
    permissions". **Uncheck** "Allow GitHub Actions to create and approve pull
    requests".
-   - **Why:** workflows get a read-only token by default. The jobs that
-     need more ask for exactly that in the workflow file
-     (`evidence-publish.yml`: `actions: read` wherever it fetches
-     artifacts, `contents: write` only on the push job,
-     `pull-requests: write` only on the comment job; `ci-guard.yml`:
-     `contents: read` and `pull-requests: read`).
-     The publisher's `build` job uses its existing `actions: read` to
-     download the test-results artifacts and read job conclusions from the
-     API; no permission was widened.
+   - **Why:** both workflows use read-only tokens. `ci.yml` requests
+     `contents: read`. `ci-guard.yml` requests `contents: read` and
+     `pull-requests: read`.
 
-The publisher checks freshness, serialises comment writes per PR, and posts
-fixed notices for artifact refusals or publish failures without adding
-permissions; see [REVIEW.md, "Evidence"](REVIEW.md#evidence-before-and-after-every-pr)
-for the checks, ordering rules and accepted pending-job limit (D34).
+Find the fixture-house report in the CI run's `evidence` job summary and
+download the full scenario text from its `evidence` artifact. Old PR
+comments still load their images from the orphan `pr-evidence` branch.
+CI has stopped writing to that branch. Jon will decide separately whether
+to delete it. See [REVIEW.md, "Evidence"](REVIEW.md#evidence-before-and-after-every-pr).
 
 Click **Save** in each section.
 
@@ -116,8 +110,9 @@ source of truth. Importing the file again would apply it too, but GitHub
 creates a second ruleset when you import, so edit the existing one instead.
 
 **Why only `ci-ok` (plus `ci-guard`):** `ci-ok` is a final job that
-passes only when every other CI job passed. If the Python versions in the
-test matrix change later, the ruleset doesn't need editing. `ci-guard` is
+passes when `test` and `evidence` pass or are skipped as intended. If the
+Python versions in the test matrix change, the ruleset doesn't need
+editing. `ci-guard` is
 the guard workflow's single job. Its path guard passes when the PR touches
 no protected path, or its head branch is in this repository and its author
 has write, maintain, or admin permission. Fork PRs touching protected paths
@@ -126,8 +121,6 @@ Main's `scripts/hygiene_scan.py` also scans the PR head tree's files as data
 through git plumbing, without checking out, importing, or running PR code.
 Both checks must pass (D31–D32). See [REVIEW.md](REVIEW.md), "Trusted
 hygiene scan," for scanner mechanics and import-check scope.
-`evidence-publish.yml` is deliberately **not** required: it only posts the
-evidence comment and never blocks a merge.
 
 ### Step 3: require ci-guard or re-apply the ruleset
 
@@ -179,8 +172,9 @@ Afterwards, clean up the local commit with `git reset --hard origin/main`.
 
 ## Merging a PR
 
-1. Open the PR. Read the description, the evidence comment, and the gate
-   results.
+1. Read the PR description and gate results. Open the `evidence` job
+   summary in the PR's CI run and review the diffs. For changes to a page
+   Housesitter serves, read how the page was checked and check it on the Pi.
 2. When both required checks are green and the conversations
    are resolved, click **Squash and merge**.
 3. Edit the commit message if needed, and confirm. The branch deletes
