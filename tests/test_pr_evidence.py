@@ -1097,6 +1097,9 @@ def test_evidence_password_never_leaks(scenario):
 
 def test_skipped_scenario_is_reported_not_dropped(tmp_path, monkeypatch):
     require_test_tool(openssl is not None, "openssl is not installed")
+    # CI sets HOUSESITTER_REQUIRE_TEST_TOOLS=1, which turns skips into
+    # failures; this test pins the skip mode without it.
+    monkeypatch.delenv("HOUSESITTER_REQUIRE_TEST_TOOLS", raising=False)
     scenarios, volatile_keys = pr_evidence.load_scenarios(ROOT)
     typical = next(
         scenario for scenario in scenarios if scenario["id"] == "unifi-wifi-snapshot-typical"
