@@ -1141,12 +1141,13 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   evidence. Judging by impression alone. Dropping cross-family review
   after graduation.
 - **Status.** In effect from this PR. A two-way door. Stage 1, 0 of 3.
+  Updated 2026-12-21: stage 1, 1 of 3 (see the scorecard).
 
 **Scorecard**
 
 | Date | Task | Stage | Hidden tests | Broken versions caught | Review findings (accepted / dismissed, why) | Fix rounds | In scope, follows AGENTS.md | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | none yet | | | | | | | |
+| 2026-12-21 | Home Assistant timestamp normaliser (`normalise_timestamp`, spec §4.0) | 1 | 67 of 67 on first hand-in | 7 of 7 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception to never raise; could hide a future bug) / none dismissed | 0 | Yes: only the two files asked for | **Pass** (stage 1: 1 of 3) |
 
 ### D51. Reviews at set stages; ask before astra xhigh (2026-12-21, Jon)
 - **Decision.** Reviews run at the stages in [REVIEW.md, "When reviews
