@@ -11,7 +11,7 @@ to confirm that the author is right.
 | 1 | Automated checks | CI | every change |
 | 2 | Independent agent review | a fresh agent from a model family other than the author's | every change to code |
 | 3 | Threat and privacy review | a fresh agent from a model family other than the author's, or Jon | new module; any change to http allow-lists, secrets, identifiers, envelope, storage, drop-ins, or install |
-| 4 | Spec-vs-code review | a fresh agent | every change that touches code or docs |
+| 4 | Spec-vs-code review | a fresh agent from a model family other than the author's | every change that touches code or docs |
 | — | Deep red-team review | a fresh agent from another model family | optional; considered for the changes listed in its section |
 | 5 | Human sign-off | Jon | every merge to `main` |
 
@@ -485,6 +485,21 @@ PR #1 predates the tooling and has no evidence.
   it is not a required check and never blocks a merge.
 - If CI is red, stop. Don't argue with red CI in a PR description.
 
+## When reviews run
+
+Reviews cost tokens on plans Jon shares with the agents, so they run at
+set stages:
+
+| Stage | Review |
+|-------|--------|
+| Spec or docs only | Gate 4, by a family that did not write it. |
+| While coding, and after fixes | Tests, plus one narrow check of the fixes by Claude or Muse, whichever family did not write them. |
+| PR ready for Jon | Gate 2 once. Gate 3 once when it applies. Claude or Muse, whichever family did not write the change. |
+| Before a release or a new module's first live use | The deep review below, only when Jon says yes. |
+
+Never run a Codex model at `xhigh` or above for a review without Jon's yes
+for that review (D51). Lower efforts follow the AGENTS.md table.
+
 ## Gate 2: independent agent review
 
 The reviewer gets the **diff, the relevant spec, and AGENTS.md**. It does
@@ -509,8 +524,10 @@ Reviewer brief (use as is, filling in the brackets):
 
 - Blockers and should-fix findings are fixed, or answered in writing.
 - A finding the author disputes goes to Jon, not back to the same reviewer.
-- After fixes, run a **new** review with the same brief plus the previous
-  findings and replies. Don't reuse the old reviewer thread.
+- After fixes, run one **new**, narrow check of the fixes by a fresh agent
+  from a family that did not write them, with the previous findings and
+  replies. Don't reuse the old reviewer thread. If
+  anything is still open after that, ask Jon.
 - The `/code-review` skill can serve as this gate.
 
 ## Gate 3: threat and privacy review
@@ -623,13 +640,12 @@ not waive cross-family review in gates 2–3 or put a low-risk change in scope.
 Use a fresh agent from a model family that did not write the change:
 for example, Codex for code Muse Spark or Claude wrote; Claude or Muse
 Spark for changes Codex wrote. For Codex, use an astra-level GPT model at
-`xhigh` effort, or `ultra` for core, `ci-guard`, or install changes. The
+`xhigh` effort, or `ultra` for core, `ci-guard`, or install changes. Ask
+Jon before every such run: it can use up his ChatGPT limit for hours. The
 review is read-only: the reviewer edits nothing. Give it the diff, the
 spec, and the findings already handled, so it does not re-report them.
 
-Before a review covering a lot of code or using a lot of tokens (such as a
-large diff or any `ultra` run), tell Jon it is starting and roughly why it
-is big. This is a heads-up, not an approval gate; do not wait for approval.
+Tell Jon what the review covers and roughly how big it is when you ask.
 
 Handle findings like any gate: `fixed`, `won't fix: <reason>`, or
 `not a problem: <reason>`. For bugs, write a failing test first (AGENTS.md,

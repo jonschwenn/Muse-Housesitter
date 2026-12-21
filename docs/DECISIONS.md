@@ -947,7 +947,8 @@ handoff's "license not chosen; don't publish."
 At the next review, retest gpt-6.3-astra with a harder planted-bug set,
 and test Ember on code with traps and on review. Check the trial scorecard
 in [D47](#d47-ember-coding-trial-and-how-it-graduates-2026-12-21-jon).
-Recheck Wonder after the plan or quota changes.
+Recheck Wonder after the plan or quota changes. Test Claude Opus 5.6
+against Opus 5.5 with subtler planted bugs and a design critique (D51).
 
 **Review log**
 
@@ -1146,3 +1147,23 @@ Recheck Wonder after the plan or quota changes.
 | Date | Task | Stage | Hidden tests | Broken versions caught | Review findings (accepted / dismissed, why) | Fix rounds | In scope, follows AGENTS.md | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | | none yet | | | | | | | |
+
+### D51. Reviews at set stages; ask before astra xhigh (2026-12-21, Jon)
+- **Decision.** Reviews run at the stages in [REVIEW.md, "When reviews
+  run"](REVIEW.md#when-reviews-run): narrow checks of fixes while coding,
+  gates 2 and 3 once when a PR is ready, and a deep review only when Jon
+  says yes. For high-risk changes, Claude or Muse Spark does gates 2 and 3,
+  whichever family did not write the change. Codex astra at `xhigh` or above runs only with
+  Jon's yes for that review. The model table in AGENTS.md changes to match.
+- **Why.** On 2026-12-21, two astra `xhigh` reviews and their follow-up
+  checks used up Jon's ChatGPT limit and blocked him for about four hours.
+  The review that found a blocker that day was one of them, so astra stays
+  available for the changes where Jon wants it.
+- **Also noted.** Claude Opus 5.6 came out the same day. In a quick test
+  (nine planted bugs, two decoys, fourteen true-or-false claims, two runs
+  each at medium effort) Opus 5.6 and 5.5 both scored full marks. Opus 5.5
+  stays the default. The January review tests 5.6 harder (D42), and any
+  agent that sees a good reason to switch sooner tells Jon.
+- **Rejected.** Keeping astra `xhigh` on every high-risk review round,
+  which costs Jon his own access. Dropping cross-family review.
+- **Status.** In effect from this PR. A two-way door.
