@@ -37,9 +37,10 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
    gathers data unless Muse (or the owner) runs a command. Housesitter
    installs no schedules, cron entries, or polling loops: how often to
    collect is Muse's decision, because Muse analyses the deltas and trends.
-   One long-running process is allowed: the **read-only dashboard server**
-   (`docs/DASHBOARD.md`). It only serves saved results. It never contacts
-   upstream, never triggers collection, and never writes (D14).
+   One long-running process is allowed: the **read-only transparency page
+   server** (`docs/TRANSPARENCY.md`). It only serves saved results, the
+   record of past runs, and the current settings without secrets. It never
+   contacts upstream, never triggers collection, and never writes (D14, D49).
 4. **Stdlib-only runtime, Python ≥ 3.9.** This matches the SDK's floor
    (Raspberry Pi OS Bullseye). Runtime dependencies need a DECISIONS entry.
    Dev-only tools (pytest, ruff) are fine.

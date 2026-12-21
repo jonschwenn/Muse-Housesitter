@@ -149,14 +149,17 @@ values use compact JSON, for example `Default false.`.
 ### Commands and output
 
 `Command(name, handler, description, required={}, optional={},
-timeout_ms=30_000, fields=(), schema_version=1)` names a handler method and
+timeout_ms=30_000, fields=(), schema_version=1, collects=False)` names a handler method and
 its parameters. Command and parameter names match `[a-z][a-z0-9_]*`;
 `handler` must be a Python identifier. Descriptions are non-blank strings
 of at most 1024 characters. `required` and `optional` map names to `Param`
 objects and cannot overlap. `timeout_ms` is an integer from 5000 through
 600000. `fields` is a sequence of `Field` objects with unique paths.
 `schema_version` is an integer of at least 1, intended for the envelope's
-schema suffix.
+schema suffix. Set `collects=True` on a command that contacts an upstream
+system or saves a result; the runner then records each run in the module's
+run history ([TRANSPARENCY.md](TRANSPARENCY.md#run-history)), and
+conformance fails a command that makes HTTP calls or saves without it.
 
 `Command` rejects inconsistent field trees at construction. A segment
 cannot be both a list (`x[]`) and an object (`x.child`). A plain `x`
