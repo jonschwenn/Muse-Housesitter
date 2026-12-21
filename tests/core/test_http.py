@@ -7,6 +7,7 @@ Total-deadline bounds live in ``TestTotalDeadline`` (merged from
 
 from __future__ import annotations
 
+import http.client
 import socket
 import ssl
 import struct
@@ -1261,3 +1262,75 @@ def test_response_json_maps_deep_nesting_to_unexpected(body):
         Response(status=200, headers={}, body=body).json()
     assert excinfo.value.code == "upstream_unexpected"
     assert excinfo.value.__context__ is None
+
+
+def test_getresponse_valueerror_is_malformed(monkeypatch):
+    """A ValueError from getresponse (hostile framing) never escapes raw."""
+    secret = "PLANTED-SECRET-getresponse-value-77"
+
+    def boom(self):
+        raise ValueError("bad Content-Length " + secret)
+
+    monkeypatch.setattr(http.client.HTTPConnection, "getresponse", boom)
+    routes = {("GET", "/stat/sta"): Canned(body=b"{}")}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+    assert excinfo.value.message == "upstream response is malformed"
+    assert secret not in str(excinfo.value)
+    assert excinfo.value.__context__ is None
+    assert excinfo.value.__cause__ is None
+
+
+def test_response_read_valueerror_is_malformed(monkeypatch):
+    """A ValueError from response.read (hostile chunk) never escapes raw."""
+    secret = "PLANTED-SECRET-read-value-77"
+
+    def boom(self, amt=None):
+        raise ValueError("read length must be non-negative or -1 " + secret)
+
+    monkeypatch.setattr(http.client.HTTPResponse, "read", boom)
+    routes = {("GET", "/stat/sta"): Canned(body=b"{}")}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+    assert excinfo.value.message == "upstream response is malformed"
+    assert secret not in str(excinfo.value)
+    assert excinfo.value.__context__ is None
+    assert excinfo.value.__cause__ is None
+
+
+@pytest.mark.parametrize(
+    "chunk_body",
+    [
+        b"-5\r\nhello\r\n0\r\n\r\n",
+        b"2\r\n{}\r\n-5\r\nxx\r\n0\r\n\r\n",
+        b"zz\r\n{}\r\n0\r\n\r\n",
+        b"\r\n0\r\n\r\n",
+        b"a" * 5000 + b"\r\n{}\r\n0\r\n\r\n",
+    ],
+    ids=["negative-first", "negative-after-valid", "non-hex", "empty",
+         "5000-hex"],
+)
+def test_hostile_chunk_size_is_upstream_unexpected(chunk_body):
+    """Hostile chunk sizes fail as malformed on every Python, never ValueError."""
+    raw = (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
+           b"Connection: close\r\n\r\n" + chunk_body)
+    routes = {("GET", "/stat/sta"): Canned(raw=raw)}
+    with ScriptedServer(canned_handler(routes)) as server:
+        client = Client("http", "127.0.0.1", server.port,
+                        [Allow("GET", r"/stat/sta")], default_timeout_s=5)
+        with client:
+            with pytest.raises(UpstreamError) as excinfo:
+                client.request("GET", "/stat/sta")
+    assert excinfo.value.code == "upstream_unexpected"
+    assert excinfo.value.__context__ is None
+    assert excinfo.value.__cause__ is None
