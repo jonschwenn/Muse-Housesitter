@@ -103,7 +103,7 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
    | Trial: code within [Ember's current stage](docs/DECISIONS.md#d47-ember-coding-trial-and-how-it-graduates-2026-12-21-jon) | Muse | `muse-ember-1.1` | high | Only work its stage allows. Spark at max is the fallback. |
    | Front end and docs prose | Codex | `gpt-6.2-sol` | | |
    | Gate 2–3, high risk (core, ci-guard, install, secrets) | Codex | `gpt-6.2-astra` | xhigh | Use a different family if Codex wrote the change. |
-   | Gate 2–3, routine | Muse or Codex | `muse-spark-1.3` or `gpt-6.2-astra` | high | Spark reviews Codex or Claude. Codex reviews Muse. |
+   | Gate 2–3, routine | Muse or Codex | `muse-spark-1.3` or `gpt-6.2-astra` | high for Spark | Spark reviews Codex or Claude. Codex reviews Muse. |
    | Orchestration, backend design, briefs, verification, PRs | Claude | Opus 5.5 | | |
    | Deep red-team review (optional) and hard design calls | Claude | Fable 5.2 | | Deep review follows REVIEW.md. Needs paid usage credits as of 2026-12-18; ask Jon first. |
 

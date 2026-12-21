@@ -956,10 +956,10 @@ Recheck Wonder after the plan or quota changes.
 - **2026-12-18.** Tested gpt-6.3-astra against 6.2-astra on planted-bug review
   (tie at 6/6, 6.3 slower), Ember 1.1 against Spark on a basic function (Ember
   graded best), and Spark max against high (max graded better, about 40%
-  slower). Spark at max becomes the default coder. Ember 1.1 at high
-  starts a staged trial under D47. Spark at high stays on routine review,
-  and gpt-6.2-astra stays on high-risk review. Muse runs need explicit
-  full-access and effort.
+  slower). Jon approved the changes on 2026-12-21: Spark at max becomes
+  the default coder, and Ember 1.1 at high starts a staged trial under
+  D47. Spark at high stays on routine review, and gpt-6.2-astra stays on
+  high-risk review. Muse runs need explicit full-access and effort.
 
 ### D43. Doctor checks the UniFi role and shows the presented certificate (2026-11-28, Jon)
 - **Decision.** `housesitter doctor --check` does two more things.
@@ -1116,18 +1116,24 @@ Recheck Wonder after the plan or quota changes.
   gives Jon results he can use to decide when to move Ember up.
 - **How.** For each trial task, Claude writes hidden tests and
   deliberately broken versions before Ember starts. Claude keeps them
-  out of Ember's checkout and archives them after the task. Review
-  findings count only after Claude checks them. The bakeoff runs do
-  not count toward stage 1.
+  out of Ember's checkout and archives them after the task. Each task
+  gets at least three broken versions, covering boundary and hostile
+  inputs. Review findings count only after Claude checks them. The
+  scorecard lists each dismissed finding with the reason, so Jon can
+  disagree. The bakeoff runs do not count toward stage 1.
 - **Pass.** A task passes only when all five conditions hold.
   - Every hidden test passes on Ember's first hand-in.
   - Review finds zero blockers and at most one should-fix.
-  - At most one round of fixes is needed.
+  - At most one round of fixes is needed, and every hidden test still
+    passes after it.
   - Ember's tests catch every deliberately broken version.
   - The work stays in scope and follows AGENTS.md.
-- **Miss.** A miss resets the count for that stage to zero. A secret
-  leak, a breach of the read-only rule or a false claim by Ember about
-  its own work ends the trial at once. Work returns to Spark at max.
+- **Miss.** A task that fails any pass condition is a miss. So is one
+  Ember starts and does not finish, unless a quota limit or an outage
+  stopped it. A miss resets the count for that stage to zero. Every
+  started task goes on the scorecard. A secret leak, a breach of the
+  read-only rule or a false claim by Ember about its own work ends the
+  trial at once. Work returns to Spark at max.
 - **Limits.** The thresholds are starting guesses. Eight tasks are a
   small sample.
 - **Rejected.** Making Ember the default now, given the limited
@@ -1137,6 +1143,6 @@ Recheck Wonder after the plan or quota changes.
 
 **Scorecard**
 
-| Date | Task | Stage | Hidden tests | Broken versions caught | Review findings | Fix rounds | Result |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| | none yet | | | | | | |
+| Date | Task | Stage | Hidden tests | Broken versions caught | Review findings (accepted / dismissed, why) | Fix rounds | In scope, follows AGENTS.md | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | none yet | | | | | | | |

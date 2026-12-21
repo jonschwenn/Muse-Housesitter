@@ -153,8 +153,9 @@ Showing failed runs will probably need a small activity record from
 the collector (issue #40). The spec settles that. The page runs through
 `serve`, the one long-running process allowed by hard rule 3. It never
 contacts upstream, never triggers collection and never writes.
-Update the rule's description of what the server shows when the page
-is added. Keep its one-server limit and read-only rules.
+Hard rule 3 names the dashboard, so its wording changes when the page
+is added. That is a hard-rule change: D49 records it, and Jon approves
+the exact words. The one-server limit and read-only rules stay.
 
 - **Order.** Write the spec and get Jon's review before building the
   page. Jon tests it on the Pi before step 2b removes the old
@@ -172,8 +173,8 @@ retire `housesitter.note`. Muse compares and explains results in
 chat and can still use `get` for saved data.
 
 Remove any installed `housesitter.note.json` drop-in on upgrade.
-Refreshing drop-ins only writes the expected files, and doctor only
-checks for those files. Keep saved notes on disk. Existing
+This needs new code: `install-commands` leaves a stale drop-in in
+place with a warning, and doctor only checks for the expected files. Keep saved notes on disk. Existing
 `housesitter.dashboard` config must still allow collection.
 
 Update the install and CLI help, wheel packaging, config example,
@@ -304,6 +305,8 @@ explanations in chat.
   page on the Pi. Once it works, retire the old dashboard, charts,
   change view and note command. Remove the stale note drop-in on
   upgrade. Keep saved notes and let collection run with old config.
+  Reword hard rule 3 in AGENTS.md to name the page in place of the
+  dashboard, with Jon's explicit approval of the new words.
 - **Why:** Jon can see what Housesitter has done and what Muse was
   given. Muse can open saved snapshots through `get` and compare and
   explain results in chat.
