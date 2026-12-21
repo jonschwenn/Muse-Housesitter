@@ -918,17 +918,18 @@ handoff's "license not chosen; don't publish."
   Codex models are available for writing and review. The November
   bakeoff compared Spark, Wonder and Ember on four tasks. Wonder exhausted
   the Muse Code plan's five-hour windows in about ten minutes, and a
-  weekly cap applied. Ember refused every request and remains untested.
-  Spark stays on high effort. It crashed on huge integers (`10**400`),
-  used test MACs outside the hygiene ranges, missed vacuous tests in
-  review, and rated a secret leak too low. Muse briefs name hostile
-  inputs and point to the hygiene ranges. Run one Muse task at a time.
+  weekly cap applied. Ember refused every request and went untested
+  that month. Spark stayed on high effort. It crashed on huge integers
+  (`10**400`), used test MACs outside the hygiene ranges, missed vacuous
+  tests in review, and rated a secret leak too low. Muse briefs name
+  hostile inputs and point to the hygiene ranges. Run one Muse task at
+  a time.
 - **Rejected.** Wonder as the default because of the cost of using it
   under the plan limits. Ember because it was unavailable for testing.
   Model names in several places because they drift. A permanent choice
   because it can go stale without anyone noticing.
 - **Status:** in effect from this PR. A two-way door: the table is a
-  snapshot, reviewed by 2026-12-18.
+  snapshot, reviewed by 2027-01-18.
 
 **Monthly review**
 
@@ -943,13 +944,22 @@ handoff's "license not chosen; don't publish."
    decision only if the family split changes.
 5. Get Jon's approval as for any other change.
 
-At the next review, recheck Ember and compare Spark at max and high effort.
+At the next review, retest gpt-6.3-astra with a harder planted-bug set,
+and test Ember on code with traps and on review. Check the trial scorecard
+in [D47](#d47-ember-coding-trial-and-how-it-graduates-2026-12-21-jon).
 Recheck Wonder after the plan or quota changes.
 
 **Review log**
 
 - **2026-11-18.** Compared Spark, Wonder and Ember on four tasks. Kept Spark
   at high effort and adopted the new Codex writing and review defaults.
+- **2026-12-18.** Tested gpt-6.3-astra against 6.2-astra on planted-bug review
+  (tie at 6/6, 6.3 slower), Ember 1.1 against Spark on a basic function (Ember
+  graded best), and Spark max against high (max graded better, about 40%
+  slower). Jon approved the changes on 2026-12-21: Spark at max becomes
+  the default coder, and Ember 1.1 at high starts a staged trial under
+  D47. Spark at high stays on routine review, and gpt-6.2-astra stays on
+  high-risk review. Muse runs need explicit full-access and effort.
 
 ### D43. Doctor checks the UniFi role and shows the presented certificate (2026-11-28, Jon)
 - **Decision.** `housesitter doctor --check` does two more things.
@@ -1083,3 +1093,56 @@ Recheck Wonder after the plan or quota changes.
   - Raising the budget. GitHub caps comments at 65,536 bytes.
   - Always omitting copies. Readers would lose the full outputs even when
     they fit.
+
+### D47. Ember coding trial and how it graduates (2026-12-21, Jon)
+- **Decision.** Trial Ember 1.1 at high effort in stages. Jon uses the
+  scorecard to approve every move to a new stage. Agents record results
+  and leave promotion to Jon.
+
+  1. **Stage 1.** Small, well-specified functions. Move up after three
+     passing tasks in a row.
+  2. **Stage 2.** Module code with hostile inputs. Move up after five
+     passing tasks in a row.
+  3. **Stage 3 (graduated).** Ember becomes the default coder, including
+     for core. The monthly review decides whether it stays the default.
+     Graduation ends the extra hidden tests. Gates 2 and 3 still use
+     another model family.
+
+  Core, CI, install and secrets code are off limits until stage 3.
+- **Why.** In the December bakeoff, Ember 1.1 passed all 83 hidden tests
+  in both runs, was graded best and ran about two to four times as fast
+  as Spark. The bakeoff ran one basic function twice. Code with traps,
+  module code, core code and review are still untested. The scorecard
+  gives Jon results he can use to decide when to move Ember up.
+- **How.** For each trial task, Claude writes hidden tests and
+  deliberately broken versions before Ember starts. Claude keeps them
+  out of Ember's checkout and archives them after the task. Each task
+  gets at least three broken versions, covering boundary and hostile
+  inputs. Review findings count only after Claude checks them. The
+  scorecard lists each dismissed finding with the reason, so Jon can
+  disagree. The bakeoff runs do not count toward stage 1.
+- **Pass.** A task passes only when all five conditions hold.
+  - Every hidden test passes on Ember's first hand-in.
+  - Review finds zero blockers and at most one should-fix.
+  - At most one round of fixes is needed, and every hidden test still
+    passes after it.
+  - Ember's tests catch every deliberately broken version.
+  - The work stays in scope and follows AGENTS.md.
+- **Miss.** A task that fails any pass condition is a miss. So is one
+  Ember starts and does not finish, unless a quota limit or an outage
+  stopped it. A miss resets the count for that stage to zero. Every
+  started task goes on the scorecard. A secret leak, a breach of the
+  read-only rule or a false claim by Ember about its own work ends the
+  trial at once. Work returns to Spark at max.
+- **Limits.** The thresholds are starting guesses. Eight tasks are a
+  small sample.
+- **Rejected.** Making Ember the default now, given the limited
+  evidence. Judging by impression alone. Dropping cross-family review
+  after graduation.
+- **Status.** In effect from this PR. A two-way door. Stage 1, 0 of 3.
+
+**Scorecard**
+
+| Date | Task | Stage | Hidden tests | Broken versions caught | Review findings (accepted / dismissed, why) | Fix rounds | In scope, follows AGENTS.md | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | none yet | | | | | | | |
