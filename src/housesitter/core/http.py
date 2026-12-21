@@ -815,6 +815,10 @@ class Client:
                 error = classify("upstream_unexpected", "upstream response is malformed")
             except OSError:
                 error = classify("upstream_unreachable", "cannot reach upstream")
+            except ValueError:
+                # http.client parses framing with int(): a hostile length
+                # escapes as ValueError. Last: SSLCertVerificationError is one too.
+                error = classify("upstream_unexpected", "upstream response is malformed")
             if error is not None:
                 raise error
             if 300 <= response.status <= 399:
@@ -867,6 +871,10 @@ class Client:
                     error = classify("upstream_unexpected", "upstream response is malformed")
                 except OSError:
                     error = classify("upstream_unexpected", "failed reading response")
+                except ValueError:
+                    # A hostile chunk size escapes http.client as ValueError,
+                    # kept last so the OSError mapping above still wins.
+                    error = classify("upstream_unexpected", "upstream response is malformed")
                 if error is not None:
                     raise error
                 if not piece:
@@ -935,10 +943,10 @@ class Client:
                 continue
             text = value.strip()
             # Fixed text, raised outside any except block, so no upstream
-            # bytes can land on __context__. Over 18 characters is far past
-            # the body limit, and long enough that int() may refuse it
-            # (Python's digit cap) while http.client ignores the header
-            # and reads to close.
+            # bytes can land on __context__. At most 18 characters, padding
+            # included, so int() below never meets Python's digit cap. When
+            # http.client itself hits that cap, older versions ignore the
+            # header and read to close; 3.15.3 raises ValueError (above).
             if len(text) > 18 or re.fullmatch(r"[0-9]+", text) is None:
                 raise UpstreamError(
                     "upstream_unexpected", "upstream sent an invalid Content-Length"
