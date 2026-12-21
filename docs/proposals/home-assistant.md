@@ -4,9 +4,10 @@ Draft, 2026-12-18. **Planned**. No code exists.
 
 ## Questions for Jon
 
-- Approve three GET routes for config, states and filtered history, with
-  `sensor` and `binary_sensor` as the default collection domains?
-- Require verified HTTPS, or allow the explicit HTTP exception below?
+Jon approved the design on 2026-12-21: three GET routes for config, states
+and filtered history, `sensor` and `binary_sensor` as default domains, and
+verified HTTPS only. Still open:
+
 - For later live checks, which HA test instance will you set up with a
   dedicated non-admin account and token? Save the token in the local
   secrets directory. Never paste it in chat.
@@ -85,12 +86,11 @@ Config names the file through `token_secret`. The secrets directory is beside th
 Use `ctx.secret` for Context log redaction. The token travels only in
 the Authorization header of allow-listed requests. Redirects are never
 followed. Keep it out of config, arguments, saves, output and errors.
-We recommend requiring verified HTTPS with system trust, a CA file or a
-certificate pin. HA defaults to plain HTTP, so the owner must set up TLS
-first. Jon could instead approve an explicit plain-HTTP setting that warns
-on every result and sends the token readable on the LAN. Anyone who
-obtains the token gets the account's permissions, which can include
-entity control if Read only is unavailable.
+Verified HTTPS is required (Jon, 2026-12-21), with system trust, a CA
+file or a certificate pin. HA defaults to plain HTTP, so the owner sets up
+TLS first. A plain-HTTP setting was rejected: it would send the token
+readable on the LAN, and anyone who obtains the token gets the account's
+permissions, which can include entity control if Read only is unavailable.
 
 ## Untrusted text and hard rule 8
 
@@ -152,7 +152,7 @@ without filling gaps, averaging, or inferring what happened between them.
   `upstream_unexpected` and leaves no partial save.
 - **HA-5.** **Planned** behind its own decision entry and hard-rule
   amendment: a WebSocket read transport for area and device names.
-- **HA-6.** Jon chooses the HTTPS policy.
+- **HA-6.** Decided: verified HTTPS only (Jon, 2026-12-21).
 - **HA-7.** Confirm history response mapping on a test
   instance. Review the limits and schemas in the
   [draft module spec](../modules/home_assistant.md).
@@ -163,8 +163,7 @@ without filling gaps, averaging, or inferring what happened between them.
 
 - **Decision.** Run `home_assistant` beside the Muse SDK on the Pi. Use
   three allow-listed GET routes, a dedicated non-admin account and a token
-  from the secrets directory. Verified HTTPS is proposed, pending Jon's
-  choice. Save snapshots and bounded histories on demand.
+  from the secrets directory. Require verified HTTPS. Save snapshots and bounded histories on demand.
 - **Why.** The core can enforce the REST method and path boundary. The
   module gives Muse current states and recorded history without taking
   actions or calculating verdicts.

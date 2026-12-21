@@ -33,7 +33,7 @@ in the user's profile. It acts as that user without separate scopes.
 `token_secret` names a mode-600 file in `secrets/` beside the active
 config. Read it through `ctx.secret` for Context log redaction. Send it
 only in the Authorization header as a bearer token to the configured
-origin, over HTTPS under the proposed policy. Keep it out of arguments,
+origin, over verified HTTPS only. Keep it out of arguments,
 config values, output, logs, saves and errors. The core refuses redirects.
 
 ### 2.2 API
@@ -70,13 +70,13 @@ and logbook can expose personal data. See the [design](../proposals/home-assista
 
 ### 2.4 TLS
 
-Proposed pending Jon's decision (HA-6). Require verified HTTPS using
-system trust, a trusted `tls.ca_file` with `tls.server_hostname` when
-needed, or a leaf pin in `tls.fingerprint_sha256`. The module would
-reject HTTP and `tls.insecure: true`. Failed verification sends no token.
-HA defaults to HTTP, so the owner would have to set up TLS. The alternative
-is an explicit plain-HTTP setting that warns on every result and sends
-the token readable on the LAN.
+Require verified HTTPS (Jon, 2026-12-21; HA-6). Use system trust, a
+trusted `tls.ca_file` with `tls.server_hostname` when needed, or a leaf
+pin in `tls.fingerprint_sha256`. The module rejects HTTP and
+`tls.insecure: true` before sending a request. Failed verification sends
+no token. HA defaults to HTTP, so the owner sets up TLS first. A
+plain-HTTP setting was rejected: it would send the token readable on the
+LAN.
 
 ## 3. Commands
 
@@ -281,7 +281,7 @@ Each entity carries its own unit, so HA's default units are left out.
 Within `modules.home_assistant`, require string settings `base_url` and
 `token_secret` (e.g. `ha_token`). Supply an origin such as
 `https://192.0.2.1:8123`, with only an optional slash after the authority
-and no userinfo. Use the shared `tls` object under the proposed policy
+and no userinfo. Use the shared `tls` object under the policy
 in §2.4. The proposed `request_timeout_s` number defaults to 15 seconds
 and accepts 1–60.
 
@@ -327,7 +327,7 @@ fixture-only CLI evidence.
 - **HA-4.** Measure a large states response against the 8 MiB cap.
 - **HA-5.** **Planned**: WebSocket transport for area and device names
   needs Jon's hard-rule amendment and a separate decision entry.
-- **HA-6.** Jon chooses whether to permit an explicit HTTP exception.
+- **HA-6.** Decided: verified HTTPS only (Jon, 2026-12-21).
 - **HA-7.** Confirm history mapping on a test instance.
   Review the proposed schemas and bounds before implementation.
 - **HA-8.** V1 has no command to list saved results, like `unifi_wifi`
