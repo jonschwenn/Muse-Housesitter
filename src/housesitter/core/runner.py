@@ -120,6 +120,10 @@ def parse_raw_params(raw: bytes | str | dict | None) -> dict:
         obj = json.loads(text)
     except ValueError:
         raise sdk.CommandError("bad_params", "params are not valid JSON") from None
+    except RecursionError:
+        raise sdk.CommandError(
+            "bad_params", "params are nested too deeply"
+        ) from None
     if not isinstance(obj, dict):
         raise sdk.CommandError("bad_params", "params must be a JSON object")
     return obj
@@ -433,9 +437,10 @@ class _EnvelopeNotJson(Exception):
 def _envelope_fits(env_dict: dict) -> bool:
     try:
         return envelope.measure(envelope.serialize(env_dict)) <= envelope.BUDGET_BYTES
-    except (TypeError, ValueError):
-        # NaN/Infinity, or a value or key JSON cannot hold at all (for
-        # example a set in ``Paging.params``).
+    except (TypeError, ValueError, RecursionError):
+        # NaN/Infinity, a value or key JSON cannot hold at all (for
+        # example a set in ``Paging.params``), or values nested past
+        # the recursion limit.
         raise _EnvelopeNotJson from None
 
 
@@ -537,8 +542,9 @@ def _normalise_json_keys(value: Any) -> Any:
     strings first, so sorting afterwards compares the coerced string
     keys exactly as a JSON client parsing the envelope sees them (where
     ``1`` and ``"1"`` are the same key, keeping the last one when both
-    appear in one dict). Raises :class:`TypeError` or
-    :class:`ValueError` when the side does not serialise.
+    appear in one dict). Raises :class:`TypeError`,
+    :class:`ValueError`, or :class:`RecursionError` when the side does
+    not serialise.
     """
     return json.loads(
         json.dumps(
@@ -563,7 +569,10 @@ def _params_equal_as_json(first: dict, second: dict) -> bool:
     the raw Python keys would raise :class:`TypeError` on mixed key
     types, or order integer keys numerically instead of as strings. A
     side that does not serialise is never equal (the envelope fit
-    already rejects non-JSON values earlier).
+    already rejects non-JSON values earlier). A side nested past the
+    recursion limit instead raises :class:`_EnvelopeNotJson`: returning
+    ``False`` would read as "not a replay" and switch off the
+    endless-paging guard.
     """
     try:
         left = json.dumps(
@@ -576,6 +585,8 @@ def _params_equal_as_json(first: dict, second: dict) -> bool:
         )
     except (TypeError, ValueError):
         return False
+    except RecursionError:
+        raise _EnvelopeNotJson from None
     return left == right
 
 
@@ -599,7 +610,9 @@ def _is_self_replay(
     itself is canonical JSON, not Python equality. A replay side that
     does not serialise, or does not validate after normalisation, is
     not equal: replay validity stays unchecked beyond that, as
-    documented.
+    documented. A :class:`RecursionError` anywhere in the check instead
+    raises :class:`_EnvelopeNotJson`, mapped to the same clean error as
+    unserialisable paging params.
     """
     if current_command is None or current_params is None:
         return False
@@ -614,12 +627,16 @@ def _is_self_replay(
         wire_params = _normalise_json_keys(more["params"])
     except (TypeError, ValueError):
         return False
+    except RecursionError:
+        raise _EnvelopeNotJson from None
     if not isinstance(wire_params, dict):
         return False
     try:
         replayed = validate_params(command, wire_params)
     except sdk.CommandError:
         return False
+    except RecursionError:
+        raise _EnvelopeNotJson from None
     return _params_equal_as_json(replayed, current_params)
 
 
@@ -766,7 +783,7 @@ def _truncate(
             **fixed,
         )
         size = envelope.measure(envelope.serialize(smallest))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, RecursionError):
         raise _EnvelopeNotJson from None
     raise _TooBigPaging(size)
 
@@ -1024,14 +1041,19 @@ def run_command(
 
     try:
         params = validate_params(command, parse_raw_params(raw))
+        # The handler receives the live dict and may mutate it (or values
+        # nested inside it). The self-replay guard compares against this deep
+        # copy, taken before the call, so handler mutations cannot hide a
+        # replay. Validated params are JSON values, which ``_copy_json``
+        # copies fully.
+        params_before_handler = _copy_json(params)
     except sdk.CommandError as exc:
         return _fail(module_id, exc.code, exc.reason)
-    # The handler receives the live dict and may mutate it (or values
-    # nested inside it). The self-replay guard compares against this deep
-    # copy, taken before the call, so handler mutations cannot hide a
-    # replay. Validated params are JSON values, which ``_copy_json``
-    # copies fully.
-    params_before_handler = _copy_json(params)
+    except RecursionError:
+        # Caller params nested past the recursion limit: validation
+        # (``sdk._has_non_finite`` walks values recursively) or the copy
+        # above. Never echo the value.
+        return _fail(module_id, "bad_params", "params are nested too deeply")
 
     try:
         data_store = FileStore(module_id, env=env_map, retention=retention)
