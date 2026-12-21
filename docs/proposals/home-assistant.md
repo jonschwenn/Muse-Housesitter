@@ -108,9 +108,8 @@ The default domains are `sensor,binary_sensor`. The owner opts in to
 other domains such as lights, locks and alarm panels. HA's states listing
 returns entities the token's user can read. Domain filtering happens on
 the Pi before saving or returning results. History asks HA for explicitly
-named entities and drops any others it returns. Config contributes version,
-time zone and selected units. The design excludes location name,
-coordinates, elevation, context user IDs, images and personal logs.
+named entities and drops any others it returns. HA's config contributes
+its version and time zone. The design excludes location name, coordinates, elevation, context user IDs, images and personal logs.
 
 State readings and timestamps can reveal routines or presence even with
 the default domains. Results go to the owner's Muse. Entity IDs are
@@ -154,8 +153,8 @@ without filling gaps, averaging, or inferring what happened between them.
 - **HA-5.** **Planned** behind its own decision entry and hard-rule
   amendment: a WebSocket read transport for area and device names.
 - **HA-6.** Jon chooses the HTTPS policy.
-- **HA-7.** Confirm history response mapping and the selected unit fields
-  on a test instance. Review the limits and schemas in the
+- **HA-7.** Confirm history response mapping on a test
+  instance. Review the limits and schemas in the
   [draft module spec](../modules/home_assistant.md).
 - **HA-8.** Decide saved listing for both modules, including the page size.
   [UniFi spec](../modules/unifi_wifi.md#7-open-items-for-this-module)

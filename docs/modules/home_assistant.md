@@ -88,7 +88,6 @@ Command prefix: `housesitter.home_assistant.`. Envelope schemas use
 | `snapshot` | 60 s | `label?: string`, at most 200 characters. Reads config and states with at most two requests. Saves as kind `snapshot`. |
 | `history` | 60 s | `entity_ids: array`, `hours: integer`, `end_time?: string`, `label?: string` (at most 200 characters). One history request. Saves as kind `history`. |
 | `get` | 10 s | `id: string` (saved result ID), `section?: string` (`entities` or `samples`), `offset?: integer` (default 0, min 0). Reads a complete saved result or one list from its offset. |
-| `list` | 10 s | `kind?: string` (`snapshot` by default, or `history`), `offset?: integer` (default 0, min 0), `limit?: integer` (default 20, range 1–100). Lists local metadata for the given kind. |
 
 **Planned.** If [D49](../proposals/minimum-core.md#proposed-entry-b-d49-replace-the-dashboard-and-retire-notes)
 is approved, `snapshot` and `history` are collecting commands and will
@@ -96,7 +95,7 @@ be recorded in run history.
 
 The SDK supports string, integer, number, boolean and object settings
 and params. Only params also support arrays. Declare the label length
-and the section and kind enums in the params. The runner checks the
+and the section enum in the params. The runner checks the
 array type, and the handler checks its elements.
 
 History takes 1–20 distinct entity IDs, all in configured domains, and
@@ -117,7 +116,8 @@ give `upstream_unexpected`. Fail the command and save no partial result.
 Output paging applies only after the full response has been read.
 
 `get` gives `not_found` for an invalid, missing or unreadable save.
-A mismatched section or positive offset without a section gives
+`section` must fit the saved kind: `entities` for a snapshot, `samples` for
+a history. The wrong one, or a positive offset without a section, gives
 `bad_params`. Past the list's end the page is empty. Domain settings apply
 at collection.
 
@@ -139,29 +139,44 @@ instructions, descriptions, warnings and paging params.
 Build fresh objects from the declared fields at collection and on saved
 reads. The runner saves full normalised data and source before applying
 output projection. Discard all other attributes and all `context`, including
-`context.user_id`. Check for the credential before and after text shaping. Null a nullable
-field that contains it, or omit the containing row if the field is required.
-Reject a label or history query value carrying it as `bad_params`. Use
-fixed text for errors and counted warnings.
+`context.user_id`.
+
+Look for the token as an exact, case-sensitive substring of each upstream
+string, first as received and again after shaping. Where it is found, set a
+nullable field to null and drop the row if the field is `entity_id`, the
+only required upstream text. Reject a label or entity ID argument that
+contains it as `bad_params`. Use fixed text for errors and counted warnings.
+
+Fields of `data` by command. A key not listed for a command is absent, not
+null or empty.
 
 `data`
 
-| Field | Type | Source | Meaning / format | Flags |
-|-------|------|--------|------------------|-------|
-| `entities` | array | states | Snapshot entity records. | — |
-| `samples` | array | history | History records with timestamps. | — |
-| `summary` | object | normalised rows | Counts for the full result. | — |
-| `start_time` | string | window start | UTC seconds. History only. | — |
-| `end_time` | string | window end | UTC seconds. History only. | — |
-| `results` | array | store listing | Saved metadata. List only. | — |
-| `total` | integer | store page total | Files of requested kind. List only. | — |
+| Field | Type | `snapshot` | `history` | `get` | Meaning / format |
+|-------|------|------------|-----------|-------|------------------|
+| `entities` | array | always | absent | for a snapshot | Entity records (§4.1). |
+| `samples` | array | absent | always | for a history | Recorded states (§4.2). |
+| `summary` | object | always | always | without `section` | Count for the full result (§4.3). |
+| `start_time` | string | absent | always | history, without `section` | Window start, UTC seconds. |
+| `end_time` | string | absent | always | history, without `section` | Window end, UTC seconds. |
+
+`get` declares every field above. None carries an identifier or untrusted
+text itself. The records inside them do.
+
+**Timestamps.** Accept an ASCII string of `YYYY-MM-DDTHH:MM:SS`, then an
+optional fraction of 1 to 9 digits, then `Z` or an offset `+HH:MM` or
+`-HH:MM`. It must be a real date, time and offset. Convert it to UTC and
+write a new string: `YYYY-MM-DDTHH:MM:SSZ`, or with exactly six fraction
+digits when the input had a fraction. Cut extra digits, never round. Anything
+else, including a value outside years 1 to 9999 after conversion, is
+unusable. Upstream timestamp text is never passed through.
 
 ### 4.1 Current states
 
 `snapshot` includes `entities` and `summary`. HA returns the entities the
 user may read. Select configured domains locally before saving or returning
-data. Skip rows with invalid IDs or unreadable objects and keep the first
-valid row for a repeated ID. Warn with the counts of invalid and duplicate
+data. Skip rows with invalid IDs or unreadable objects. For a repeated ID
+keep the first valid row in the order HA sent them. Warn with the counts of invalid and duplicate
 rows. Excluded domains are expected and need no warning.
 
 `data.entities[]`
@@ -177,9 +192,7 @@ rows. Excluded domains are expected and need no warning.
 | `last_changed` | string? | `last_changed` | Time HA last changed state. | — |
 | `last_updated` | string? | `last_updated` | Time HA last updated the record. | — |
 
-Wrong-type or missing text or timestamps become null. Require an
-offset-bearing timestamp and normalise to UTC ending in `Z`, retaining
-fractional seconds when supplied (up to microsecond precision). Keep the
+Wrong-type or missing text and unusable timestamps become null. Keep the
 state as HA's text, in its stated unit, with no conversion. If `unit` is
 null the unit is unspecified. There is no separate domain or numeric
 field: the domain is the part of `entity_id` before the dot, and Muse can
@@ -195,8 +208,7 @@ row in that series may omit the ID when HA sends a minimal response.
 Skip a series whose first ID is missing, invalid or unrequested. Skip a
 row that carries a different ID, is not an object or has no usable time.
 Report malformed rows and series with fixed, counted warnings. Ignore
-attributes and discard any entities the caller did not request. Keep
-reported timestamps as supplied after UTC conversion, including any
+attributes and discard any entities the caller did not request. Keep any
 initial boundary record HA returns. The minimal-response shape and
 boundary behaviour still need a test-instance check (HA-7).
 
@@ -205,7 +217,7 @@ boundary behaviour still need a test-instance check (HA-7).
 | Field | Type | HA source | Meaning / format | Flags |
 |-------|------|-----------|------------------|-------|
 | `entity_id` | string | `entity_id` from series | Requested ID, max 128. | I, U |
-| `at` | string | `last_changed` or `last_updated` | Timestamp in UTC. | — |
+| `at` | string | `last_changed` or `last_updated` | Timestamp in UTC (§4.0). | — |
 | `state` | string? | `state` | Reported state text, max 128 chars. | U |
 
 Prefer a usable `last_changed` and fall back to a usable `last_updated`.
@@ -215,49 +227,24 @@ Use the timestamp and state text rules in §4.1. History returns raw state
 text with its time and ID. V1 fetches no extra metadata to infer a sample's
 unit, convert its state or join it to a current reading.
 
-### 4.3 Summary and saved listing
+### 4.3 Summary
 
 `data.summary`
 
 | Field | Type | Source | Meaning / unit | Flags |
 |-------|------|--------|----------------|-------|
-| `entities_total` | integer | snapshot rows | Retained entities. | — |
-| `by_domain` | array | snapshot rows | Count per retained domain. | — |
-| `unavailable` | integer | snapshot state | Entities reporting `unavailable`. | — |
-| `unknown` | integer | snapshot state | Entities reporting `unknown`. | — |
-| `samples_total` | integer | history rows | Retained recorded states. | — |
+| `entities_total` | integer | snapshot rows | Retained entities. Snapshot only. | — |
+| `samples_total` | integer | history rows | Retained recorded states. History only. | — |
 
-Snapshot has the first four summary fields. History has only
-`samples_total`. `unavailable` and `unknown` count states that equal those
-lower-case words exactly, compared with the original state string before
-sanitising or capping. `Unavailable` or ` unknown` is an ordinary state.
-
-`data.summary.by_domain[]`
-
-| Field | Type | Source | Meaning / unit | Flags |
-|-------|------|--------|----------------|-------|
-| `domain` | string | entity domain | Configured domain with retained rows. | — |
-| `count` | integer | entity rows | Entities in that domain. | — |
-
-`data.results[]`
-
-| Field | Type | Source | Meaning / format | Flags |
-|-------|------|--------|------------------|-------|
-| `id` | string | store item ID | Local handle accepted by `get`. | — |
-| `kind` | string | store item kind | `snapshot` or `history`. | — |
-| `collected_at` | string? | store metadata | UTC seconds, or null if unreadable. | — |
-| `label` | string? | store metadata | Owner label, up to 200 chars. | U |
-
-A store handle names a local result file. It has no HA entity or device ID.
+The total covers the whole result, so Muse knows its size when only a first
+page was returned. Muse counts domains and `unavailable` or `unknown`
+states from the records.
 
 ### 4.4 Order and paging
 
-Sort current states by entity ID and domain counts by domain. Sort history
-by timestamp, then entity ID, preserving upstream order for exact ties.
-List one kind at a time in descending store timestamp and ID order.
-Advance the offset by the number returned and use `total` for the end.
-The listing must fit the envelope budget even at the requested maximum
-(HA-8).
+Sort current states by entity ID. Sort history by timestamp, then entity
+ID, preserving upstream order for exact ties. Compare IDs by code point and
+timestamps as instants.
 
 Page `entities` or `samples` within the core's 88 KiB SDK output measure.
 Keep the summary and window on the whole result. Section-only `get`
@@ -269,14 +256,15 @@ start. `get` never saves again.
 
 The runner saves the sanitised full result once with mode 600. The store
 caps loads and listing metadata reads at 32 MiB. Writes have no matching
-cap. Before returning a saveable result, cap the compact UTF-8 JSON for
-shaped data and source at 31 MiB to leave room for metadata. Fail with
-`upstream_unexpected` above that proposed limit.
+cap. An 8 MiB response, shaped to the fields above, stays well under that,
+but the handler checks: `json.dumps` of data and source with
+`ensure_ascii=False` and compact separators must be at most 31 MiB in UTF-8,
+or the command fails with `upstream_unexpected` and saves nothing.
 
 ### 4.5 Source
 
 Fill the envelope's `source` for snapshots and their `get` reads. History
-and `list` leave it empty. Omit the HA host and other config fields,
+leaves it empty. Omit the HA host and other config fields,
 including location name, latitude, longitude and elevation.
 
 `source`
@@ -285,20 +273,8 @@ including location name, latitude, longitude and elevation.
 |-------|------|------------------|------------------|-------|
 | `ha_version` | string? | `version` | HA version, max 64 chars. | U |
 | `time_zone` | string? | `time_zone` | HA time-zone name, max 64 chars. | U |
-| `unit_system` | object? | `unit_system` | Selected HA unit labels. | — |
 
-`source.unit_system`
-
-| Field | Type | HA config source | Meaning / format | Flags |
-|-------|------|------------------|------------------|-------|
-| `temperature` | string? | `unit_system.temperature` | Default unit, max 32. | U |
-| `length` | string? | `unit_system.length` | Default unit, max 32. | U |
-| `mass` | string? | `unit_system.mass` | Default unit, max 32. | U |
-| `volume` | string? | `unit_system.volume` | Default unit, max 32. | U |
-
-These four child names are proposed and await verification (HA-7). A
-missing or wrong-type unit-system object gives null. These settings give
-context only. An entity's unit comes from that entity.
+Each entity carries its own unit, so HA's default units are left out.
 
 ## 5. Config
 
@@ -319,8 +295,10 @@ all files. A save that lands out of order can briefly leave one extra file.
 Saved states retain identifiers and can reveal routines.
 
 With `doctor --check`, read `GET /api/config` under doctor's shared deadline.
-The core maps 401 and 403 to `upstream_auth`. On success, ask the owner
-to confirm a non-admin user in the Read only group where available.
+The core maps 401 and 403 to `upstream_auth`. On success return exactly:
+
+- `Home Assistant answered and accepted the token`
+- `confirm in Home Assistant that this account is not an administrator; doctor cannot check it`
 
 ## 6. Tests
 
@@ -336,7 +314,7 @@ surrogate characters, huge numbers and non-finite values. Plant secrets
 in excluded attributes, URLs, config fields and error bodies, and echo
 the credential in a selected field. Check output, errors, saved files
 and logs. Include a large fixture that pages within 88 KiB and a response
-over 8 MiB that fails without a partial save. Check list and get across
+over 8 MiB that fails without a partial save. Check `get` across
 both kinds, retention, zero network on saved reads, identifier omission
 on every page, and the exact allow-list. Use the conformance suite and
 fixture-only CLI evidence.
@@ -350,7 +328,7 @@ fixture-only CLI evidence.
 - **HA-5.** **Planned**: WebSocket transport for area and device names
   needs Jon's hard-rule amendment and a separate decision entry.
 - **HA-6.** Jon chooses whether to permit an explicit HTTP exception.
-- **HA-7.** Confirm history mapping and unit names on a test instance.
+- **HA-7.** Confirm history mapping on a test instance.
   Review the proposed schemas and bounds before implementation.
-- **HA-8.** Decide how `list` fits the envelope at the largest page size.
-  Coordinate with UniFi's proposed saved listing (Q1 and Q2).
+- **HA-8.** V1 has no command to list saved results, like `unifi_wifi`
+  today. Decide one shape for both modules later (UniFi Q1 and Q2).
