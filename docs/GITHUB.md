@@ -41,10 +41,9 @@ after the PR. Merged branches clean themselves up.
      `pull-requests: read`.
 
 Find the fixture-house report in the CI run's `evidence` job summary and
-download the full scenario text from its `evidence` artifact. Old PR
-comments still load their images from the orphan `pr-evidence` branch.
-CI has stopped writing to that branch. Jon will decide separately whether
-to delete it. See [REVIEW.md, "Evidence"](REVIEW.md#evidence-before-and-after-every-pr).
+download the full scenario text from its `evidence` artifact. The old
+orphan `pr-evidence` branch was deleted on 2026-12-22, so screenshots in
+older PR comments no longer load. See [REVIEW.md, "Evidence"](REVIEW.md#evidence-before-and-after-every-pr).
 
 Click **Save** in each section.
 
