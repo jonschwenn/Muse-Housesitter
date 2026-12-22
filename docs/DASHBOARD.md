@@ -460,12 +460,11 @@ housesitter: serve: cannot bind 127.0.0.1:8080: address already in use; stop the
 
 ## 6. Evidence
 
-Front-end PRs carry rendered before/after screenshots (REVIEW.md,
-"Evidence"). Each page is captured for each fixture, with `index.html` at
-phone and desktop widths and `eink.html` at 800 × 480. The screenshot tooling
-exists (`scripts/ui_evidence.py`, tested in `tests/test_ui_evidence.py`)
-and runs in CI. The evidence-publish workflow publishes the screenshots
-(D16).
+For a PR that changes a page Housesitter serves, describe how you checked
+the page. Jon checks it on the Pi. CI renders no pages. The optional local
+browser tests in [`tests/test_dashboard_browser.py`](../tests/test_dashboard_browser.py)
+need the `ui` extra and Playwright Chromium. See
+[REVIEW.md, "Evidence"](REVIEW.md#evidence-before-and-after-every-pr).
 
 ## 7. Design bakeoff (complete)
 
@@ -480,5 +479,5 @@ e-ink composition, with the Slate / Blue palette in light and dark modes
 these choices together.
 
 Jon expects to tweak specific aspects over time for actionability and
-quality, each through a normal PR with screenshot evidence. See
+quality, each through a normal PR. See
 [DECISIONS D17](DECISIONS.md#d17-dashboard-design-bakeoff-outcome-2026-11-07-jon).

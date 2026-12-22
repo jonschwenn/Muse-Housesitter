@@ -19,7 +19,7 @@ build/
 out/
 coverage/
 *.egg-info/
-# CI test-job output (uploaded as the test-results artifact, never committed)
+# CI test-job output (never committed)
 junit.xml
 
 # Logs

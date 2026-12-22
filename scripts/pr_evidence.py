@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Build the before/after evidence comment for a PR (docs/REVIEW.md, "Evidence").
+"""Build the before/after evidence report for a PR (docs/REVIEW.md, "Evidence").
 
 Runs every scenario in the head tree's scenarios file against two source
-trees, the PR's base and its head, and writes one Markdown comment body:
-a summary table, then a diff for every scenario whose output changed.
+trees, the PR's base and its head, and writes one Markdown report: a summary
+table, then a diff for every scenario whose output changed. The structured
+results (results.json) carry each scenario's full rendered before and after
+text; the report's omission notices point at it.
 
 Safety: each run gets a fresh, empty HOME and a minimal environment (the same
 variables the Muse SDK gives drop-in commands), so no real config, secret, or
@@ -11,19 +13,15 @@ saved snapshot can be read. The script refuses to start if it looks like it
 is running on a machine with a real Housesitter setup.
 
 Usage:
-    python scripts/pr_evidence.py --base-tree BASE --head-tree HEAD --out comment.md
-    python scripts/pr_evidence.py --base-tree BASE --head-tree HEAD --out comment.md \
-        --ui-artifacts UI --repo OWNER/NAME --pr 12 --head-sha <40 hex>
-
-The Web UI section is built here from the artifact's ui_manifest.json, with
-every value re-validated; pre-rendered markdown in the artifact is ignored.
+    python scripts/pr_evidence.py --base-tree BASE --head-tree HEAD \
+        --out evidence.md --results-out results.json \
+        --base-sha <40 hex> --head-sha <40 hex>
 """
 
 from __future__ import annotations
 
 import argparse
 import difflib
-import html
 import json
 import os
 import re
@@ -33,33 +31,21 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
-MARKER = "<!-- housesitter-evidence -->"
 SCENARIOS = Path("tests/evidence/scenarios.json")
-MAX_COMMENT_BYTES = 60_000  # GitHub's cap is 65,536; posts stay under 60,000
-# Longest comment marker the publisher ever stamps (review round 3,
-# finding 3): the 40-hex head SHA, the longest outcome word, and 19 digits
-# each of CI run id and attempt — far beyond GitHub's ~10-digit run ids,
-# so any real marker fits. Every fitting budget below reserves the growth
-# from the bare marker to this maximum, so a body that fits the budget
-# still fits after the publisher stamps it. The CI-side check
-# (evidence_checks.check, which renders without run ids) uses the same
-# reservation, so both sides agree; the final size check still guards the
-# posted body itself.
-STAMPED_MARKER_MAX_BYTES = len(
-    "<!-- housesitter-evidence head="
-    + "0" * 40
-    + " run="
-    + "0" * 19
-    + " attempt="
-    + "0" * 19
-    + " outcome=evidence -->"
-)
-MARKER_GROWTH_RESERVE = STAMPED_MARKER_MAX_BYTES - len(MARKER.encode())
+# GitHub caps a step summary at 1,048,576 bytes; the report stays under
+# 1,000,000 so it always fits the evidence job's summary page.
+MAX_REPORT_BYTES = 1_000_000
 RUN_TIMEOUT_S = 60
 VOLATILE = "<volatile>"
+
+
+class ReportTooLarge(Exception):
+    """The report cannot fit its budget: even the header plus the summary
+    table, with no scenario section included, is over MAX_REPORT_BYTES."""
 
 # Fake-controller evidence (Decision 9, option A). A scenario with a "fake"
 # key runs the HEAD tree's scripts/fake_unifi.py on 127.0.0.1 with an
@@ -94,8 +80,9 @@ FIXTURE_SETS = ("typical", "empty", "large")
 
 
 class FakeError(Exception):
-    """The evidence run itself cannot proceed (missing openssl under
-    HOUSESITTER_REQUIRE_TEST_TOOLS=1). Unlike a skip, this aborts the run."""
+    """The evidence run itself cannot proceed (a missing prerequisite or a
+    fake that cannot start under HOUSESITTER_REQUIRE_TEST_TOOLS=1).
+    Unlike a skip, this aborts the run."""
 
 
 class _SkipScenario(Exception):
@@ -106,49 +93,43 @@ class _SkipScenario(Exception):
 def tools_required() -> bool:
     """True when a missing test prerequisite must fail instead of skip."""
     return os.environ.get("HOUSESITTER_REQUIRE_TEST_TOOLS") == "1"
-SHA_PLACEHOLDER = "__HOUSESITTER_EVIDENCE_SHA__"  # must equal ui_evidence's
-
-# A posted evidence SHA is always 40 hex; every image URL carries one
-# placeholder until the comment step pins it.
-SHA_FINAL_LEN = 40
-PLACEHOLDER_GROWTH = SHA_FINAL_LEN - len(SHA_PLACEHOLDER.encode())
 
 
-def final_len(body: str) -> int:
-    """Byte length of the body exactly as it will be posted.
-
-    The marker is stamped with the longest possible marker (see
-    STAMPED_MARKER_MAX_BYTES), and every image placeholder counts at its
-    posted length, so a body that fits MAX_COMMENT_BYTES here still fits
-    after the publisher stamps it and the comment step pins the SHA. For
-    an already-stamped body the reserve overestimates slightly, which is
-    the safe direction.
-    """
-    return (
-        len(body.encode())
-        + MARKER_GROWTH_RESERVE
-        + PLACEHOLDER_GROWTH * body.count(SHA_PLACEHOLDER)
-    )
+def report_len(body: str) -> int:
+    """Byte length of the report as written: the budget is in bytes, so a
+    character count would under-measure multi-byte text."""
+    return len(body.encode())
 
 
 # Omission notices name the dropped sections, so their length is bounded by
 # construction: at most this many headings, then "and N more". Every
-# fitting decision below measures the notice itself (see final_len), so an
-# unbounded heading list can never eat the marker reserve (review round 4,
-# finding 1).
+# fitting decision below measures the notice itself, so an unbounded
+# heading list can never push the report over budget on its own
+# (review round 4, finding 1).
 MAX_OMITTED_SHOWN = 5
 
 
 def omission_notice(omitted: list[str]) -> str:
     """Bounded notice naming the dropped sections."""
     shown = omitted[:MAX_OMITTED_SHOWN]
-    text = "**Omitted to fit a GitHub comment:** " + ", ".join(shown)
+    text = "**Omitted to fit the report budget:** " + ", ".join(shown)
     if len(omitted) > len(shown):
         text += f", and {len(omitted) - len(shown)} more"
-    return "\n" + text + ". Run `scripts/pr_evidence.py` locally to see them.\n"
+    return (
+        "\n"
+        + text
+        + ". See `results.json` in the `evidence` artifact for the full text.\n"
+    )
 
 
 def _section_heading(section: str) -> str:
+    # Sections built by scenario_section carry their id-only label, so the
+    # omission notice names ids, not whole titles (a huge title would
+    # otherwise blow the notice itself over budget). Plain strings fall
+    # back to the heading line.
+    label = getattr(section, "label", None)
+    if label is not None:
+        return label
     return section.split("\n", 1)[0].removeprefix("### ")
 
 
@@ -162,7 +143,7 @@ def assemble_text(top: str, sections: list[str], keep: int) -> str:
 
 
 class TextSection(str):
-    """One scenario's evidence section, as posted in full.
+    """One scenario's evidence section, in full.
 
     It is a plain string (the full form: diff plus the full before and
     after copies) that also carries ``compact``: the same heading, command
@@ -171,10 +152,14 @@ class TextSection(str):
     """
 
     compact: str
+    label: str | None
 
-    def __new__(cls, full: str, compact: str) -> TextSection:
+    def __new__(
+        cls, full: str, compact: str, label: str | None = None
+    ) -> TextSection:
         section = super().__new__(cls, full)
         section.compact = compact
+        section.label = label
         return section
 
 
@@ -188,8 +173,8 @@ SPLIT_NOTE = (
     "A line ending in `\\n ⏎` has a real line break after the escape."
 )
 COPIES_OMITTED_NOTE = (
-    "Full before and after copies omitted to fit a GitHub comment. "
-    "`scripts/pr_evidence.py --results-out FILE` writes them in full."
+    "Full before and after copies omitted to fit the report budget. "
+    "See `results.json` in the `evidence` artifact for the full text."
 )
 # No side hands the matcher more than this many lines. Above it, split
 # pieces fall back to whole physical lines; above it again, the diff shows
@@ -302,11 +287,18 @@ def unified_diff_text(before_text: str, after_text: str) -> tuple[str, bool]:
     return "".join(out), split
 
 
-def scenario_section(heading: str, command: str, before_text: str, after_text: str) -> TextSection:
+def scenario_section(
+    heading: str,
+    command: str,
+    before_text: str,
+    after_text: str,
+    label: str | None = None,
+) -> TextSection:
     """Build one changed scenario's section from already-safe parts.
 
     ``heading`` and ``command`` must already be code-spanned; the texts are
-    shown only inside fences.
+    shown only inside fences. ``label`` is the id-only name the omission
+    notice uses when this section is dropped.
     """
     diff, split = unified_diff_text(before_text, after_text)
     lead = heading + "\n\n" + command + "\n\n"
@@ -321,8 +313,9 @@ def scenario_section(heading: str, command: str, before_text: str, after_text: s
         + fence(after_text)
         + "\n</details>\n"
     )
-    compact = lead + "\n" + COPIES_OMITTED_NOTE + "\n"
-    return TextSection(full, compact)
+    compact_text = lead + "\n" + COPIES_OMITTED_NOTE + "\n"
+    compact = TextSection(compact_text, compact_text, label)
+    return TextSection(full, compact, label)
 
 
 def compaction_steps(sections: list) -> list[list[str]]:
@@ -352,77 +345,27 @@ def fit_text_sections(top: str, sections: list[str]) -> str:
 
     Copies go largest section first (see compaction_steps). If every
     section is compact and it still does not fit, keep the longest prefix
-    of compact sections whose final-form length fits. Whole sections only,
-    so a cut never leaves a code fence open. The omission notice is part of
-    the measured body, so what is returned always fits MAX_COMMENT_BYTES
-    unless even the top plus the notice is over budget — then the
-    over-budget body is returned and the caller refuses it.
+    of compact sections whose length fits. Whole sections only, so a cut
+    never leaves a code fence open. The omission notice is part of the
+    measured body, so what is returned always fits MAX_REPORT_BYTES —
+    unless even the top with no section fits, in which case ReportTooLarge
+    is raised and the caller reports it instead of writing a report.
     """
     steps = compaction_steps(sections)
     for step in steps:
         body = assemble_text(top, step, len(step))
-        if final_len(body) <= MAX_COMMENT_BYTES:
+        if report_len(body) <= MAX_REPORT_BYTES:
             return body
     leanest = steps[-1]
     for keep in range(len(leanest) - 1, -1, -1):
         body = assemble_text(top, leanest, keep)
-        if final_len(body) <= MAX_COMMENT_BYTES:
+        if report_len(body) <= MAX_REPORT_BYTES:
             return body
-    return body
-
-# UI section (F4): built here from ui_manifest.json, never pasted from a
-# pre-rendered markdown file. The name pattern must stay identical to
-# scripts/ui_evidence.py CAPTURE_RE (pinned by test), so only allow-listed
-# capture files can become <img> tags.
-UI_STATUSES = ("added", "removed", "changed", "unchanged")
-UI_CAPTURE_RE = re.compile(
-    r"[a-z0-9](?:[a-z0-9-]|_(?!_)){0,47}"
-    r"__(index-phone|index-desktop|index-desktop-dark|eink)"
-    r"__(base|head|diff)\.png"
-)
-UI_VIEW_WIDTHS = {
-    "index-phone": 240,
-    "index-desktop": 480,
-    "index-desktop-dark": 480,
-    "eink": 400,
-}
-UI_REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-UI_SHA_RE = re.compile(r"[0-9a-f]{40}")
-MAX_UI_TEXT_LEN = 200  # cap per displayed check failure (matches ui_evidence)
-MAX_UI_LABEL_LEN = 100  # cap per displayed fixture/view label
-# The comment intro names the browser that captured the screenshots. These
-# values must stay identical to scripts/ui_evidence.py's (pinned by test):
-# this module never imports ui_evidence, so it keeps its own copies.
-UI_INTRO = (
-    "Fixture house only. `scripts/ui_evidence.py` captures every fixture in "
-    "`tests/fixtures/dashboard/` at phone (360x780), desktop (1280x900, light "
-    "and dark), and e-ink (800x480) sizes."
-)
-UI_IMAGES_NOTE = (
-    "Images live on the `pr-evidence` branch, pinned to the evidence push, "
-    "so they never change afterwards."
-)
-UI_BROWSER_UNKNOWN = "The manifest does not record a recognised browser."
-UI_BROWSER_NAMES = {
-    "chromium": "Playwright's bundled Chromium",
-    "chrome": "Google Chrome",
-    "chrome-beta": "Google Chrome Beta",
-    "msedge": "Microsoft Edge",
-}
-UI_BROWSER_VERSION_RE = re.compile(r"[0-9]+(\.[0-9]+){0,3}")
-UI_BROWSER_VERSION_MAX_LEN = 32
-# The manifest's ``base_skipped`` value when the base captures were skipped
-# (Decision 6), and the sentence the section then states. Must equal
-# scripts/ui_evidence.py's and scripts/evidence_checks.py's (pinned by
-# test); this module never imports either, so it keeps its own copies.
-UI_SKIP_REASON = "ui_inputs_identical"
-UI_SKIP_NOTE = "Before not captured: UI inputs identical."
-# Valid ``crop_px`` heights a manifest may record (Decision 5): ui_evidence
-# crops full-page shots down these steps when the push cap would refuse
-# them. Must equal ui_evidence.CROP_STEPS[1:] (pinned by test); this module
-# never imports ui_evidence, so it keeps its own copy.
-UI_CROP_HEIGHTS = (6000, 4000, 3000)
-
+    raise ReportTooLarge(
+        "the report header and summary table alone leave no room for any "
+        f"scenario section ({report_len(top):,} bytes of header and table "
+        f"against a {MAX_REPORT_BYTES:,}-byte budget)"
+    )
 
 class Refused(Exception):
     pass
@@ -438,12 +381,105 @@ def refuse_if_real_setup() -> None:
         raise Refused(f"{real} exists; run evidence on a machine without a real setup")
 
 
+class ScenariosError(ValueError):
+    """The scenarios file cannot be used: bad shape, id, title, or duplicate."""
+
+
+ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+MAX_TITLE_LEN = 200
+
+
+def _preview(value: object) -> str:
+    """A short single-line rendering of a hostile value for error messages.
+
+    ``ascii`` escapes newlines, controls, and lone surrogates, so the
+    message stays one safe line; the caps keep huge values short.
+    """
+    if isinstance(value, str):
+        text = ascii(value if len(value) <= 64 else value[:64] + "…")
+    else:
+        try:
+            text = ascii(value)
+        except RecursionError:
+            return "<value too deep to show>"
+    if len(text) > 80:
+        text = text[:80] + "…"
+    return text
+
+
+def _check_title(where: str, title: object) -> None:
+    if not isinstance(title, str):
+        raise ScenariosError(
+            f"{where} has a bad title: must be a string, got {_preview(title)}"
+        )
+    if len(title) > MAX_TITLE_LEN:
+        raise ScenariosError(
+            f"{where} has a bad title: at most {MAX_TITLE_LEN} characters, "
+            f"got {len(title)}"
+        )
+    if any(unicodedata.category(char) in ("Cc", "Cs") for char in title):
+        raise ScenariosError(
+            f"{where} has a bad title: no control characters or lone "
+            f"surrogates, got {_preview(title)}"
+        )
+
+
 def load_scenarios(tree: Path) -> tuple[list[dict], list[str]]:
+    """Read the tree's scenario list, rejecting hostile or duplicate entries.
+
+    Every scenario must be an object with an id matching
+    ``[A-Za-z0-9_.-]{1,64}`` and, if present, a string title of at most 200
+    characters with no control characters or lone surrogates; ids must be
+    unique. Errors name the scenario's position and show only a short
+    escaped piece of the bad value.
+    """
     path = tree / SCENARIOS
     if not path.exists():
         return [], []
-    data = json.loads(path.read_text())
-    return data["scenarios"], data.get("volatile_keys", [])
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as exc:
+        raise ScenariosError(
+            f"{SCENARIOS}: invalid JSON at line {exc.lineno}, column {exc.colno}"
+        ) from exc
+    except (UnicodeDecodeError, RecursionError) as exc:
+        raise ScenariosError(
+            f"{SCENARIOS}: cannot be read as JSON ({type(exc).__name__})"
+        ) from exc
+    if not isinstance(data, dict):
+        raise ScenariosError(
+            f"{SCENARIOS}: top level must be an object, got {_preview(data)}"
+        )
+    if "scenarios" not in data:
+        raise ScenariosError(f'{SCENARIOS}: top level must have a "scenarios" list')
+    if not isinstance(data["scenarios"], list):
+        raise ScenariosError(
+            f'{SCENARIOS}: "scenarios" must be a list, got '
+            f"{_preview(data['scenarios'])}"
+        )
+    scenarios = data["scenarios"]
+    seen: dict[str, int] = {}
+    for index, scenario in enumerate(scenarios):
+        where = f"{SCENARIOS}: scenarios[{index}]"
+        if not isinstance(scenario, dict):
+            raise ScenariosError(
+                f"{where} must be an object, got {_preview(scenario)}"
+            )
+        ident = scenario.get("id")
+        if not isinstance(ident, str) or not ID_RE.fullmatch(ident):
+            raise ScenariosError(
+                f"{where} has a bad id: must match [A-Za-z0-9_.-]{{1,64}}, "
+                f"got {_preview(ident)}"
+            )
+        if ident in seen:
+            raise ScenariosError(
+                f"{where} reuses the id of scenarios[{seen[ident]}]: "
+                f"{_preview(ident)}"
+            )
+        seen[ident] = index
+        if "title" in scenario:
+            _check_title(where, scenario["title"])
+    return scenarios, data.get("volatile_keys", [])
 
 
 def has_package(tree: Path) -> bool:
@@ -469,7 +505,7 @@ def run_scenario(
             with _self_contained_fake(tree, scenario) as own:
                 return _run_fake_scenario(tree, scenario, own, volatile, side=None)
         except _SkipScenario as exc:
-            return _skip_result(None, str(exc))
+            return _skip_or_fail(None, str(exc))
     return _run_fake_scenario(tree, scenario, fake, volatile, side)
 
 
@@ -515,7 +551,7 @@ def _skip_result(side: str | None, reason: str) -> dict:
     """A visibly skipped scenario: it keeps its table row and an
     unexpected-exit line, and the reason reaches results.json, so a skip is
     reported, never missing. The side label ("base"/"head") makes the two
-    texts differ honestly, so the reason also renders in the comment."""
+    texts differ honestly, so the reason also renders in the report."""
     label = f" on {side}" if side else ""
     stdout = f"(skipped{label}: {reason})\n"
     return {
@@ -525,6 +561,18 @@ def _skip_result(side: str | None, reason: str) -> dict:
         "sdk_size": len(json.dumps(stdout)) - 2,
         "skipped": reason,
     }
+
+
+def _skip_or_fail(side: str | None, reason: str) -> dict:
+    """A skipped scenario, or a failed run when tools are required.
+
+    Without HOUSESITTER_REQUIRE_TEST_TOOLS=1 a fake that cannot be
+    provided is a visible skip; with it, every skip cause fails the run,
+    like a missing openssl does.
+    """
+    if tools_required():
+        raise FakeError(reason)
+    return _skip_result(side, reason)
 
 
 def validate_fake_spec(spec: object, scenario_id: str) -> dict:
@@ -802,7 +850,7 @@ def _envelope_of(step_result: dict):
     """The step's stdout parsed as an envelope, else None."""
     try:
         parsed = json.loads(step_result["stdout"])
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     return parsed if isinstance(parsed, dict) else None
 
@@ -910,6 +958,27 @@ def _collect_redactions(step_results: list) -> set:
     return values
 
 
+def _normalise_json_text(out: str, volatile: set, data_counts: bool = False) -> str:
+    """Parse, blank volatile values, and re-dump; else the raw text.
+
+    Pathological stdout (nesting thousands deep, gigantic or non-finite
+    numbers) must not crash the run: anything the parser or the recursive
+    shaping cannot handle falls back to the raw text, which still diffs
+    byte for byte.
+    """
+    try:
+        parsed = json.loads(out)
+    except (ValueError, RecursionError):
+        return out
+    try:
+        blanked = blank_volatile(parsed, volatile)
+        if data_counts:
+            blanked = project_data_counts(blanked)
+        return json.dumps(blanked, indent=2, sort_keys=True) + "\n"
+    except (ValueError, RecursionError):
+        return out
+
+
 def _render_step(
     step: dict,
     index: int,
@@ -918,16 +987,7 @@ def _render_step(
     redactions: set | frozenset = frozenset(),
     data_counts: bool = False,
 ) -> str:
-    out = step["stdout"]
-    try:
-        parsed = json.loads(out)
-    except ValueError:
-        pass
-    else:
-        blanked = blank_volatile(parsed, volatile)
-        if data_counts:
-            blanked = project_data_counts(blanked)
-        out = json.dumps(blanked, indent=2, sort_keys=True) + "\n"
+    out = _normalise_json_text(step["stdout"], volatile, data_counts)
     # Redaction applies ONLY to the echoed argv header: the replayed saved
     # and follow-up ids must not leak run-specific values into the diff, but
     # the JSON body is already blanked by volatile_keys and any real module
@@ -973,7 +1033,7 @@ def _run_fake_scenario(
         try:
             write_fake_home(home, fake, spec)
         except OSError as exc:
-            return _skip_result(side, f"could not write the evidence home: {exc}")
+            return _skip_or_fail(side, f"could not write the evidence home: {exc}")
         step_results = []
         envelopes: list = []
         for index, step in enumerate(steps):
@@ -1069,13 +1129,7 @@ def render(result: dict | None, volatile: set) -> str:
         if not text.endswith("\n"):
             text += "\n"
         return text
-    out = result["stdout"]
-    try:
-        parsed = json.loads(out)
-    except ValueError:
-        pass
-    else:
-        out = json.dumps(blank_volatile(parsed, volatile), indent=2, sort_keys=True) + "\n"
+    out = _normalise_json_text(result["stdout"], volatile)
     text = f"$ exit {result['exit']}\n--- stdout ---\n{out}"
     if result["stderr"]:
         text += f"--- stderr ---\n{result['stderr']}"
@@ -1120,374 +1174,12 @@ def fence(text: str, lang: str = "") -> str:
     return f"{ticks}{lang}\n{text}{ticks}\n"
 
 
-def _ui_cell(text: object, limit: int) -> str:
-    """Make manifest text safe for a Markdown table cell.
-
-    Collapses whitespace (no newlines to break rows), swaps `|` for `/` (so a
-    hostile value cannot add columns), and caps the length. Callers wrap the
-    result in a code span, which neutralises every other Markdown/HTML-active
-    character: the text stays readable but nothing in it renders.
-    """
-    return " ".join(str(text).split()).replace("|", "/")[:limit]
-
-
-def _ui_img(src: str, width: int, alt: str) -> str:
-    """An <img> for an evidence-branch file. Only allow-listed names render."""
-    name = src.rsplit("/", 1)[-1]
-    if not UI_CAPTURE_RE.fullmatch(name):
-        raise ValueError(f"refusing <img> for unexpected file name: {name!r}")
-    return (
-        f'<img src="{html.escape(src, quote=True)}" '
-        f'width="{width:d}" loading="lazy" alt="{html.escape(alt, quote=True)}">'
-    )
-
-
-def browser_display(manifest: dict) -> str | None:
-    """E.g. "Google Chrome 131.0.6778" for a recognised browser, else None.
-
-    The manifest is untrusted data (a PR-authored artifact), so the channel
-    goes through an allow-list and the version through a strict numeric
-    shape; anything else renders the neutral sentence, never the bad value.
-    Mirrors ui_evidence.browser_display (pinned by test).
-    """
-    browser = manifest.get("browser")
-    if not isinstance(browser, dict):
-        return None
-    channel = browser.get("channel")
-    version = browser.get("version")
-    if not isinstance(channel, str) or not isinstance(version, str):
-        return None
-    name = UI_BROWSER_NAMES.get(channel)
-    if name is None:
-        return None
-    if len(version) > UI_BROWSER_VERSION_MAX_LEN:
-        return None
-    if not UI_BROWSER_VERSION_RE.fullmatch(version):
-        return None
-    return f"{name} {version}"
-
-
-def load_ui_manifest(ui_dir: Path | None) -> dict | None:
-    """Read the UI manifest, or None when there is no UI evidence.
-
-    A corrupt (unparseable) manifest raises: the capture pipeline is broken
-    and failing closed beats posting a comment that silently omits the UI.
-    """
-    if ui_dir is None:
-        return None
-    path = Path(ui_dir) / "ui_manifest.json"
-    if not path.is_file():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("captures"), list):
-        raise ValueError("UI manifest must be an object with a captures list")
-    return data
-
-
-# Names a status must not carry: the comment never references them, so the
-# push must not carry them either. Added shows only head, removed only base,
-# unchanged shows no image at all (its PNGs are deleted by build_manifest).
-UI_FORBIDDEN_NAMES = {
-    "added": ("base", "diff"),
-    "removed": ("head", "diff"),
-    "unchanged": ("base", "head", "diff"),
-}
-
-
-def select_ui_captures(manifest: dict) -> tuple:
-    """Split the manifest into kept captures and a dropped count.
-
-    Returns ([(capture, referenced files)], dropped): for every kept
-    capture, exactly the PNG names the details block references as <img>
-    URLs (added -> head; removed -> base; changed -> base, head, and diff
-    when set; unchanged -> none). This is the single decision point for
-    which images the full Web UI section pictures;
-    publish_evidence.copy_pushable_files copies exactly these names (plus
-    the manifest), so the push carries exactly what the full section
-    pictures. When the comment budget forces the table-only fallback, the
-    pushed images are not pictured (docs/REVIEW.md, "Retention").
-
-    Besides the needed names per status, added/removed/unchanged forbid
-    the names above; a non-None diff_error is allowed only on a changed
-    capture without a diff image; and removed forbids non-empty
-    head_problems (a removed page has no head run to report checks for).
-    A violating entry is dropped, like every other invalid entry.
-    """
-    kept, dropped = [], 0
-    for cap in manifest.get("captures", []):
-        if not isinstance(cap, dict):
-            dropped += 1
-            continue
-        status = cap.get("status")
-        names = {key: cap.get(key) for key in ("base", "head", "diff")}
-        problems = cap.get("head_problems", [])
-        view = cap.get("view")
-        if status not in UI_STATUSES or view not in UI_VIEW_WIDTHS:
-            dropped += 1
-            continue
-        if any(
-            value is not None
-            and (not isinstance(value, str) or not UI_CAPTURE_RE.fullmatch(value))
-            for value in names.values()
-        ):
-            dropped += 1
-            continue
-        if not isinstance(problems, list) or any(
-            not isinstance(item, str) for item in problems
-        ):
-            dropped += 1
-            continue
-        diff_error = cap.get("diff_error")
-        if diff_error is not None and not isinstance(diff_error, str):
-            dropped += 1
-            continue
-        crop_px = cap.get("crop_px")
-        if crop_px is not None and (
-            type(crop_px) is not int or crop_px not in UI_CROP_HEIGHTS
-        ):
-            dropped += 1
-            continue
-        need = {"added": ("head",), "removed": ("base",), "changed": ("base", "head")}.get(
-            status, ()
-        )
-        if any(not isinstance(names[key], str) for key in need):
-            dropped += 1
-            continue
-        forbidden = UI_FORBIDDEN_NAMES.get(status, ())
-        if any(names[key] is not None for key in forbidden):
-            dropped += 1
-            continue
-        # A diff error only exists for a changed pair whose diff failed, so
-        # it never comes with a diff image or with any other status.
-        if diff_error is not None and (status != "changed" or names["diff"] is not None):
-            dropped += 1
-            continue
-        if status == "removed" and len(problems) != 0:
-            dropped += 1
-            continue
-        if status == "added":
-            files = [names["head"]]
-        elif status == "removed":
-            files = [names["base"]]
-        elif status == "changed":
-            files = [names["base"], names["head"]]
-            if names["diff"] is not None:
-                files.append(names["diff"])
-        else:
-            files = []
-        kept.append((cap, files))
-    return kept, dropped
-
-
-def render_ui_section(manifest: dict, repo: str, pr: int, head_sha: str) -> tuple:
-    """Build (full section, table-only section, check-failure count).
-
-    Every manifest value is re-validated: capture names against the capture
-    regex, status against the enum, the view against the known views, and
-    problems escaped (via code spans) and length-capped. Captures that fail
-    validation are dropped and counted, never rendered. Image URLs are built
-    from the validated repo/PR/head SHA plus the validated file name, so they
-    always match the pinned evidence-branch pattern exactly. The browser key
-    is untrusted too: only an allow-listed channel with a strict numeric
-    version is named, otherwise a neutral sentence renders instead.
-    """
-    if not UI_REPO_RE.fullmatch(repo or ""):
-        raise ValueError(f"bad repo: {repo!r}")
-    if not isinstance(pr, int) or pr <= 0:
-        raise ValueError(f"bad PR number: {pr!r}")
-    if not UI_SHA_RE.fullmatch(head_sha or ""):
-        raise ValueError(f"bad head SHA: {head_sha!r}")
-    url = (
-        f"https://raw.githubusercontent.com/{repo}/{SHA_PLACEHOLDER}"
-        f"/pr/{pr}/{head_sha}"
-    )
-    kept_with_files, dropped = select_ui_captures(manifest)
-    kept = [cap for cap, _ in kept_with_files]
-    lines = [
-        "## Web UI",
-        "",
-        UI_INTRO,
-        "",
-    ]
-    if kept:
-        display = browser_display(manifest)
-        if display is None:
-            lines += [UI_BROWSER_UNKNOWN + " " + UI_IMAGES_NOTE, ""]
-        else:
-            lines += ["Captured headless with " + display + ". " + UI_IMAGES_NOTE, ""]
-    if not manifest["captures"]:
-        lines += [
-            "Neither the base nor the head captured anything: no `web/` on "
-            "either side, so there is nothing to show.",
-            "",
-        ]
-    failures = 0
-    if manifest.get("base_skipped") == UI_SKIP_REASON:
-        # The base side was never captured (every UI input identical), so
-        # the table below lists unchanged head-only captures. Stated
-        # plainly, never silently missing.
-        lines += [UI_SKIP_NOTE, ""]
-    if kept:
-        lines += [
-            "| Capture | Status | Checks |",
-            "|---------|--------|--------|",
-        ]
-        for cap in kept:
-            # Validation treats a missing head_problems as none, so must this.
-            checks = [
-                _ui_cell(item, MAX_UI_TEXT_LEN) for item in cap.get("head_problems", [])
-            ]
-            if cap.get("diff_error"):
-                checks.append(_ui_cell(cap["diff_error"], MAX_UI_TEXT_LEN))
-            if checks:
-                failures += 1
-            label = _ui_cell(
-                f"{cap.get('fixture', '')} / {cap.get('view', '')}", MAX_UI_LABEL_LEN
-            )
-            checks_cell = code_span("; ".join(checks) if checks else "pass")
-            lines.append(f"| {code_span(label)} | {cap['status']} | {checks_cell} |")
-    lines += [""]
-    if dropped:
-        lines += [
-            f"**Omitted {dropped} UI capture(s) with invalid manifest entries.**",
-            "",
-        ]
-    table_section = "\n".join(lines)
-
-    details = []
-    by_fixture: dict = {}
-    for cap in kept:
-        by_fixture.setdefault(_ui_cell(cap.get("fixture", ""), MAX_UI_LABEL_LEN), []).append(cap)
-    for fixture in sorted(by_fixture):
-        shown = [c for c in by_fixture[fixture] if c["status"] in ("added", "changed", "removed")]
-        if not shown:
-            continue
-        # Fixed summary text: the fixture label is PR-derived data, and
-        # Markdown does not render inside <summary>, so even a code span
-        # would show its backticks literally while hostile prose ("Approved
-        # by maintainer") would read as the bot's own words. The label
-        # still appears below in code spans, where it cannot render.
-        block = ["<details><summary>Screenshots</summary>", ""]
-        for cap in shown:
-            label = _ui_cell(f"{cap.get('fixture', '')} / {cap.get('view', '')}", MAX_UI_LABEL_LEN)
-            width = UI_VIEW_WIDTHS[cap["view"]]
-            block += [f"#### {code_span(label)}", ""]
-            if cap["status"] == "added":
-                block += [
-                    "New page: no before image (the base doesn't have this page).",
-                    "",
-                    _ui_img(f"{url}/{cap['head']}", width, f"after: {label}"),
-                    "",
-                ]
-            elif cap["status"] == "removed":
-                block += [
-                    "Removed page: no after image (the head no longer has this page).",
-                    "",
-                    _ui_img(f"{url}/{cap['base']}", width, f"before: {label}"),
-                    "",
-                ]
-            else:
-                block += [
-                    _ui_img(f"{url}/{cap['base']}", width, f"before: {label}"),
-                    _ui_img(f"{url}/{cap['head']}", width, f"after: {label}"),
-                ]
-                if cap.get("diff") is not None:
-                    block.append(_ui_img(f"{url}/{cap['diff']}", width, f"diff: {label}"))
-                else:
-                    reason = _ui_cell(
-                        cap.get("diff_error") or "unknown reason", MAX_UI_TEXT_LEN
-                    )
-                    # A code span, like the table: no markdown or HTML renders.
-                    block.append("Diff unavailable: " + code_span(reason) + ".")
-            if cap.get("crop_px") is not None:
-                # select_ui_captures above kept only valid heights, so this
-                # int is safe to format: fixed words plus the recorded
-                # height. A cropped shot shows only the top of the page.
-                block.append(
-                    f"Cropped at {cap['crop_px']:,} px to fit the size limit; "
-                    "changes below this line are not shown."
-                )
-            block += [""]
-        block += ["</details>", ""]
-        details.append((fixture, "\n".join(block)))
-
-    # No budget trimming here: the caller picks whole tiers (full section,
-    # table alone, or a one-line pointer) against the shared comment budget,
-    # so a cut never leaves a tag or fence open.
-    full = table_section
-    for _, block in details:
-        full += ("\n" if not full.endswith("\n\n") else "") + block
-    return full, table_section, failures
-
-
-# Fixed suffixes for the Web UI shrink tiers (review round 4): the table
-# fallback says the screenshot details were omitted, the pointer says the
-# whole section was. The publisher tries them after the full section, in
-# this order, measured on the final form (see final_len).
-UI_DETAILS_OMITTED_SUFFIX = (
-    "\n**Web UI details omitted to fit a GitHub comment:** "
-    "run `scripts/ui_evidence.py` locally to see them.\n"
-)
-UI_SECTION_OMITTED_SUFFIX = (
-    "\n**Web UI evidence omitted to fit a GitHub comment:** "
-    "run `scripts/ui_evidence.py` locally to see it.\n"
-)
-
-
-def ui_tiers(
-    manifest: dict, repo: str, pr: int, head_sha: str
-) -> tuple:
-    """The Web UI suffixes, richest first: full section, table plus the
-    details-omitted notice, and the section-omitted pointer.
-
-    Returns (suffixes, check-failure count). The publisher walks the
-    suffixes in order against one final-form budget, so screenshots survive
-    everything except a comment that cannot fit them after the Tests line
-    has already degraded away (review round 4, finding 2). Every tier
-    states the base-capture skip (F3): a comment that fits only the
-    pointer must still say the before side was never captured.
-    """
-    full, table, failures = render_ui_section(manifest, repo, pr, head_sha)
-    pointer = UI_SECTION_OMITTED_SUFFIX
-    if manifest.get("base_skipped") == UI_SKIP_REASON:
-        pointer = "\n" + UI_SKIP_NOTE + pointer
-    return (
-        ["\n" + full, "\n" + table + UI_DETAILS_OMITTED_SUFFIX, pointer],
-        failures,
-    )
-
-
-def append_ui_section(
-    body: str,
-    ui_dir: Path | None,
-    *,
-    repo: str | None = None,
-    pr: int | None = None,
-    head_sha: str | None = None,
-) -> str:
-    """Append the Web UI section, built from ui_manifest.json, if present.
-
-    Pre-rendered markdown files in the artifact are ignored: the comment
-    carries only known boilerplate plus a table and images built from the
-    re-validated manifest. Without repo/PR/head-SHA context the pinned image
-    URLs cannot be built, so the body is returned unchanged.
-    """
-    manifest = load_ui_manifest(ui_dir)
-    if manifest is None or repo is None or pr is None or head_sha is None:
-        return body
-    suffixes, _ = ui_tiers(manifest, repo, pr, head_sha)
-    for suffix in suffixes[:2]:
-        if final_len(body + suffix) <= MAX_COMMENT_BYTES:
-            return body + suffix
-    return body + suffixes[2]
-
-
 def collect_runs(base_tree: Path, head_tree: Path) -> tuple:
     """Run every head scenario against both trees. Returns
     (scenarios, volatile, base_scenarios, base_ok, runs) where runs is a list
     of (scenario, before, after); before is None when the base has no
-    package. Both comment builders below share this, so the text comment
-    and the structured results describe the same runs.
+    package. One collection feeds both outputs, so the report and the
+    structured results describe the same runs.
 
     Fake scenarios share one fake per scenario (booted from the HEAD tree,
     serving the HEAD tree's fixtures) for the base and head runs, and one
@@ -1518,8 +1210,8 @@ def collect_runs(base_tree: Path, head_tree: Path) -> tuple:
                     )
                     after = run_scenario(head_tree, scenario, fake, volatile, side="head")
             except _SkipScenario as exc:
-                before = _skip_result("base", str(exc)) if base_ok else None
-                after = _skip_result("head", str(exc))
+                before = _skip_or_fail("base", str(exc)) if base_ok else None
+                after = _skip_or_fail("head", str(exc))
             runs.append((scenario, before, after))
     return scenarios, volatile, base_scenarios, base_ok, runs
 
@@ -1527,12 +1219,12 @@ def collect_runs(base_tree: Path, head_tree: Path) -> tuple:
 def build_results(
     base_tree: Path, head_tree: Path, head_sha: str | None = None
 ) -> dict:
-    """Run every scenario and return the structured results (Decision 13,
-    option A). The privileged publisher validates this against a strict
-    schema and renders the comment itself; the PR's markdown is never
-    posted. ``before``/``after`` hold the normalised texts ``render``
-    produces (the same strings the comment diffs); ``before`` is None when
-    the base has no package to run against."""
+    """Run every scenario and return the structured results.
+
+    ``before``/``after`` hold the normalised texts ``render`` produces (the
+    same strings the report diffs); ``before`` is None when the base has no
+    package to run against. The format is version 1 with exactly these
+    keys; add nothing."""
     scenarios, volatile, base_scenarios, base_ok, runs = collect_runs(base_tree, head_tree)
     return _results_from_runs(scenarios, volatile, base_scenarios, base_ok, runs, head_sha)
 
@@ -1588,46 +1280,43 @@ def _results_from_runs(
     }
 
 
-def neutralise(text: object) -> str:
-    """Break up @mentions and <tags> in PR-supplied text.
+def _safe_text(text: object) -> str:
+    """``str`` that always encodes as UTF-8.
 
-    Fenced code blocks already stop GitHub rendering mentions, links, and
-    HTML, but this breaks them up anyway (an invisible separator after each
-    ``@`` and ``<``), so the raw bytes cannot ping or tag even if a fence
-    is ever dropped. Idempotent and invisible in the rendered comment.
+    A scenarios file can plant a lone surrogate in an id or title through
+    a ``\\ud800`` escape, and lone surrogates crash both the budget
+    measurement and the report write. They render here as ``\\ud800``
+    escapes (backslashreplace touches nothing else in UTF-8), so the
+    report still shows exactly what was there.
     """
-    return str(text).replace("@", "@\u200b").replace("<", "<\u200b")
+    return str(text).encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def _inline(text: object) -> str:
-    """Single-line form of PR-supplied text for headings and table cells."""
-    return neutralise(" ".join(str(text).split()))
+    """Single-line form of scenario-supplied text for headings and table cells."""
+    return _safe_text(" ".join(str(text).split()))
 
 
-def render_text_from_results(results: dict, head_sha: str) -> str:
-    """Rebuild the text section from validated structured results (main's
-    code: the privileged publisher calls this, never PR code).
+def render_text_from_results(
+    results: dict, head_sha: str | None = None, base_sha: str | None = None
+) -> str:
+    """Render the report from structured results (the single renderer).
 
-    The caller must have validated ``results`` (unknown keys rejected,
-    types and caps checked, ids known or marked new). Every PR-supplied
-    string appears only inside fenced code blocks (whose fence outgrows any
-    backtick run in the content) or single-line code spans, neutralised, so
-    a forged "Approved by maintainer" can never render as a heading,
-    prose, link, or image. The fixed header says the outputs came from the
-    PR's own CI run: they are author-attested, not trusted fact.
+    Every scenario-supplied string appears only inside fenced code blocks
+    (whose fence outgrows any backtick run in the content) or single-line
+    code spans, so a forged "Approved by maintainer" can never render as a
+    heading, prose, link, or image. The fixed header says the outputs came
+    from this PR's own code in its own CI run: they are author-attested,
+    not trusted fact.
     """
-    top, sections = text_parts_from_results(results, head_sha)
+    top, sections = text_parts_from_results(results, head_sha, base_sha)
     return fit_text_sections(top, sections)
 
 
-def text_parts_from_results(results: dict, head_sha: str) -> tuple:
-    """Build the text section's (top, sections) before any budget fitting.
-
-    The publisher's shrink order fits these parts together with the Tests
-    line and the Web UI section against one final-form budget (see
-    publish_evidence.render_comment); this wrapper fits them alone for
-    callers that only need the text.
-    """
+def text_parts_from_results(
+    results: dict, head_sha: str | None = None, base_sha: str | None = None
+) -> tuple:
+    """Build the report's (top, sections) before any budget fitting."""
     scenarios = results["scenarios"]
     removed = results.get("removed", [])
     base_ok = results.get("metadata", {}).get("base_has_package", True)
@@ -1642,7 +1331,7 @@ def text_parts_from_results(results: dict, head_sha: str) -> tuple:
     for entry in scenarios:
         before_text = entry["before"] if entry["before"] is not None else "(not present)\n"
         after_text = entry["after"]
-        before_text, after_text = neutralise(before_text), neutralise(after_text)
+        before_text, after_text = _safe_text(before_text), _safe_text(after_text)
         if entry.get("new_in_pr"):
             status = "new"
         elif not entry["changed"]:
@@ -1661,25 +1350,33 @@ def text_parts_from_results(results: dict, head_sha: str) -> tuple:
         )
         if status == "unchanged":
             continue
-        heading = f"### {code_span(_inline(entry['id']))}"
+        ident = code_span(_inline(entry["id"]))
+        heading = f"### {ident}"
         if entry.get("title", ""):
             heading += f": {code_span(_inline(entry['title']))}"
         command = " ".join(_inline(arg) for arg in entry["command"])
         sections.append(
-            scenario_section(heading, code_span(command), before_text, after_text)
+            scenario_section(heading, code_span(command), before_text, after_text, ident)
         )
     for ident in removed:
         rows.append(f"| {code_span(_inline(ident))} | removed | — | — |")
 
+    provenance = "The outputs below were produced by this PR's own code in its own CI run"
+    shas = []
+    if base_sha is not None:
+        shas.append(f"base `{base_sha}`")
+    if head_sha is not None:
+        shas.append(f"head `{head_sha}`")
+    if shas:
+        provenance += " (" + ", ".join(shas) + ")"
+    provenance += ": they are author-attested, not trusted fact."
     head = [
-        MARKER,
         "## Before / after evidence",
         "",
-        "Fixture house only. Rebuilt by main's publisher from the PR's structured "
-        "results (`results.json`); see docs/REVIEW.md, \"Evidence\". The outputs below "
-        f"were produced by the PR's own CI run at `{head_sha}` from the PR's own code: "
-        "they are author-attested, like the screenshots, not trusted fact. "
-        "Size is the Muse SDK's measure of stdout (limit 96 KiB; budget 88 KiB).",
+        "Fixture house only. Generated by `scripts/pr_evidence.py` from "
+        "`tests/evidence/scenarios.json`; see docs/REVIEW.md, \"Evidence\". "
+        + provenance
+        + " Size is the Muse SDK's measure of stdout (limit 96 KiB; budget 88 KiB).",
         "",
     ]
     if not base_ok:
@@ -1700,122 +1397,12 @@ def text_parts_from_results(results: dict, head_sha: str) -> tuple:
     return top, sections
 
 
-def build_comment(
-    base_tree: Path,
-    head_tree: Path,
-    ui_dir: Path | None = None,
-    *,
-    repo: str | None = None,
-    pr: int | None = None,
-    head_sha: str | None = None,
-) -> str:
-    scenarios, volatile, base_scenarios, base_ok, runs = collect_runs(base_tree, head_tree)
-    return _comment_from_runs(
-        scenarios, volatile, base_scenarios, base_ok, runs, ui_dir,
-        repo=repo, pr=pr, head_sha=head_sha,
-    )
+SHA_RE = re.compile(r"[0-9a-f]{40}")
 
 
-def _comment_from_runs(
-    scenarios: list,
-    volatile: set,
-    base_scenarios: list,
-    base_ok: bool,
-    runs: list,
-    ui_dir: Path | None,
-    *,
-    repo: str | None = None,
-    pr: int | None = None,
-    head_sha: str | None = None,
-) -> str:
-    base_ids = {s["id"] for s in base_scenarios}
-    head_ids = {s["id"] for s in scenarios}
-    ui_manifest = load_ui_manifest(ui_dir)
-    ui_failures = 0
-    if ui_manifest is not None and repo is not None:
-        _, _, ui_failures = render_ui_section(ui_manifest, repo, pr, head_sha)
-
-    def size(r: dict | None) -> str:
-        return "—" if r is None or r["sdk_size"] is None else f"{r['sdk_size']:,} B"
-
-    def exit_(r: dict | None) -> str:
-        return "—" if r is None else str(r["exit"])
-
-    rows, sections, unexpected = [], [], []
-    for scenario, before, after in runs:
-        before_text, after_text = render(before, volatile), render(after, volatile)
-        if before is None or scenario["id"] not in base_ids:
-            status = "new"
-        elif before_text == after_text:
-            status = "unchanged"
-        else:
-            status = "changed"
-        expected = scenario.get("expect_exit", 0)
-        if after["exit"] != expected:
-            unexpected.append(
-                f"{code_span(scenario['id'])} exited {after['exit']}, expected {expected}"
-            )
-        rows.append(
-            f"| {code_span(scenario['id'])} | {status} | {exit_(before)} → {exit_(after)} "
-            f"| {size(before)} → {size(after)} |"
-        )
-        if status == "unchanged":
-            continue
-        # Scenario ids and titles come from the head tree's scenarios file, so
-        # they are PR-authored data: both go through code_span (which grows
-        # the backticks when the value contains any) so neither can inject
-        # Markdown or HTML into the heading.
-        heading = f"### {code_span(scenario['id'])}"
-        if scenario.get("title", ""):
-            heading += f": {code_span(scenario['title'])}"
-        sections.append(
-            scenario_section(
-                heading,
-                code_span("housesitter " + " ".join(scenario["argv"])),
-                before_text,
-                after_text,
-            )
-        )
-    for scenario in base_scenarios:
-        if scenario["id"] not in head_ids:
-            rows.append(f"| {code_span(scenario['id'])} | removed | — | — |")
-
-    head = [
-        MARKER,
-        "## Before / after evidence",
-        "",
-        "Fixture house only. Generated by `scripts/pr_evidence.py` from "
-        "`tests/evidence/scenarios.json`; see docs/REVIEW.md, \"Evidence\". "
-        "Size is the Muse SDK's measure of stdout (limit 96 KiB; budget 88 KiB).",
-        "",
-    ]
-    if ui_failures:
-        head += [
-            f"**Web UI checks failed:** {ui_failures} capture(s) report "
-            "problems; see the Web UI section below.",
-            "",
-        ]
-    if not base_ok:
-        head += ["The base has no `housesitter` package yet, so every scenario is new.", ""]
-    if not scenarios:
-        head += ["**The head has no scenarios.** Every PR must keep at least one.", ""]
-    for line in unexpected:
-        head += [f"**Unexpected exit:** {line}.", ""]
-    head += [
-        "| Scenario | Status | Exit before → after | Size before → after |",
-        "|----------|--------|---------------------|---------------------|",
-        *rows,
-        "",
-    ]
-    if not sections and not any("| removed |" in r for r in rows):
-        head += ["**No output change.**", ""]
-    top = "\n".join(head) + "\n"
-
-    # Copies go first, then whole trailing sections, so a cut never leaves a
-    # code fence open. The omission notice is part of the measured final
-    # form (see final_len).
-    body = fit_text_sections(top, sections)
-    return append_ui_section(body, ui_dir, repo=repo, pr=pr, head_sha=head_sha)
+def _validate_sha(parser: argparse.ArgumentParser, value: str | None, flag: str) -> None:
+    if value is not None and not SHA_RE.fullmatch(value):
+        parser.error(f"{flag} must be 40 lowercase hex, got {value!r}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1824,86 +1411,47 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--head-tree", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument(
-        "--ui-artifacts",
-        type=Path,
-        default=None,
-        help="directory with ui_manifest.json from scripts/ui_evidence.py",
-    )
-    parser.add_argument(
-        "--repo", default=None, help="owner/name of the GitHub repo (with --ui-artifacts)"
-    )
-    parser.add_argument(
-        "--pr", type=int, default=None, help="pull request number (with --ui-artifacts)"
-    )
-    parser.add_argument(
-        "--head-sha", default=None, help="head commit SHA, 40 hex (with --ui-artifacts)"
-    )
-    parser.add_argument(
         "--results-out",
         type=Path,
-        default=None,
+        required=True,
         help="write the structured scenario results here as JSON "
-        "(Decision 13, option A: the publisher renders from this, never from --out)",
+        "(each scenario's full rendered before and after text)",
+    )
+    parser.add_argument(
+        "--head-sha", default=None, help="head commit SHA, 40 lowercase hex"
+    )
+    parser.add_argument(
+        "--base-sha", default=None, help="base commit SHA, 40 lowercase hex"
     )
     args = parser.parse_args(argv)
-    if args.ui_artifacts is not None and not (args.repo and args.pr and args.head_sha):
-        parser.error("--repo, --pr, and --head-sha are required with --ui-artifacts")
+    _validate_sha(parser, args.head_sha, "--head-sha")
+    _validate_sha(parser, args.base_sha, "--base-sha")
     try:
         refuse_if_real_setup()
     except Refused as exc:
         print(f"pr_evidence: refused: {exc}", file=sys.stderr)
         return 2
     try:
-        return _run_with_trees(args)
+        results = build_results(args.base_tree, args.head_tree, args.head_sha)
     except FakeError as exc:
         print(f"pr_evidence: cannot run fake-controller evidence: {exc}", file=sys.stderr)
         return 2
-
-
-def _run_with_trees(args: argparse.Namespace) -> int:
-    if args.results_out is not None:
-        # One shared collection run feeds both outputs, so the text comment
-        # (for the old publisher, while this rolls out) and the structured
-        # results (for the new one) describe the same runs.
-        scenarios, volatile, base_scenarios, base_ok, runs = collect_runs(
-            args.base_tree, args.head_tree
+    except ScenariosError as exc:
+        print(f"pr_evidence: bad scenarios file: {exc}", file=sys.stderr)
+        return 2
+    # results.json first: it is written even when the report itself cannot
+    # fit its budget, so the full texts are never lost with a failing run.
+    args.results_out.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
+    try:
+        report = render_text_from_results(results, args.head_sha, args.base_sha)
+    except ReportTooLarge as exc:
+        print(
+            f"pr_evidence: cannot write the report: {exc}; "
+            f"results.json was still written to {args.results_out}",
+            file=sys.stderr,
         )
-        args.out.write_text(
-            _comment_from_runs(
-                scenarios,
-                volatile,
-                base_scenarios,
-                base_ok,
-                runs,
-                args.ui_artifacts,
-                repo=args.repo,
-                pr=args.pr,
-                head_sha=args.head_sha,
-            ),
-            encoding="utf-8",
-        )
-        args.results_out.write_text(
-            json.dumps(
-                _results_from_runs(
-                    scenarios, volatile, base_scenarios, base_ok, runs, args.head_sha
-                ),
-                indent=1,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-        return 0
-    args.out.write_text(
-        build_comment(
-            args.base_tree,
-            args.head_tree,
-            args.ui_artifacts,
-            repo=args.repo,
-            pr=args.pr,
-            head_sha=args.head_sha,
-        ),
-        encoding="utf-8",
-    )
+        return 2
+    args.out.write_text(report, encoding="utf-8")
     return 0
 
 
