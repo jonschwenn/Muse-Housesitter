@@ -525,7 +525,26 @@ information.
   the installer did not restart musegadget, followed by a warning that restarting
   it stops any command Muse is running
 
-A preview ends with `dry run: nothing was changed`.
+The summary gets each version from the corresponding build's
+`housesitter --version` output. Both sides of an upgrade include a commit
+when both builds have stamps. On the first upgrade from an unstamped
+build, only the new side has a commit if the installer can stamp it.
+
+The installer reads the checkout's Git commit as the account running the
+installer. It puts the full commit and a flag for tracked changes into
+its temporary source copy before installing the package. A dry run prints
+`would stamp build: commit 0123456789ab` and adds ` modified` if tracked
+files differ from the commit. Git ignores untracked files for this check.
+If the installer cannot read or validate the Git information, it warns
+and continues without creating a stamp. A preview ends with
+`dry run: nothing was changed`.
+
+Run `housesitter --version` to see the installed version and the first 12
+digits of the commit, with `, modified` if the stamp records tracked
+changes. Without a stamp, the command prints just the package name and
+version. `housesitter doctor` reports the full installed commit and the
+change flag in `data.build`. The status page shows the short commit below
+the page build time and displays `commit unknown` for an unstamped build.
 
 ### Uninstalling
 

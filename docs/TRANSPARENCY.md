@@ -103,7 +103,10 @@ unreadable history file.
 
 ## Overview
 
-The page prints when it was built and reloads every 60 seconds
+Below the page build time, the overview shows the installed Housesitter
+version and the first 12 digits of its Git commit. It adds `(modified)`
+if tracked files differed from that commit at install time. Without a
+build stamp, it shows `commit unknown`. The page reloads every 60 seconds
 with an HTML meta refresh. It checks the current config and reads local
 records at each request. A browser reload never checks the controller.
 
@@ -180,6 +183,7 @@ Systems section is abbreviated here.
 
 ```text
 Housesitter status                         Built 21 Dec 2026 at 15:05 UTC
+Housesitter 0.1.0.dev0, commit 0123456789ab
 
 Current problems
 UniFi WiFi: The last finished collection failed. (upstream_auth)
