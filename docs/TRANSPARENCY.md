@@ -23,17 +23,18 @@ contacts upstream or saves a result. The first is `unifi_wifi.snapshot`
 that makes HTTP calls or saves without declaring it, including saves made
 directly through `Context` and saves requested in a `Result`.
 
-Jon chose to record only collecting module commands on 2026-12-21 (D49).
-`describe`, `list`, `get`, and `config-check` use local information and send
-nothing upstream. Muse calls them often, so recording them would push
-collections out of the 50-entry history. `doctor` without `--check` is local
-too. `doctor --check` signs in to verify the controller account role.
-The history currently leaves out that check. Jon may decide to record it later.
+History records collecting module commands, `housesitter doctor --check`,
+and `invoke housesitter.doctor` with `check` set to true (D49). Doctor
+checks sign in to the systems they check. Plain `doctor`, doctor with
+`check` set to false, `describe`, `list`, `get`, and `config-check` use
+local information and leave no run record.
 
 The runner records a start as soon as it resolves a collecting command and
 confirms its module is enabled. This happens before parameter validation and
 before the handler runs. A rejected parameter gets a finished `bad_params`
-entry. An invalid config prevents the start record. A running server reports
+entry. Doctor records a start only after its parameters validate and
+request a check. Rejected doctor parameters leave no record. An invalid
+config prevents either kind of start record. A running server reports
 current config errors on the next request. If config is invalid at server
 startup, `serve` exits with a CLI error and there is no page to load.
 
@@ -42,6 +43,18 @@ Each module has `~/.local/share/housesitter/<module>/activity.json`, mode
 create the directory on its first attempt. The file holds the last 50
 starts in append order. The cap is fixed. `activity.json` falls outside the
 store's saved-id pattern, so snapshot retention neither counts nor prunes it.
+
+Doctor checks use the core history at
+`~/.local/share/housesitter/housesitter/activity.json`. It uses the same
+format, permissions, locking, and 50-entry limit. Doctor checks do not
+affect a module's last attempt, last success, or staleness. On a fresh
+system, recording the first check creates the data directory. That
+check still reports `data_dir.exists` as false because the directory
+was absent before the run. A later plain `doctor` reports that it exists.
+
+History records the outcome from the doctor's envelope. A check that
+reports findings can finish as `ok`, with the number of findings in
+`problems`. A failed run records `error` and its stable code.
 
 There are two writes per run. The first appends the start. The second updates
 that entry by `run_id`, in place in the array, once the runner has the final
@@ -63,7 +76,7 @@ future also shows **Did not finish**, since the clock moved back. These
 labels describe the record. An SDK kill, crash, power cut, or write failure
 can all leave the same unfinished entry.
 
-A failed start write lets collection continue and returns the fixed warning
+A failed start write lets the command continue and returns the fixed warning
 “Run history could not be written.” Put it in a success envelope's warnings
 before size fitting. On error, print it before the final stderr error line,
 which preserves the existing error envelope and SDK error line. If the start
@@ -71,7 +84,7 @@ was never saved, the page may miss the attempt entirely, and it shows the
 older attempt as the last one. The page cannot know about a record that
 was never written. The age of the last success still shows. A failed finish
 write leaves the start unfinished. The page flags a corrupt or oversized
-history file, and the next collecting run starts a new file, so the runs
+history file, and the next run that records to it starts a new file, so the runs
 in the damaged file are lost. An absent file
 means no history is available. Show that explicitly.
 
@@ -79,7 +92,7 @@ means no history is available. Show that explicitly.
 
 The JSON object has a `schema` string, `housesitter.activity/1`,
 and a `runs` array, oldest start first. Limit the file to 64 KiB and require
-the shape below on both reads and writes. Every record has these fields.
+the shape below on both reads and writes. Only `problems` is optional.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -93,6 +106,7 @@ the shape below on both reads and writes. Every record has these fields.
 | `saved` | string or null | Snapshot id returned in the success envelope, if any. Otherwise null. |
 | `returned_bytes` | integer or null | UTF-8 bytes of the success envelope. Null for errors and unfinished runs. |
 | `truncated` | boolean or null | The success envelope's `truncated` flag. Null for errors and unfinished runs. |
+| `problems` | integer, optional | Doctor's count of findings, from 0 through 1,000,000. Only a finished `housesitter.doctor` record with outcome `ok` can carry this field. The reader rejects null, other types, out-of-range values, and the field on any other record. |
 
 History holds no secrets, parameters, upstream text, or readings. It keeps
 the error code and leaves out the error message, because today a module
@@ -134,7 +148,14 @@ records at each request. A browser reload never checks the controller.
    the file still exists. A pruned file leaves the run visible. A compact
    envelope may have `truncated: false`, so say “No follow-up page” for that
    flag. It does not establish that the envelope contained every saved field.
-4. **Last success.** Put the last attempt and last success side by side for
+4. **Doctor checks.** Show the start time, outcome, and details for each
+   check, newest start first. An OK check shows “No problems”, “1 problem”,
+   or the count followed by “problems”. An OK record without a count shows
+   “Problems unknown”. A failed check shows the error code and its fixed
+   sentence. Unfinished checks show “Running” or “Did not finish” as in
+   Recent runs. If there are no entries, say “No doctor checks recorded.”
+   If the file cannot be read, say “Run history could not be read.” here.
+5. **Last success.** Put the last attempt and last success side by side for
    each enabled module, with both times and ages. Use the last start and the
    latest successful entry in file order, even if its saved file was pruned.
    When the latest attempt is running, show the newest finished outcome
@@ -147,8 +168,13 @@ records at each request. A browser reload never checks the controller.
 | A finished error entry is later than the newest success by position in the file or by finished_at | The last finished collection failed. | The run's error code |
 | Newest run has an overdue or future-dated start without a finish | The last collection did not finish. | `run_unfinished` |
 | A saved result exists but cannot be read or validated | Saved results could not be read. | `saved_unreadable` |
-| History exists but cannot be read or validated | Run history could not be read. | `history_unreadable` |
+| Module history exists but cannot be read or validated | Run history could not be read. | `history_unreadable` |
 | No success in the last N hours, if that check is enabled | No successful collection in the last N hours. | `collection_stale` |
+| Newest finished doctor check reported one or more problems | The last doctor check found problems. | `doctor_problems` |
+| Newest finished doctor check failed | The last doctor check failed. | The run's error code |
+
+A doctor problem line stays, however old the check, until a newer doctor
+check finishes without problems.
 
 The step 2a code PR lists the one fixed sentence the page shows for each
 stable error code. The new problem codes belong to the page. The page reports these observations
@@ -219,8 +245,9 @@ confirm that Muse read it. The same command run by Jon in a terminal looks
 identical in the history.”
 
 The page cannot show what Muse did with the data, later `get` and list calls,
-or doctor runs. It cannot see failures before a command starts, including
-Muse or its SDK being down and a config error that has since been fixed. It
+or plain doctor runs. It cannot see failures before a run gets a history
+entry, including Muse or its SDK being down and a config error that has
+since been fixed. It
 cannot verify that the upstream account is read-only.
 
 ## Server and rollout
@@ -310,6 +337,8 @@ Jon approved the design on 2026-12-21 with these choices:
 
 - **Stale data.** `housesitter.dashboard.stale_after_hours`, default 24, a
   finite positive number of hours or `null` to turn the check off.
-- **Which commands to record.** Collecting module commands only.
+- **Which commands to record.** Collecting module commands. On 2026-12-22,
+  Jon added `doctor --check` and its equivalent `invoke` call because
+  they sign in to upstream systems.
 - **E-ink.** Step 2b removed the e-ink page.
 - **Hard rule 3.** Jon approved the exact words above on 2026-12-21.

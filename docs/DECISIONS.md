@@ -1244,6 +1244,9 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Hard rule 3.** Jon approved the new wording on 2026-12-21: the one
   long-running process is the read-only transparency page server.
 - **Status.** Built in steps 2a and 2b.
+- **Amended (2026-12-22, Jon).** Record `doctor --check` and its equivalent
+  `invoke housesitter.doctor` call in a core history because they sign in
+  to upstream systems. Module histories still record collecting commands.
 
 ### D51. Reviews at set stages; ask before astra xhigh (2026-12-21, Jon)
 - **Decision.** Reviews run at the stages in [REVIEW.md, "When reviews

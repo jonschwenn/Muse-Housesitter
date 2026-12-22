@@ -695,7 +695,8 @@ The tests check:
   fingerprint and sends no request bytes when verification fails; the
   insecure case also carries the insecure-TLS warning.
 - A hostile `self` record through the whole doctor path: none of its text
-  reaches the envelope or the logs, and nothing is saved.
+  reaches the envelope or the logs. The check writes a core run-history
+  entry and saves no snapshot.
 - Evidence: `doctor --check` against the fake controller for a View Only
   account and for an admin (`admin_role`).
 - Per-band records on `house7`: two records pinned field by field and
