@@ -3,10 +3,10 @@
 Server-rendered HTML for ``GET``/``HEAD`` ``/`` (the overview, also at
 ``/status`` for old bookmarks) and ``/status/<module>/<saved id>``
 (one saved result). The overview shows current problems, configured
-systems, recent runs, and the last success per enabled module; the
-detail page shows one validated saved result as indented JSON. No
-JavaScript, one stylesheet (``web/status.css``), and every value
-HTML-escaped.
+systems, recent runs, doctor checks, and the last success per enabled
+module; the detail page shows one validated saved result as indented
+JSON. No JavaScript, one stylesheet (``web/status.css``), and every
+value HTML-escaped.
 
 Like the status server, this module never contacts upstream systems,
 never triggers collection, and never writes: it only reads local files.
@@ -64,9 +64,13 @@ _PROBLEM_UNFINISHED = "The last collection did not finish."
 _PROBLEM_SAVED = "Saved results could not be read."
 _PROBLEM_HISTORY = "Run history could not be read."
 _PROBLEM_STALE = "No successful collection in the last {}."
+_PROBLEM_DOCTOR_FOUND = "The last doctor check found problems."
+_PROBLEM_DOCTOR_FAILED = "The last doctor check failed."
 _PROBLEM_NONE = "No problems found in the checks this page makes."
 
 _NO_HISTORY = "No history is available."
+_NO_DOCTOR = "No doctor checks recorded."
+_PROBLEMS_UNKNOWN = "Problems unknown"
 _NO_SUCCESS = "No recorded success."
 _NO_RUN_RECORD = "No run record available."
 _NO_FOLLOW_UP = "No follow-up page."
@@ -525,6 +529,14 @@ def _history_of(env: Any, module_id: str) -> tuple:
         return ("unreadable", [])
 
 
+def _doctor_history_of(env: Any) -> tuple:
+    """The core ``(status, runs)`` doctor-check history (never raises)."""
+    try:
+        return _activity.load(data_root(env) / "housesitter")
+    except Exception:
+        return ("unreadable", [])
+
+
 def _newest_finished(runs: list) -> dict | None:
     """The newest entry in file order with an outcome set, or None."""
     for entry in reversed(runs):
@@ -686,6 +698,36 @@ def _problems_for_module(
                             "collection_stale",
                         ))
         return found
+    except Exception:
+        return []
+
+
+def _doctor_problems(history: tuple) -> list:
+    """``(prefix, line, code)`` problems for doctor checks. Never raises.
+
+    Only the newest finished check counts: a failure reports the run's
+    own error code, and a check that found problems reports the page's
+    ``doctor_problems`` code. A missing or unreadable history, an
+    unfinished newest check, and a clean newest check report nothing
+    here; the Doctor checks section below still shows what it holds.
+    """
+    try:
+        status, runs = history
+        if status != "ok" or not runs:
+            return []
+        finished = _newest_finished(runs)
+        if finished is None:
+            return []
+        if finished.get("outcome") == "error":
+            return [("", _PROBLEM_DOCTOR_FAILED, finished.get("error_code"))]
+        problems = finished.get("problems")
+        if (
+            isinstance(problems, int)
+            and not isinstance(problems, bool)
+            and problems > 0
+        ):
+            return [("", _PROBLEM_DOCTOR_FOUND, "doctor_problems")]
+        return []
     except Exception:
         return []
 
@@ -867,6 +909,68 @@ def _recent_runs_html(
     return "\n".join(lines)
 
 
+def _doctor_outcome_cell(run: dict) -> tuple:
+    """``(outcome text, details text)`` for one doctor-check row."""
+    if run.get("outcome") == "ok":
+        problems = run.get("problems")
+        if (
+            isinstance(problems, int)
+            and not isinstance(problems, bool)
+            and problems >= 0
+        ):
+            if problems == 0:
+                details = "No problems"
+            else:
+                details = _plural(problems, "problem")
+        else:
+            details = _PROBLEMS_UNKNOWN
+        return ("OK", details)
+    if run.get("outcome") == "error":
+        code = run.get("error_code")
+        sentence = ERROR_SENTENCES.get(code, "")
+        return (f"Failed ({code})", sentence)
+    # Unfinished rows are resolved by the caller, which knows now.
+    return ("", "")
+
+
+def _doctor_checks_html(history: tuple, now: datetime) -> str:
+    lines = ["    <section>", "      <h2>Doctor checks</h2>"]
+    status, runs = history
+    # Unreadable first: it carries no runs, and unlike a module history
+    # (whose unreadable state also shows as a problem line) the section
+    # is the only place that says so.
+    if status == "unreadable":
+        lines.append(f"      <p>{_t(_PROBLEM_HISTORY)}</p>")
+    elif status == "missing" or not runs:
+        lines.append(f"      <p>{_t(_NO_DOCTOR)}</p>")
+    else:
+        lines.append(
+            "      <table>\n"
+            "        <tr><th>Started</th><th>Outcome</th>"
+            "<th>Details</th></tr>"
+        )
+        for run in reversed(runs):
+            started = _activity.parse_stamp(run.get("started_at"))
+            started_text = (
+                format_moment(started) if started is not None else "—"
+            )
+            state = _activity.state_of(run, now)
+            if state in ("ok", "error"):
+                outcome_text, details_text = _doctor_outcome_cell(run)
+            elif state == "running":
+                outcome_text, details_text = ("Running", "")
+            else:
+                outcome_text, details_text = ("Did not finish", "")
+            lines.append(
+                f"        <tr><td>{_t(started_text)}</td>"
+                f"<td>{_t(outcome_text)}</td>"
+                f"<td>{_t(details_text)}</td></tr>"
+            )
+        lines.append("      </table>")
+    lines.append("    </section>")
+    return "\n".join(lines)
+
+
 def _attempt_cell(run: dict | None, now: datetime) -> str:
     """One “last attempt” cell: time, age, and outcome, or no record."""
     if run is None:
@@ -1015,6 +1119,11 @@ def build_overview(
             "loaded.</p>\n"
             "    </section>\n"
             "    <section>\n"
+            "      <h2>Doctor checks</h2>\n"
+            "      <p>Unavailable while the configuration cannot be "
+            "loaded.</p>\n"
+            "    </section>\n"
+            "    <section>\n"
             "      <h2>Last success</h2>\n"
             "      <p>Unavailable while the configuration cannot be "
             "loaded.</p>\n"
@@ -1050,6 +1159,11 @@ def build_overview(
         problems.extend(_problems_for_module(
             entry.cls.title, history, scan, stale_hours, now
         ))
+    try:
+        doctor_history = _doctor_history_of(env)
+    except Exception:
+        doctor_history = ("unreadable", [])
+    problems.extend(_doctor_problems(doctor_history))
     label = _house_label(config)
     heading = (
         "Housesitter status"
@@ -1066,6 +1180,8 @@ def build_overview(
         + _systems_html(registry, config)
         + "\n"
         + _recent_runs_html(registry, config, env, now, histories)
+        + "\n"
+        + _doctor_checks_html(doctor_history, now)
         + "\n"
         + _last_success_html(registry, config, now, histories, scans)
     )

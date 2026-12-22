@@ -1019,6 +1019,223 @@ def _mp_worker(directory, proc, count, base_iso):
         assert ok, (proc, index)
 
 
+class TestProblems:
+    DOCTOR = "housesitter.doctor"
+    FINISHED = "2026-12-21T12:00:02Z"
+
+    def _doctor_ok(self, **overrides):
+        entry = _entry(
+            command=self.DOCTOR,
+            finished_at=self.FINISHED,
+            outcome="ok",
+            returned_bytes=128,
+            truncated=False,
+        )
+        entry.update(overrides)
+        return entry
+
+    def test_ok_doctor_entry_with_problems_reads(self, tmp_path):
+        directory = _mod_dir(tmp_path)
+        _write(
+            directory,
+            obj={
+                "schema": activity.SCHEMA,
+                "runs": [self._doctor_ok(problems=3)],
+            },
+        )
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert runs[0]["problems"] == 3
+
+    def test_zero_problems_reads(self, tmp_path):
+        directory = _mod_dir(tmp_path)
+        _write(
+            directory,
+            obj={
+                "schema": activity.SCHEMA,
+                "runs": [self._doctor_ok(problems=0)],
+            },
+        )
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert runs[0]["problems"] == 0
+
+    def test_missing_problems_ok_on_doctor_entries(self, tmp_path):
+        directory = _mod_dir(tmp_path)
+        running = _entry(command=self.DOCTOR)
+        finished = self._doctor_ok()
+        assert "problems" not in running
+        assert "problems" not in finished
+        _write(
+            directory,
+            obj={"schema": activity.SCHEMA, "runs": [running, finished]},
+        )
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert "problems" not in runs[0]
+        assert "problems" not in runs[1]
+
+    @pytest.mark.parametrize(
+        "value",
+        ["3", 3.0, True, False, None, [3], {"n": 3}, -1, 1_000_001],
+    )
+    def test_bad_problems_value_fails_the_file(self, tmp_path, value):
+        directory = _mod_dir(tmp_path)
+        _write(
+            directory,
+            obj={
+                "schema": activity.SCHEMA,
+                "runs": [self._doctor_ok(problems=value)],
+            },
+        )
+        assert activity.load(directory) == ("unreadable", []), value
+
+    def test_problems_on_module_record_fails_the_file(self, tmp_path):
+        directory = _mod_dir(tmp_path)
+        entry = self._doctor_ok(command=COMMAND, problems=2)
+        _write(
+            directory,
+            obj={"schema": activity.SCHEMA, "runs": [entry]},
+        )
+        assert activity.load(directory)[0] == "unreadable"
+
+    def test_problems_on_doctor_error_fails_the_file(self, tmp_path):
+        directory = _mod_dir(tmp_path)
+        entry = _entry(
+            command=self.DOCTOR,
+            finished_at=self.FINISHED,
+            outcome="error",
+            error_code="timeout",
+            problems=1,
+        )
+        _write(
+            directory,
+            obj={"schema": activity.SCHEMA, "runs": [entry]},
+        )
+        assert activity.load(directory)[0] == "unreadable"
+
+    def test_problems_on_unfinished_doctor_fails_the_file(
+        self, tmp_path
+    ):
+        directory = _mod_dir(tmp_path)
+        entry = _entry(command=self.DOCTOR, problems=1)
+        _write(
+            directory,
+            obj={"schema": activity.SCHEMA, "runs": [entry]},
+        )
+        assert activity.load(directory)[0] == "unreadable"
+
+    def test_finish_with_problems_round_trip(self, tmp_path):
+        directory = _mod_dir(tmp_path)
+        assert activity.record_start(
+            directory,
+            run_id="abc123",
+            command=self.DOCTOR,
+            started_at=START,
+            timeout_ms=60_000,
+        )
+        assert activity.record_finish(
+            directory,
+            run_id="abc123",
+            finished_at=START + timedelta(seconds=2),
+            outcome="ok",
+            returned_bytes=128,
+            truncated=False,
+            problems=4,
+        )
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert runs[0]["problems"] == 4
+
+    def test_finish_without_problems_leaves_key_absent(
+        self, tmp_path
+    ):
+        directory = _mod_dir(tmp_path)
+        _start(directory)
+        _finish_ok(directory, "abc123")
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert "problems" not in runs[0]
+
+    @pytest.mark.parametrize(
+        "value", ["3", 3.0, True, -1, 1_000_001]
+    )
+    def test_finish_with_bad_problems_writes_nothing(
+        self, tmp_path, value
+    ):
+        directory = _mod_dir(tmp_path)
+        assert activity.record_start(
+            directory,
+            run_id="abc123",
+            command=self.DOCTOR,
+            started_at=START,
+            timeout_ms=60_000,
+        )
+        assert (
+            activity.record_finish(
+                directory,
+                run_id="abc123",
+                finished_at=START + timedelta(seconds=2),
+                outcome="ok",
+                returned_bytes=128,
+                truncated=False,
+                problems=value,
+            )
+            is False
+        )
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert runs[0]["outcome"] is None
+        assert "problems" not in runs[0]
+
+    def test_finish_with_problems_on_module_entry_writes_nothing(
+        self, tmp_path
+    ):
+        directory = _mod_dir(tmp_path)
+        _start(directory)
+        assert (
+            activity.record_finish(
+                directory,
+                run_id="abc123",
+                finished_at=START + timedelta(seconds=2),
+                outcome="ok",
+                returned_bytes=128,
+                truncated=False,
+                problems=2,
+            )
+            is False
+        )
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert runs[0]["outcome"] is None
+
+    def test_finish_with_problems_on_error_writes_nothing(
+        self, tmp_path
+    ):
+        directory = _mod_dir(tmp_path)
+        assert activity.record_start(
+            directory,
+            run_id="abc123",
+            command=self.DOCTOR,
+            started_at=START,
+            timeout_ms=60_000,
+        )
+        assert (
+            activity.record_finish(
+                directory,
+                run_id="abc123",
+                finished_at=START + timedelta(seconds=2),
+                outcome="error",
+                error_code="timeout",
+                problems=2,
+            )
+            is False
+        )
+        status, runs = activity.load(directory)
+        assert status == "ok"
+        assert runs[0]["outcome"] is None
+
+
 class TestMultiprocess:
     def test_overlapping_processes_lose_no_entry(self, tmp_path):
         directory = _mod_dir(tmp_path)

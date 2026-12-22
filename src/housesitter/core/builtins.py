@@ -309,6 +309,10 @@ class CoreCommands:
     ``registry`` and ``config`` are the live objects; ``env`` supplies
     HOME; ``commands_dir`` overrides the drop-ins directory (tests);
     ``sudo_check`` overrides the group lookup (tests).
+    ``data_root_existed`` tells doctor what a doctor-check run found
+    before it recorded its start, which creates the data root on a
+    fresh system; ``None`` (plain doctor, every other caller) inspects
+    the directory itself.
     """
 
     def __init__(
@@ -320,10 +324,12 @@ class CoreCommands:
         commands_dir: str | os.PathLike[str] | None = None,
         sudo_check: Callable[[], bool] | None = None,
         cert_probe: Callable[..., str] | None = None,
+        data_root_existed: bool | None = None,
     ) -> None:
         self._registry = registry
         self._config = config
         self._env = os.environ if env is None else env
+        self._data_root_existed = data_root_existed
         self._commands_dir = (
             str(commands_dir) if commands_dir is not None else DEFAULT_COMMANDS_DIR
         )
@@ -543,6 +549,13 @@ class CoreCommands:
     def _check_data_dir(self, home: str) -> dict:
         root = _store.data_root(self._env)
         shown = display_path(root, home)
+        if self._data_root_existed is False:
+            # A doctor-check run records its start before the handler
+            # runs, creating the root on a fresh system: report what the
+            # run found, not what its own start (or a concurrent run)
+            # left behind. The finding flows through the normal output
+            # pipeline like any other.
+            return {"path": shown, "ok": True, "problem": None, "exists": False}
         if not os.path.lexists(root):
             return {"path": shown, "ok": True, "problem": None, "exists": False}
         try:

@@ -2,10 +2,13 @@
 
 Each module keeps ``activity.json`` in its data directory: the last 50
 collection starts in append order, each later updated in place with its
-finish. The runner writes it; the transparency page reads it. History
-holds no secrets, parameters, upstream text, or readings: only run ids,
-command names, timestamps, the timeout, the outcome, the stable error
-code, and the returned envelope's size facts.
+finish. The core keeps one more, in the ``housesitter`` directory, for
+``housesitter.doctor`` runs made with ``check``. The runner writes
+them; the transparency page reads them. History holds no secrets,
+parameters, upstream text, or readings: only run ids, command names,
+timestamps, the timeout, the outcome, the stable error code, the
+returned envelope's size facts, and (on finished ok doctor checks) the
+reported problems count.
 
 Writes lock a SEPARATE lock file (``.activity.lock``), never the history
 file itself, which is replaced atomically with ``os.replace``. Readers
@@ -73,6 +76,13 @@ _MIN_TIMEOUT_MS = 5_000
 _MAX_TIMEOUT_MS = 600_000
 _MAX_RETURNED_BYTES = 10**9
 
+# The full core command name whose check runs the core history holds.
+_DOCTOR_COMMAND = "housesitter.doctor"
+
+# A doctor check counts its findings; the bound only refuses hostile or
+# corrupt files. Real counts stay in the tens.
+_MAX_PROBLEMS = 1_000_000
+
 
 def new_run_id() -> str:
     """A random id matching one run's start write to its finish."""
@@ -108,8 +118,16 @@ def _uid() -> int | None:
 
 
 def _validate_run(entry: Any) -> dict | None:
-    """One history entry, or None when its shape, types, or ranges fail."""
-    if not isinstance(entry, dict) or set(entry) != _RUN_KEYS:
+    """One history entry, or None when its shape, types, or ranges fail.
+
+    ``problems`` is the one optional key: an integer count the writer
+    sets only on finished ok doctor checks. A null, a wrong type, a
+    value out of range, or the key on any other record fails the file.
+    """
+    if not isinstance(entry, dict):
+        return None
+    keys = set(entry)
+    if keys != _RUN_KEYS and keys != _RUN_KEYS | {"problems"}:
         return None
     run_id = entry["run_id"]
     if not isinstance(run_id, str) or _RUN_ID_RE.fullmatch(run_id) is None:
@@ -160,7 +178,20 @@ def _validate_run(entry: Any) -> dict | None:
     truncated = entry["truncated"]
     if truncated is not None and not isinstance(truncated, bool):
         return None
-    return {
+    if "problems" in entry:
+        problems = entry["problems"]
+        if (
+            not isinstance(problems, int)
+            or isinstance(problems, bool)
+            or not 0 <= problems <= _MAX_PROBLEMS
+        ):
+            return None
+        # The count belongs only on a finished ok doctor check: the key
+        # stays absent on running and error entries and on every module
+        # record, so those still read exactly as before.
+        if command != _DOCTOR_COMMAND or outcome != "ok":
+            return None
+    cleaned = {
         "run_id": run_id,
         "command": command,
         "started_at": entry["started_at"],
@@ -172,6 +203,9 @@ def _validate_run(entry: Any) -> dict | None:
         "returned_bytes": returned_bytes,
         "truncated": truncated,
     }
+    if "problems" in entry:
+        cleaned["problems"] = entry["problems"]
+    return cleaned
 
 
 def _validate_top(obj: Any) -> list | None:
@@ -606,11 +640,15 @@ def record_finish(
     saved: str | None = None,
     returned_bytes: int | None = None,
     truncated: bool | None = None,
+    problems: int | None = None,
 ) -> bool:
     """Update one start with its finish, in place. True when written.
 
-    When the run id aged out of the file, or the file is unreadable,
-    the file is left alone: no append, no rewrite. Never raises.
+    ``problems`` sets the optional findings count, and only belongs on
+    a finished ok doctor check; None leaves the key absent, as on
+    every other record. When the run id aged out of the file, or the
+    file is unreadable, the file is left alone: no append, no rewrite.
+    Never raises.
     """
     try:
         directory = Path(module_dir)
@@ -642,6 +680,12 @@ def record_finish(
             return False
         if truncated is not None and not isinstance(truncated, bool):
             return False
+        if problems is not None and (
+            not isinstance(problems, int)
+            or isinstance(problems, bool)
+            or not 0 <= problems <= _MAX_PROBLEMS
+        ):
+            return False
         # A finish never creates anything: without the directories
         # already there, the start was never recorded either.
         if not _ensure_dir(directory, create=False):
@@ -668,6 +712,8 @@ def record_finish(
             updated["saved"] = saved
             updated["returned_bytes"] = returned_bytes
             updated["truncated"] = truncated
+            if problems is not None:
+                updated["problems"] = problems
             fresh = list(runs)
             fresh[index] = updated
             return _write_runs(directory, fresh)

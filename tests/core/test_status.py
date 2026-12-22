@@ -22,7 +22,7 @@ import pytest
 import seed
 from housesitter import __version__, sdk
 from housesitter.core import activity, runner, status
-from housesitter.core.config import load_config
+from housesitter.core.config import ConfigError, load_config
 from housesitter.core.envelope import ERROR_CODES
 from housesitter.core.registry import Registry
 from housesitter.core.serve import (
@@ -310,6 +310,7 @@ class TestOverview:
         assert "<h2>Current problems</h2>" in text
         assert "<h2>Systems</h2>" in text
         assert "<h2>Recent runs</h2>" in text
+        assert "<h2>Doctor checks</h2>" in text
         assert "<h2>Last success</h2>" in text
         assert "No problems found in the checks this page makes." in text
 
@@ -884,7 +885,8 @@ class TestProblems:
         text = body.decode("utf-8")
         assert "Current configuration could not be loaded." in text
         assert "<code>(config_invalid)</code>" in text
-        assert text.count("Unavailable while the configuration cannot") == 3
+        assert "<h2>Doctor checks</h2>" in text
+        assert text.count("Unavailable while the configuration cannot") == 4
 
 
 class TestBuildStampLine:
@@ -1488,3 +1490,371 @@ class TestFormats:
         config = load_config(registry, env=env)
         code, _html = status.render(registry, config, env, "/other", NOW)
         assert code == 404
+
+
+def _core_dir(home):
+    return data_root({"HOME": str(home)}) / "housesitter"
+
+
+def _rewrite_doctor_history(home, runs):
+    """Replace the core history with fixed doctor entries.
+
+    Each run is ``(kind, started, finished, extra)`` where kind is
+    ``("ok", problems)``, an error code, or None for unfinished.
+    """
+    directory = _core_dir(home)
+    path = directory / "activity.json"
+    if path.exists():
+        path.unlink()
+    for index, (kind, started, finished, extra) in enumerate(runs):
+        run_id = f"{index:08x}"
+        assert activity.record_start(
+            directory,
+            run_id=run_id,
+            command="housesitter.doctor",
+            started_at=started,
+            timeout_ms=extra.get("timeout_ms", 60_000),
+        )
+        if kind is None:
+            continue
+        if isinstance(kind, tuple):
+            _name, problems = kind
+            assert activity.record_finish(
+                directory,
+                run_id=run_id,
+                finished_at=finished,
+                outcome="ok",
+                returned_bytes=extra.get("returned_bytes", 1024),
+                truncated=extra.get("truncated", False),
+                problems=problems,
+            )
+        else:
+            assert activity.record_finish(
+                directory,
+                run_id=run_id,
+                finished_at=finished,
+                outcome="error",
+                error_code=kind,
+            )
+
+
+def _overview(home, registry, now=NOW):
+    env = {"HOME": str(home)}
+    config = load_config(registry, env=env)
+    return status.build_overview(registry, config, env, now)
+
+
+class TestDoctorChecks:
+    def test_absent_shows_no_doctor_checks(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        text = _overview(home, registry)
+        assert "<h2>Doctor checks</h2>" in text
+        assert "No doctor checks recorded." in text
+        assert (
+            text.find("<h2>Recent runs</h2>")
+            < text.find("<h2>Doctor checks</h2>")
+            < text.find("<h2>Last success</h2>")
+        )
+
+    def test_rows_newest_first(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [
+                (("ok", 0), START, START + timedelta(seconds=2), {}),
+                (
+                    "upstream_auth",
+                    START + timedelta(hours=1),
+                    START + timedelta(hours=1, seconds=1),
+                    {},
+                ),
+                (
+                    ("ok", 2),
+                    START + timedelta(hours=2),
+                    START + timedelta(hours=2, seconds=2),
+                    {},
+                ),
+            ],
+        )
+        text = _overview(home, registry)
+        assert (
+            text.find("2 problems")
+            < text.find("Failed (upstream_auth)")
+            < text.find("No problems")
+        )
+        assert "2026-12-21 12:00:00 UTC" in text
+        assert "2026-12-21 13:00:00 UTC" in text
+        assert "2026-12-21 14:00:00 UTC" in text
+        assert "The controller refused the login." in text
+
+    def test_singular_problem(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [(("ok", 1), START, START + timedelta(seconds=2), {})],
+        )
+        text = _overview(home, registry)
+        assert "1 problem" in text
+        assert "1 problems" not in text
+
+    def test_running_and_did_not_finish(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [
+                (None, START, None, {}),
+                (None, NOW - timedelta(seconds=10), None, {}),
+            ],
+        )
+        text = _overview(home, registry)
+        assert text.find("Running") < text.find("Did not finish")
+
+    def test_problem_line_when_newest_finished_found_problems(
+        self, tmp_path
+    ):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [(("ok", 3), START, START + timedelta(seconds=2), {})],
+        )
+        text = _overview(home, registry)
+        assert (
+            "<li>The last doctor check found problems. "
+            "<code>(doctor_problems)</code></li>" in text
+        )
+
+    def test_problem_line_when_newest_finished_failed(
+        self, tmp_path
+    ):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [
+                (
+                    "upstream_tls",
+                    START,
+                    START + timedelta(seconds=1),
+                    {},
+                )
+            ],
+        )
+        text = _overview(home, registry)
+        assert (
+            "<li>The last doctor check failed. "
+            "<code>(upstream_tls)</code></li>" in text
+        )
+
+    def test_clean_newest_finished_shows_no_doctor_line(
+        self, tmp_path
+    ):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [(("ok", 0), START, START + timedelta(seconds=2), {})],
+        )
+        text = _overview(home, registry)
+        assert "The last doctor check" not in text
+        assert "No problems found in the checks this page makes." in text
+
+    def test_newest_finished_wins_by_position(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [
+                (
+                    "upstream_auth",
+                    START,
+                    START + timedelta(seconds=1),
+                    {},
+                ),
+                (
+                    ("ok", 0),
+                    START + timedelta(hours=1),
+                    START + timedelta(hours=1, seconds=2),
+                    {},
+                ),
+            ],
+        )
+        text = _overview(home, registry)
+        assert "The last doctor check failed." not in text
+        _rewrite_doctor_history(
+            home,
+            [
+                (
+                    ("ok", 5),
+                    START,
+                    START + timedelta(seconds=2),
+                    {},
+                ),
+                (
+                    "timeout",
+                    START + timedelta(hours=1),
+                    START + timedelta(hours=1, seconds=1),
+                    {},
+                ),
+            ],
+        )
+        text = _overview(home, registry)
+        assert "The last doctor check failed." in text
+        assert "The last doctor check found problems." not in text
+
+    def test_unfinished_newest_keeps_finished_line(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [
+                (
+                    ("ok", 2),
+                    START,
+                    START + timedelta(seconds=2),
+                    {},
+                ),
+                (None, NOW - timedelta(seconds=10), None, {}),
+            ],
+        )
+        text = _overview(home, registry)
+        assert "The last doctor check found problems." in text
+        assert "Running" in text
+
+    def test_unfinished_only_shows_no_doctor_line(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home, [(None, NOW - timedelta(seconds=10), None, {})]
+        )
+        text = _overview(home, registry)
+        assert "The last doctor check" not in text
+        assert "Running" in text
+
+    def test_unreadable_shows_no_doctor_line(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _core_dir(home).mkdir(parents=True)
+        (_core_dir(home) / "activity.json").write_bytes(b"{corrupt")
+        text = _overview(home, registry)
+        assert "Run history could not be read." in text
+        assert "The last doctor check" not in text
+        assert "doctor_problems" not in text
+        # An unreadable doctor history is shown in its section only:
+        # it is not a module-history problem line.
+        assert "<code>(history_unreadable)</code>" not in text
+
+    @pytest.mark.parametrize(
+        "problems",
+        ["<script>alert(1)</script>", -5, True, None, 10**30],
+    )
+    def test_hostile_problems_value_is_unreadable(
+        self, tmp_path, problems
+    ):
+        home, registry = _configure(tmp_path / "home")
+        directory = _core_dir(home)
+        directory.mkdir(parents=True)
+        (directory / "activity.json").write_text(json.dumps({
+            "schema": "housesitter.activity/1",
+            "runs": [{
+                "run_id": "00000000",
+                "command": "housesitter.doctor",
+                "started_at": "2026-12-21T12:00:00Z",
+                "finished_at": "2026-12-21T12:00:02Z",
+                "timeout_ms": 60_000,
+                "outcome": "ok",
+                "error_code": None,
+                "saved": None,
+                "returned_bytes": 1024,
+                "truncated": False,
+                "problems": problems,
+            }],
+        }))
+        text = _overview(home, registry)
+        assert "Run history could not be read." in text
+        assert "The last doctor check" not in text
+        assert "<script>" not in text
+
+    def test_unknown_error_code_is_unreadable(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        directory = _core_dir(home)
+        directory.mkdir(parents=True)
+        (directory / "activity.json").write_text(json.dumps({
+            "schema": "housesitter.activity/1",
+            "runs": [{
+                "run_id": "00000000",
+                "command": "housesitter.doctor",
+                "started_at": "2026-12-21T12:00:00Z",
+                "finished_at": "2026-12-21T12:00:01Z",
+                "timeout_ms": 60_000,
+                "outcome": "error",
+                "error_code": "bogus\"><script>alert(1)</script>",
+                "saved": None,
+                "returned_bytes": None,
+                "truncated": None,
+            }],
+        }))
+        text = _overview(home, registry)
+        assert "Run history could not be read." in text
+        assert "<script>" not in text
+
+    def test_ok_without_problems_shows_unknown(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        directory = _core_dir(home)
+        directory.mkdir(parents=True)
+        (directory / "activity.json").write_text(json.dumps({
+            "schema": "housesitter.activity/1",
+            "runs": [{
+                "run_id": "00000000",
+                "command": "housesitter.doctor",
+                "started_at": "2026-12-21T12:00:00Z",
+                "finished_at": "2026-12-21T12:00:02Z",
+                "timeout_ms": 60_000,
+                "outcome": "ok",
+                "error_code": None,
+                "saved": None,
+                "returned_bytes": 1024,
+                "truncated": False,
+            }],
+        }))
+        text = _overview(home, registry)
+        assert "Problems unknown" in text
+        assert "The last doctor check" not in text
+
+    def test_stale_and_last_success_ignore_doctor(self, tmp_path):
+        home, registry = _configure(
+            tmp_path / "home", stale_after_hours=24
+        )
+        old = NOW - timedelta(hours=25)
+        _rewrite_history(
+            home, [("ok", old, old + timedelta(seconds=2), None, {})]
+        )
+        fresh = NOW - timedelta(hours=1)
+        _rewrite_doctor_history(
+            home,
+            [(("ok", 0), fresh, fresh + timedelta(seconds=2), {})],
+        )
+        text = _overview(home, registry)
+        # The fresh doctor check counts for neither verdict.
+        assert "No successful collection in the last 24 hours." in text
+        assert "2026-12-20 14:05:02 UTC" in text
+        assert "2026-12-21 14:05:02 UTC" not in text
+
+    def test_config_error_page_lists_doctor_unavailable(
+        self, tmp_path
+    ):
+        home, registry = _configure(tmp_path / "home")
+        env = {"HOME": str(home)}
+        text = status.build_overview(
+            registry, ConfigError("config.json", "broken"), env, NOW
+        )
+        assert "<h2>Doctor checks</h2>" in text
+        assert text.count("Unavailable while the configuration cannot") == 4
+
+    def test_served_over_http(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        _rewrite_doctor_history(
+            home,
+            [(("ok", 2), START, START + timedelta(seconds=2), {})],
+        )
+        with _live(home, registry) as url:
+            code, headers, body = _fetch(url, "/status")
+        assert code == 200
+        _check_headers(headers)
+        text = body.decode("utf-8")
+        assert "<h2>Doctor checks</h2>" in text
+        assert "2 problems" in text
+        assert "The last doctor check found problems." in text
