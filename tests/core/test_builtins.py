@@ -199,6 +199,42 @@ def doctor_run(tmp_path, registry=None, config=None, files=None, ctx=None,
 
 
 class TestDoctor:
+    def test_build_fields_are_null_without_a_stamp(self, tmp_path):
+        result = doctor_run(tmp_path)
+        assert result.data["build"] == {"commit": None, "dirty": None}
+
+    def test_build_fields_carry_the_stamp(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "housesitter.core.build.read_build",
+            lambda: {
+                "commit": "abcdef1234567890abcdef1234567890abcdef12",
+                "dirty": True,
+            },
+        )
+        result = doctor_run(tmp_path)
+        assert result.data["build"] == {
+            "commit": "abcdef1234567890abcdef1234567890abcdef12",
+            "dirty": True,
+        }
+
+    def test_build_is_never_a_problem(self, tmp_path, monkeypatch):
+        plain = doctor_run(tmp_path).data["problems"]
+        monkeypatch.setattr(
+            "housesitter.core.build.read_build",
+            lambda: {"commit": "abcdef123456", "dirty": True},
+        )
+        stamped = doctor_run(tmp_path).data["problems"]
+        assert stamped == plain
+
+    def test_doctor_fields_declare_build(self):
+        from housesitter.core.builtins import DOCTOR_FIELDS
+
+        by_path = {field.path: field for field in DOCTOR_FIELDS}
+        assert by_path["data.build.commit"].type == "string"
+        assert by_path["data.build.commit"].nullable is True
+        assert by_path["data.build.dirty"].type == "boolean"
+        assert by_path["data.build.dirty"].nullable is True
+
     def test_fresh_home_findings(self, tmp_path):
         result = doctor_run(tmp_path)
         data = result.data

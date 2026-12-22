@@ -1264,3 +1264,16 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Rejected.** Keeping astra `xhigh` on every high-risk review round,
   which costs Jon his own access. Dropping cross-family review.
 - **Status.** In effect from this PR. A two-way door.
+
+### D52. Build stamp from the installer (2026-12-22, Jon)
+- **Decision.** Record the full Git commit and whether tracked files
+  differed from it at install time. The installer writes the stamp into
+  its temporary source copy before installing the package. Untracked
+  files are ignored. The CLI version, doctor, and the status page read
+  the installed stamp.
+- **Why.** After the 2026-12-22 Pi upgrade, Jon could not tell which
+  build was installed because the version stayed at `0.1.0.dev0`.
+- **Rejected.** Bumping the version on every merge. Reading Git at run
+  time, which would require the checkout on the Pi and Git in the
+  service sandbox.
+- **Status.** In effect from this PR. A two-way door.

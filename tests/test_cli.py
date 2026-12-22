@@ -21,6 +21,34 @@ def test_version_flag(capsys):
     assert capsys.readouterr().out.strip() == f"housesitter {__version__}"
 
 
+def test_version_flag_with_stamp(capsys, monkeypatch):
+    monkeypatch.setattr(
+        "housesitter.core.build.read_build",
+        lambda: {"commit": "abcdef1234567890abcdef1234567890abcdef12", "dirty": False},
+    )
+    try:
+        cli.main(["--version"])
+    except SystemExit as exc:
+        assert exc.code == 0
+    assert capsys.readouterr().out.strip() == (
+        f"housesitter {__version__} (commit abcdef123456)"
+    )
+
+
+def test_version_flag_with_dirty_stamp(capsys, monkeypatch):
+    monkeypatch.setattr(
+        "housesitter.core.build.read_build",
+        lambda: {"commit": "abcdef123456", "dirty": True},
+    )
+    try:
+        cli.main(["--version"])
+    except SystemExit as exc:
+        assert exc.code == 0
+    assert capsys.readouterr().out.strip() == (
+        f"housesitter {__version__} (commit abcdef123456, modified)"
+    )
+
+
 def test_no_args_prints_help_and_succeeds(capsys):
     assert cli.main([]) == 0
     assert "usage: housesitter" in capsys.readouterr().out
@@ -278,6 +306,24 @@ class TestDescribeDoctor:
         body = json.loads(out)
         assert body["schema"] == "housesitter.doctor/1"
         assert body["data"]["problems"] >= 0
+        assert body["data"]["build"] == {"commit": None, "dirty": None}
+
+    def test_doctor_with_stamp(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "housesitter.core.build.read_build",
+            lambda: {
+                "commit": "abcdef1234567890abcdef1234567890abcdef12",
+                "dirty": True,
+            },
+        )
+        code, out, err = run_cli(["doctor"], tmp_path)
+        assert code == 0
+        body = json.loads(out)
+        assert body["ok"] is True
+        assert body["data"]["build"] == {
+            "commit": "abcdef1234567890abcdef1234567890abcdef12",
+            "dirty": True,
+        }
 
     def test_doctor_check(self, tmp_path):
         code, out, err = run_cli(["doctor", "--check"], tmp_path)

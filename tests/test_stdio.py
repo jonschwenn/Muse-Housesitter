@@ -2489,9 +2489,10 @@ class TestDescribeDoctorMatrix:
         assert body["schema"] == "housesitter.doctor/1"
         data = body["data"]
         assert set(data) == {
-            "config", "secrets", "data_dir", "dropins", "sudo",
+            "build", "config", "secrets", "data_dir", "dropins", "sudo",
             "modules", "problems",
         }
+        assert data["build"] == {"commit": None, "dirty": None}
         assert data["config"] == {
             "path": "~/config.json", "ok": True, "problem": None,
             "exists": False,

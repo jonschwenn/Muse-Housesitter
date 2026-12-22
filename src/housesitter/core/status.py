@@ -26,8 +26,9 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit
 
-from housesitter import sdk
+from housesitter import __version__, sdk
 from housesitter.core import activity as _activity
+from housesitter.core import build as _build
 from housesitter.core import runner as _runner
 from housesitter.core.config import ConfigError
 from housesitter.core.context import ModuleContext
@@ -190,6 +191,23 @@ def format_hours(value: float) -> str:
     if float(value).is_integer():
         return str(int(value))
     return f"{value:g}"
+
+
+def build_stamp_line() -> str:
+    """The overview header's build line, next to the build time.
+
+    Names the installed version and the commit it came from, or
+    ``commit unknown`` without a stamp. The commit is the validated
+    stamp's first 12 hex digits; callers escape the line as usual.
+    """
+    stamp = _build.read_build()
+    if stamp is None:
+        commit_text = "commit unknown"
+    else:
+        commit_text = f"commit {stamp['commit'][:12]}"
+        if stamp["dirty"]:
+            commit_text += " (modified)"
+    return f"Housesitter {__version__}, {commit_text}"
 
 
 def _shell(title: str, body: str, *, refresh: bool = False) -> str:
@@ -983,6 +1001,7 @@ def build_overview(
         body = (
             "    <h1>Housesitter status</h1>\n"
             f"    <p>Built {_t(format_build_time(now))}</p>\n"
+            f"    <p>{_t(build_stamp_line())}</p>\n"
             + _problems_html([("", _PROBLEM_CONFIG, "config_invalid")])
             + "\n"
             "    <section>\n"
@@ -1041,6 +1060,7 @@ def build_overview(
     body = (
         f"    <h1>{title}</h1>\n"
         f"    <p>Built {_t(format_build_time(now))}</p>\n"
+        f"    <p>{_t(build_stamp_line())}</p>\n"
         + _problems_html(problems)
         + "\n"
         + _systems_html(registry, config)
