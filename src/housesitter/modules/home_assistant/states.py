@@ -3,10 +3,10 @@
 Implements sections 4.0, 4.1, 4.4 and 4.5 of the module spec
 (docs/modules/home_assistant.md). Both functions are pure (no I/O),
 never raise, never modify their input, and return fresh objects.
-Untrusted upstream text is length-capped, cleaned of controls,
-format and surrogate characters, and checked against the access
-token (exact, case-sensitive substring) before and after cleaning,
-so no field can carry the token or any part of it past the cap.
+Untrusted upstream text is cleaned of controls, format and
+surrogate characters and checked against the access token (exact,
+case-sensitive substring) before and after cleaning. Length caps
+are left to the runner, which applies each field's ``max_len``.
 """
 
 from __future__ import annotations
@@ -21,12 +21,6 @@ _WS_RE = re.compile(r"\s+")
 
 _MAX_ENTITY_ID_LENGTH = 128
 
-_NAME_CAP = 64
-_STATE_CAP = 128
-_UNIT_CAP = 32
-_DEVICE_CLASS_CAP = 64
-_STATE_CLASS_CAP = 64
-_SOURCE_CAP = 64
 
 _REMOVED_CATEGORIES = ("Cc", "Cf", "Cs")
 
@@ -60,7 +54,7 @@ def _get(mapping: dict, key: str) -> object:
     return dict.get(mapping, key)
 
 
-def _clean_text(value: object, cap: int, token: str) -> str | None:
+def _clean_text(value: object, token: str) -> str | None:
     """Clean one untrusted text field per spec section 4.0, or ``None``.
 
     Non-strings become ``None``. The token is looked for in the raw
@@ -153,22 +147,19 @@ def normalise_states(
                 record = {
                     "entity_id": entity_id,
                     "name": _clean_text(
-                        _get(attributes, "friendly_name"), _NAME_CAP, plain_token
+                        _get(attributes, "friendly_name"), plain_token
                     ),
-                    "state": _clean_text(_get(row, "state"), _STATE_CAP, plain_token),
+                    "state": _clean_text(_get(row, "state"), plain_token),
                     "unit": _clean_text(
                         _get(attributes, "unit_of_measurement"),
-                        _UNIT_CAP,
                         plain_token,
                     ),
                     "device_class": _clean_text(
                         _get(attributes, "device_class"),
-                        _DEVICE_CLASS_CAP,
                         plain_token,
                     ),
                     "state_class": _clean_text(
                         _get(attributes, "state_class"),
-                        _STATE_CLASS_CAP,
                         plain_token,
                     ),
                     "last_changed": normalise_timestamp(_get(row, "last_changed")),
@@ -192,8 +183,8 @@ def normalise_source(config: object, token: object) -> dict | None:
     """Normalise the body of HA's ``GET /api/config`` to the source block.
 
     Returns exactly ``{"ha_version": ..., "time_zone": ...}`` (in that
-    key order), each cleaned like the entity text fields with a cap
-    of 64, or ``None`` when ``config`` is not a dict. Everything else
+    key order), each cleaned like the entity text fields, or ``None``
+    when ``config`` is not a dict. Everything else
     in the config (location name, coordinates, unit system, ...) is
     left out. Never raises and never modifies ``config``.
     """
@@ -202,9 +193,9 @@ def normalise_source(config: object, token: object) -> dict | None:
             return None
         plain_token = _plain_token(token)
         return {
-            "ha_version": _clean_text(_get(config, "version"), _SOURCE_CAP, plain_token),
+            "ha_version": _clean_text(_get(config, "version"), plain_token),
             "time_zone": _clean_text(
-                _get(config, "time_zone"), _SOURCE_CAP, plain_token
+                _get(config, "time_zone"), plain_token
             ),
         }
     except Exception:

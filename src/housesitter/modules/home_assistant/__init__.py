@@ -33,6 +33,7 @@ _HISTORY_PATH_PATTERN = (
     r"[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
 )
 
+_SECRET_NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}"
 _ENTITY_ID_RE = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+")
 _WS_RE = re.compile(r"\s+")
 _COLLECTED_AT_RE = re.compile(
@@ -55,12 +56,12 @@ _HISTORY_DESCRIPTION = (
     "window and save them. Read-only. Takes up to a minute."
 )
 _GET_DESCRIPTION = (
-    "Return a saved Home Assistant snapshot, or one page of its "
-    "entity list. Read-only. Uses the local store, no network."
+    "Return a saved Home Assistant snapshot or history, or one page of "
+    "its entity or sample list. Read-only. Uses the local store, no network."
 )
 
 _UNEXPECTED = "The Home Assistant response was not as expected."
-_NOT_FOUND = "That saved snapshot was not found."
+_NOT_FOUND = "That saved result was not found."
 
 
 def _snapshot_fields() -> tuple:
@@ -165,18 +166,34 @@ def _fetch(session: object, path: str, token: str, root_type: type) -> object:
     return body
 
 
-def _saved_text_ok(value: object, cap: int) -> bool:
-    """True when core cleaning at ``cap`` leaves ``value`` unchanged."""
-    if not isinstance(value, str) or not value:
-        return False
+def _cleaned(value: str) -> str:
+    """Core text cleaning without the cap: collapse, drop Cc/Cf/Cs, strip."""
     collapsed = _WS_RE.sub(" ", value)
-    cleaned = "".join(
+    kept = "".join(
         char
         for char in collapsed
         if unicodedata.category(char) not in _REMOVED_CATEGORIES
     )
-    cleaned = _WS_RE.sub(" ", cleaned).strip()[:cap].strip()
-    return cleaned == value
+    return _WS_RE.sub(" ", kept).strip()
+
+
+def _saved_text_ok(value: object, cap: int) -> bool:
+    """True when core cleaning at ``cap`` leaves ``value`` unchanged."""
+    if not isinstance(value, str) or not value or len(value) > cap:
+        return False
+    return _cleaned(value) == value
+
+
+def _label_has_token(label: object, token: str) -> bool:
+    """True when the label holds the token as given or once cleaned.
+
+    The runner cleans the label before echoing and saving it, so a
+    token split by a zero-width or control character must be caught
+    here too.
+    """
+    if not isinstance(label, str):
+        return False
+    return token in label or token in _cleaned(label)
 
 
 def _saved_text(value: object, cap: int) -> str | None:
@@ -269,14 +286,16 @@ def _revalidate(saved: object) -> tuple:
 
 def _filtered_warnings(saved: dict, pattern: re.Pattern) -> list:
     warnings: list[str] = []
+    seen: set[str] = set()
     saved_warnings = saved.get("warnings")
     if isinstance(saved_warnings, list):
         for warning in saved_warnings:
             if (
                 isinstance(warning, str)
+                and warning not in seen
                 and pattern.fullmatch(warning) is not None
-                and warning not in warnings
             ):
+                seen.add(warning)
                 warnings.append(warning)
     return warnings
 
@@ -350,7 +369,11 @@ class HomeAssistant(sdk.Module):
         "base_url": sdk.Setting(
             type="string", required=True, pattern=_BASE_URL_PATTERN
         ),
-        "token_secret": sdk.Setting(type="string", required=True),
+        # A secret file name, never the token itself: the length cap keeps
+        # a pasted long-lived token from fitting (core errors echo names).
+        "token_secret": sdk.Setting(
+            type="string", required=True, pattern=_SECRET_NAME_PATTERN
+        ),
         "tls": sdk.TLS_SETTING,
         "request_timeout_s": sdk.Setting(
             type="number", default=15, minimum=1, maximum=60
@@ -412,12 +435,12 @@ class HomeAssistant(sdk.Module):
             handler="get",
             description=_GET_DESCRIPTION,
             required={
-                "id": sdk.Param("string", "Saved snapshot id to load."),
+                "id": sdk.Param("string", "Saved snapshot or history id to load."),
             },
             optional={
                 "section": sdk.Param(
                     "string",
-                    "Snapshot list to page.",
+                    "List to page: entities for a snapshot, samples for a history.",
                     enum=("entities", "samples"),
                 ),
                 "offset": sdk.Param(
@@ -448,13 +471,16 @@ class HomeAssistant(sdk.Module):
         """Read config and states, shape them, and save the snapshot."""
         token, domains = _prepare(ctx)
         label = params.get("label")
-        if isinstance(label, str) and token in label:
+        if _label_has_token(label, token):
             raise sdk.CommandError(
                 "bad_params", "The label must not contain the token."
             )
         session = _open(ctx)
         try:
             config_body = _fetch(session, "/api/config", token, dict)
+            # The token travels only in the Authorization header: drop
+            # any cookie the first response set before the second read.
+            session.clear_auth()
             states_body = _fetch(session, "/api/states", token, list)
         finally:
             _close(session)
@@ -494,7 +520,7 @@ class HomeAssistant(sdk.Module):
         """Read bounded recorded history for named entities and save it."""
         token, domains = _prepare(ctx)
         label = params.get("label")
-        if isinstance(label, str) and token in label:
+        if _label_has_token(label, token):
             raise sdk.CommandError(
                 "bad_params", "The label must not contain the token."
             )

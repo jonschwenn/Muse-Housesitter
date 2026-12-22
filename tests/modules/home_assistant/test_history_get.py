@@ -29,7 +29,7 @@ END = "2026-12-01T01:00:00Z"
 START = "2026-12-01T00:00:00Z"
 ID_A = "sensor.demo_room_temperature"
 ID_B = "binary_sensor.demo_door"
-NOT_FOUND_TEXT = "That saved snapshot was not found."
+NOT_FOUND_TEXT = "That saved result was not found."
 
 
 def _json_body(obj) -> bytes:

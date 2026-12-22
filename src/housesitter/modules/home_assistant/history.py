@@ -22,7 +22,6 @@ _END_TIME_RE = re.compile(
 _WS_RE = re.compile(r"\s+")
 
 _MAX_ENTITY_ID_LENGTH = 128
-_STATE_CAP = 128
 _REMOVED_CATEGORIES = ("Cc", "Cf", "Cs")
 
 _MISSING = object()
@@ -56,7 +55,7 @@ def _get_present(mapping: dict, key: str) -> object:
     return dict.get(mapping, key, _MISSING)
 
 
-def _clean_text(value: object, cap: int, token: str) -> str | None:
+def _clean_text(value: object, token: str) -> str | None:
     """Clean one untrusted text field per spec section 4.0, or ``None``.
 
     Same rule as the states normaliser: non-strings become ``None``;
@@ -257,7 +256,7 @@ def normalise_history(
                                 "entity_id": series_id,
                                 "at": at,
                                 "state": _clean_text(
-                                    _get(row, "state"), _STATE_CAP, plain_token
+                                    _get(row, "state"), plain_token
                                 ),
                             }
                         )

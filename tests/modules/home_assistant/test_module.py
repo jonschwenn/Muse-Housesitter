@@ -1109,7 +1109,7 @@ def test_get_refusal_order_and_kinds(tmp_path):
             out = home.run("housesitter.home_assistant.get", {"id": bad_id})
             assert_error(out, "not_found")
             assert out.envelope["error"]["message"] == (
-                "That saved snapshot was not found.")
+                "That saved result was not found.")
         # section="samples" is checked only after load + revalidation:
         # a missing save reports not_found, a good save bad_params.
         out = home.run(
@@ -1298,7 +1298,7 @@ def test_get_every_damage_case_fails_whole_get(tmp_path):
                 assert out.exit_code == 1, (name, params, out.envelope)
                 assert out.envelope["error"]["code"] == "not_found", name
                 assert out.envelope["error"]["message"] == (
-                    "That saved snapshot was not found."), name
+                    "That saved result was not found."), name
         # Damage is reported before the section-kind check.
         saved = _copy.deepcopy(original)
         saved["data"]["entities"][0]["name"] = "bad\u0000name"
