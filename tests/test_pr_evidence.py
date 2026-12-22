@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import difflib
+import http.client
 import importlib.util
 import json
 import random
 import re
 import shutil
+import ssl
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -775,6 +778,27 @@ def test_repo_lists_fake_controller_scenarios():
     assert len(REPO_FAKES) >= 6, "the unifi_wifi evidence scenarios are missing"
 
 
+def test_repo_lists_home_assistant_fake_scenarios():
+    ids = {s["id"] for s in REPO_SCENARIOS}
+    assert {
+        "home-assistant-snapshot-typical",
+        "home-assistant-snapshot-empty",
+        "home-assistant-snapshot-auth-rejected",
+        "home-assistant-snapshot-tls-mismatch",
+        "home-assistant-history-typical",
+        "home-assistant-snapshot-large",
+        "home-assistant-get-snapshot",
+        "home-assistant-get-history",
+        "home-assistant-doctor-check",
+    } <= ids
+    # The no-config refusals stay: the fake scenarios add to them.
+    assert {
+        "invoke-home-assistant-snapshot",
+        "invoke-home-assistant-history",
+        "invoke-home-assistant-get",
+    } <= ids
+
+
 @pytest.mark.parametrize("scenario", REPO_FAKES, ids=[s["id"] for s in REPO_FAKES])
 def test_fake_scenarios_are_deterministic(tmp_path, scenario):
     require_test_tool(openssl is not None, "openssl is not installed")
@@ -802,10 +826,28 @@ def test_fake_scenarios_are_deterministic(tmp_path, scenario):
         "unifi-wifi-snapshot-empty",
         "unifi-wifi-snapshot-large",
         "invoke-unifi-wifi-get",
+        "home-assistant-snapshot-typical",
+        "home-assistant-snapshot-empty",
+        "home-assistant-history-typical",
+        "home-assistant-snapshot-large",
+        "home-assistant-get-snapshot",
+        "home-assistant-get-history",
     ):
         # Snapshots carry collected_at and saved ids, so the redaction
         # must have fired: without it this equality would prove nothing.
         assert first_text.count(pr_evidence.VOLATILE) >= 2, scenario["id"]
+    elif scenario["id"] == "home-assistant-doctor-check":
+        blank = f'"{pr_evidence.VOLATILE}"'
+        assert f'"fingerprint_sha256": {blank}' in first_text
+        assert f'"port": {blank}' in first_text
+        assert '"pin_matches": true' in first_text
+        assert '"pin_matches": false' not in first_text
+        assert '"pin_matches": null' not in first_text
+        assert "Home Assistant answered and accepted the token" in first_text
+        assert (
+            "confirm in Home Assistant that this account is not an "
+            "administrator" in first_text
+        )
     elif scenario["id"] in (
         "unifi-wifi-doctor-check",
         "unifi-wifi-doctor-check-admin",
@@ -1072,6 +1114,55 @@ def test_evidence_password_is_configured_in_the_fake_home(tmp_path):
     assert "PLANTED-SECRET" in pr_evidence.EVIDENCE_PASSWORD
 
 
+def test_evidence_ha_token_is_configured_in_the_fake_home(tmp_path):
+    home = tmp_path / "home"
+    pr_evidence.write_fake_home(
+        str(home),
+        pr_evidence.FakeInfo(None, 8443, "AA:BB"),
+        {
+            "module": "home_assistant",
+            "fixture_set": "typical",
+            "reject_token": False,
+            "bad_fingerprint": False,
+        },
+    )
+    secret_file = home / ".config" / "housesitter" / "secrets" / "ha_token"
+    assert secret_file.read_text() == pr_evidence.EVIDENCE_HA_TOKEN
+    assert "PLANTED-SECRET" in pr_evidence.EVIDENCE_HA_TOKEN
+    assert secret_file.stat().st_mode & 0o777 == 0o600
+    # The token fits the module's rule: nonempty printable ASCII, no spaces.
+    assert pr_evidence.EVIDENCE_HA_TOKEN
+    assert all(
+        0x21 <= ord(char) <= 0x7E for char in pr_evidence.EVIDENCE_HA_TOKEN
+    )
+    config = json.loads(
+        (home / ".config" / "housesitter" / "config.json").read_text()
+    )
+    assert set(config["modules"]) == {"home_assistant"}
+    ha = config["modules"]["home_assistant"]
+    assert ha["base_url"] == "https://127.0.0.1:8443"
+    assert ha["token_secret"] == "ha_token"
+    assert ha["tls"] == {"fingerprint_sha256": "AA:BB"}
+    # A wrong pin flips the same way as the UniFi home.
+    home_bad = tmp_path / "home-bad"
+    pr_evidence.write_fake_home(
+        str(home_bad),
+        pr_evidence.FakeInfo(None, 8443, "AA:BB"),
+        {
+            "module": "home_assistant",
+            "fixture_set": "typical",
+            "reject_token": False,
+            "bad_fingerprint": True,
+        },
+    )
+    bad_config = json.loads(
+        (home_bad / ".config" / "housesitter" / "config.json").read_text()
+    )
+    bad_pin = bad_config["modules"]["home_assistant"]["tls"]["fingerprint_sha256"]
+    assert bad_pin != "AA:BB"
+    assert len(bad_pin) == len("AA:BB")
+
+
 @pytest.mark.parametrize("scenario", REPO_FAKES, ids=[s["id"] for s in REPO_FAKES])
 def test_evidence_password_never_leaks(scenario):
     require_test_tool(openssl is not None, "openssl is not installed")
@@ -1082,16 +1173,18 @@ def test_evidence_password_never_leaks(scenario):
         require_test_tool(False, str(exc))
         return
     assert not result.get("skipped"), (scenario["id"], result)
-    assert pr_evidence.EVIDENCE_PASSWORD not in result["stdout"], scenario["id"]
-    assert pr_evidence.EVIDENCE_PASSWORD not in result["stderr"], scenario["id"]
-    text = pr_evidence.render(result, volatile)
-    assert pr_evidence.EVIDENCE_PASSWORD not in text, scenario["id"]
-    # The same string must be absent from the structured results too.
+    for planted in (pr_evidence.EVIDENCE_PASSWORD, pr_evidence.EVIDENCE_HA_TOKEN):
+        assert planted not in result["stdout"], scenario["id"]
+        assert planted not in result["stderr"], scenario["id"]
+        text = pr_evidence.render(result, volatile)
+        assert planted not in text, scenario["id"]
+    # The same strings must be absent from the structured results too.
     doc = pr_evidence._results_from_runs(
         [scenario], volatile, [scenario], True, [(scenario, result, result)], None
     )
     dumped = json.dumps(doc)
     assert pr_evidence.EVIDENCE_PASSWORD not in dumped
+    assert pr_evidence.EVIDENCE_HA_TOKEN not in dumped
     assert "PLANTED-SECRET" not in dumped
 
 
@@ -1365,6 +1458,258 @@ def test_fake_spec_admin_role_is_a_validated_bool():
     assert pr_evidence.validate_fake_spec({}, "probe")["admin_role"] is False
     with pytest.raises(ValueError):
         pr_evidence.validate_fake_spec({"admin_role": "yes"}, "probe")
+
+
+def test_fake_spec_module_defaults_to_unifi_wifi():
+    assert pr_evidence.validate_fake_spec({}, "probe")["module"] == "unifi_wifi"
+    assert (
+        pr_evidence.validate_fake_spec({"module": "unifi_wifi"}, "probe")["module"]
+        == "unifi_wifi"
+    )
+    spec = pr_evidence.validate_fake_spec({"module": "home_assistant"}, "probe")
+    assert spec["module"] == "home_assistant"
+    assert spec["fixture_set"] == "typical"
+    assert spec["reject_token"] is False
+
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        "unifi",
+        "ha",
+        "",
+        "UNIFI_WIFI",
+        "home-assistant",
+        None,
+        0,
+        42,
+        True,
+        ["home_assistant"],
+        {"module": "x"},
+    ],
+)
+def test_fake_spec_rejects_unknown_module_values(module):
+    with pytest.raises(ValueError, match="'module'"):
+        pr_evidence.validate_fake_spec({"module": module}, "probe")
+
+
+def test_fake_spec_rejects_unknown_keys():
+    with pytest.raises(ValueError, match="unknown 'fake' keys"):
+        pr_evidence.validate_fake_spec(
+            {"module": "home_assistant", "bogus": True}, "probe"
+        )
+
+
+def test_fake_spec_reject_token_is_a_validated_bool():
+    spec = pr_evidence.validate_fake_spec(
+        {"module": "home_assistant", "reject_token": True}, "probe"
+    )
+    assert spec["reject_token"] is True
+    with pytest.raises(ValueError, match="'reject_token'"):
+        pr_evidence.validate_fake_spec(
+            {"module": "home_assistant", "reject_token": "yes"}, "probe"
+        )
+
+
+@pytest.mark.parametrize("key", ["reject_login", "admin_role"])
+def test_fake_spec_rejects_unifi_flags_for_home_assistant(key):
+    with pytest.raises(ValueError, match="only for 'unifi_wifi'"):
+        pr_evidence.validate_fake_spec(
+            {"module": "home_assistant", key: True}, "probe"
+        )
+    # Explicit false is harmless and stays allowed.
+    spec = pr_evidence.validate_fake_spec(
+        {"module": "home_assistant", key: False}, "probe"
+    )
+    assert spec[key] is False
+
+
+def test_fake_spec_rejects_reject_token_for_unifi_wifi():
+    with pytest.raises(ValueError, match="only for 'home_assistant'"):
+        pr_evidence.validate_fake_spec({"reject_token": True}, "probe")
+    with pytest.raises(ValueError, match="only for 'home_assistant'"):
+        pr_evidence.validate_fake_spec(
+            {"module": "unifi_wifi", "reject_token": True}, "probe"
+        )
+    spec = pr_evidence.validate_fake_spec({"reject_token": False}, "probe")
+    assert spec["reject_token"] is False
+
+
+@contextmanager
+def _evidence_fake(tmp_path, name, spec):
+    """Boot the evidence fake for a validated spec; yields its FakeInfo."""
+    require_test_tool(openssl is not None, "openssl is not installed")
+    validated = pr_evidence.validate_fake_spec(spec, name)
+    certdir = tempfile.mkdtemp(prefix="hs-evidence-test-cert-", dir=str(tmp_path))
+    cert_paths = pr_evidence.make_cert(certdir)
+    with pr_evidence.run_fake(ROOT, validated, *cert_paths) as fake:
+        yield fake
+
+
+def _fake_request(port, method, path, headers=None):
+    """One raw request against the fake over unverified TLS."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    conn = http.client.HTTPSConnection(
+        "127.0.0.1", port, context=context, timeout=10
+    )
+    conn.request(method, path, headers=headers or {})
+    response = conn.getresponse()
+    body = json.loads(response.read().decode())
+    status = response.status
+    conn.close()
+    return status, body
+
+
+def _ha_fixture(name):
+    return json.loads(
+        (ROOT / "tests" / "fixtures" / "home_assistant" / name).read_text()
+    )
+
+
+def test_fake_home_assistant_serves_config_states_and_history(tmp_path):
+    served = _evidence_fake(
+        tmp_path, "served", {"module": "home_assistant", "fixture_set": "typical"}
+    )
+    with served as fake:
+        history_path = (
+            "/api/history/period/2026-12-01T00:00:00Z"
+            "?filter_entity_id=sensor.demo_room_temperature"
+            "&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes"
+        )
+        for path, fixture in (
+            ("/api/config", "typical_config.json"),
+            ("/api/states", "typical_states.json"),
+            (history_path, "typical_history.json"),
+            # The query is accepted but ignored: every window serves the fixture.
+            ("/api/history/period/2026-11-01T00:00:00Z", "typical_history.json"),
+        ):
+            status, body = _fake_request(
+                fake.port, "GET", path,
+                headers={"Authorization": "Bearer anything"},
+            )
+            assert status == 200, path
+            assert body == _ha_fixture(fixture), path
+
+
+@pytest.mark.parametrize(
+    "fixture_set,states,history",
+    [("typical", 4, 2), ("empty", 0, 0), ("large", 800, 2)],
+)
+def test_fake_home_assistant_fixture_sets(tmp_path, fixture_set, states, history):
+    spec = {"module": "home_assistant", "fixture_set": fixture_set}
+    with _evidence_fake(tmp_path, fixture_set, spec) as fake:
+        headers = {"Authorization": "Bearer anything"}
+        status, config = _fake_request(fake.port, "GET", "/api/config",
+                                       headers=headers)
+        assert status == 200
+        assert config["version"] == "2026.1.0"
+        status, states_body = _fake_request(fake.port, "GET", "/api/states",
+                                            headers=headers)
+        assert status == 200
+        assert len(states_body) == states
+        status, history_body = _fake_request(
+            fake.port, "GET", "/api/history/period/2026-12-01T00:00:00Z",
+            headers=headers,
+        )
+        assert status == 200
+        assert len(history_body) == history
+
+
+def test_fake_home_assistant_refuses_anything_else(tmp_path):
+    spec = {"module": "home_assistant", "fixture_set": "typical"}
+    with _evidence_fake(tmp_path, "refused", spec) as fake:
+        headers = {"Authorization": "Bearer anything"}
+        cases = [
+            ("GET", "/"),
+            ("GET", "/api"),
+            ("GET", "/api/"),
+            ("GET", "/api/config?x=1"),
+            ("GET", "/api/states/"),
+            ("GET", "/api/states?x=1"),
+            ("GET", "/api/history"),
+            ("GET", "/api/history/period/"),
+            ("GET", "/api/history/period/a/b"),
+            ("GET", "/proxy/network/api/s/default/stat/device"),
+            ("GET", "/proxy/network/api/s/default/self"),
+            ("POST", "/api/auth/login"),
+            ("POST", "/api/auth/logout"),
+            ("POST", "/api/states"),
+            ("PUT", "/api/states"),
+            ("DELETE", "/api/config"),
+            ("PATCH", "/api/config"),
+        ]
+        for method, path in cases:
+            status, _ = _fake_request(fake.port, method, path, headers=headers)
+            expected = 405 if method in ("PUT", "DELETE", "PATCH") else 404
+            assert status == expected, (method, path)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": ""},
+        {"Authorization": "Bearer"},
+        {"Authorization": "Bearer "},
+        {"Authorization": "Bearer    "},
+        {"Authorization": "Basic abc"},
+    ],
+)
+def test_fake_home_assistant_answers_401_without_a_bearer_token(
+    tmp_path, headers
+):
+    spec = {"module": "home_assistant", "fixture_set": "typical"}
+    with _evidence_fake(tmp_path, "unauthorized", spec) as fake:
+        for path in (
+            "/api/config",
+            "/api/states",
+            "/api/history/period/2026-12-01T00:00:00Z",
+        ):
+            status, _ = _fake_request(fake.port, "GET", path, headers=headers)
+            assert status == 401, (path, headers)
+        # Unknown paths stay 404: refusal precedes the auth check.
+        status, _ = _fake_request(fake.port, "GET", "/nope", headers=headers)
+        assert status == 404
+
+
+def test_fake_home_assistant_reject_token_401s_every_read(tmp_path):
+    spec = {
+        "module": "home_assistant",
+        "fixture_set": "typical",
+        "reject_token": True,
+    }
+    with _evidence_fake(tmp_path, "reject", spec) as fake:
+        headers = {"Authorization": "Bearer good"}
+        for path in (
+            "/api/config",
+            "/api/states",
+            "/api/history/period/2026-12-01T00:00:00Z",
+        ):
+            status, _ = _fake_request(fake.port, "GET", path, headers=headers)
+            assert status == 401, path
+        status, _ = _fake_request(fake.port, "GET", "/nope", headers=headers)
+        assert status == 404
+
+
+def test_fake_unifi_paths_are_unchanged(tmp_path):
+    """The default fake refuses the HA reads and serves its own routes."""
+    with _evidence_fake(tmp_path, "unifi", {"fixture_set": "typical"}) as fake:
+        headers = {"Authorization": "Bearer x"}
+        for path in (
+            "/api/config",
+            "/api/states",
+            "/api/history/period/2026-12-01T00:00:00Z",
+        ):
+            status, _ = _fake_request(fake.port, "GET", path, headers=headers)
+            assert status == 404, path
+        status, sysinfo = _fake_request(
+            fake.port, "GET", "/proxy/network/api/s/default/stat/sysinfo"
+        )
+        assert status == 200
+        assert sysinfo["data"][0]["version"] == "9.0.114"
+        assert _fake_request(fake.port, "GET", "/")[0] == 200
 
 
 def test_doctor_check_scenarios_blank_run_specific_tls_values():
