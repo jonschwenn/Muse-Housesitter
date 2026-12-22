@@ -22,25 +22,18 @@ SPEC.loader.exec_module(ci_guard)
     "path",
     [
         ".github/workflows/ci.yml",
-        ".github/workflows/evidence-publish.yml",
         ".github/workflows/ci-guard.yml",
         ".github/rulesets/protect-main.json",
         ".github/pull_request_template.md",
         "tests/test_hygiene.py",
         "tests/test_pr_evidence.py",
-        "tests/test_ui_evidence.py",
-        "tests/test_publish_evidence.py",
         "tests/test_ci_guard.py",
         "tests/conformance/test_example.py",
         "tests/evidence/scenarios.json",
         "scripts/pr_evidence.py",
-        "scripts/ui_evidence.py",
-        "scripts/publish_evidence.py",
         "scripts/ci_guard.py",
         "scripts/hygiene_scan.py",
         "scripts/test_results.py",
-        "scripts/evidence_checks.py",
-        "tests/test_evidence_checks.py",
         "tests/test_test_results.py",
         "tests/core/helpers.py",
         "tests/fixtures/unifi_wifi/conformance.json",
@@ -92,6 +85,14 @@ def test_protected_paths_are_caught(path):
         "README.md",
         "web/index.html",
         "scripts/dev_dashboard.py",
+        # D48 deleted the publisher, the UI capture, and the shared checks
+        # outright; their paths are no longer protected.
+        "scripts/ui_evidence.py",
+        "scripts/publish_evidence.py",
+        "scripts/evidence_checks.py",
+        "tests/test_ui_evidence.py",
+        "tests/test_publish_evidence.py",
+        "tests/test_evidence_checks.py",
     ],
 )
 def test_ordinary_paths_pass(path):
@@ -115,8 +116,6 @@ def test_reason_names_what_is_protected():
 PROTECTED_SUITE_FILES = [
     "tests/test_hygiene.py",
     "tests/test_pr_evidence.py",
-    "tests/test_ui_evidence.py",
-    "tests/test_publish_evidence.py",
     "tests/test_test_results.py",
     "tests/test_ci_guard.py",
 ]
@@ -304,7 +303,7 @@ def _spec_load_targets(tree, root):
                 targets.extend(f"scripts/{Path(p).name}" for p in pys)
             elif func in first_args:
                 # Dynamic file name (``ROOT / "scripts" / f"{name}.py"``): resolve
-                # through the loader's constant call sites, e.g. _load("ui_evidence").
+                # through the loader's constant call sites, e.g. _load("pr_evidence").
                 targets.extend(f"scripts/{name}.py" for name in first_args[func])
         # A literal path load (``spec_from_file_location("m", "tests/x.py")``)
         # imports that file when it lives under the repo.
@@ -1030,13 +1029,13 @@ def test_main_newline_in_file_name_cannot_inject_annotations(
     assert ".github/x%0A" + NOTICE + "ci_guard: ok%0D%250A.yml" in lines[0]
 
 
-# Review round 1, finding 2: the validator's own protection -------------------
+# Review round 1, finding 2: the builders' own protection ----------------------
 #
-# scripts/evidence_checks.py shapes what the privileged publisher accepts,
-# and tests/test_evidence_checks.py could mask a weakened copy, so both are
-# protected paths and the test file re-runs in CI's isolated protected
-# suites. The import test below keeps this closed as scripts gain helpers:
-# anything a protected script imports is itself protected.
+# scripts/pr_evidence.py and scripts/test_results.py shape what CI reports,
+# and their tests could mask a weakened copy, so all four are protected
+# paths and the test files re-run in CI's isolated protected suites. The
+# import test below keeps this closed as scripts gain helpers: anything a
+# protected script imports is itself protected.
 
 
 def test_local_imports_of_protected_scripts_are_protected():
@@ -1075,3 +1074,45 @@ def test_protected_test_files_rerun_in_isolated_suites():
     assert protected_tests, "no protected test files to check"
     for path in protected_tests:
         assert path in workflow, f"{path} is protected but missing from ci.yml"
+
+
+# ci-guard.yml wiring ----------------------------------------------------------
+#
+# The guard runs from the target branch, never PR code. Restored from the
+# deleted UI suite (the no-cache pin): it checks out the base SHA only,
+# runs the trusted hygiene scan isolated, and uses no cache. Helpers over
+# the workflow text, so a mutated copy proves each fails when removed.
+
+
+def _guard_yml() -> str:
+    return (ROOT / ".github" / "workflows" / "ci-guard.yml").read_text()
+
+
+def _check_guard_checks_out_only_the_base_sha(workflow: str) -> None:
+    assert workflow.count("actions/checkout@") == 1
+    step = workflow[workflow.index("- uses: actions/checkout@"):]
+    step = step.split("\n      - ", 1)[0]
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in step
+    assert "head.sha" not in step
+    assert "persist-credentials: false" in step
+
+
+def test_guard_checks_out_only_the_base_sha():
+    _check_guard_checks_out_only_the_base_sha(_guard_yml())
+
+
+def _check_guard_hygiene_scan_is_isolated(workflow: str) -> None:
+    assert "python -I scripts/hygiene_scan.py --fetch-and-scan-pr-head" in workflow
+
+
+def test_guard_hygiene_scan_is_isolated():
+    _check_guard_hygiene_scan_is_isolated(_guard_yml())
+
+
+def _check_guard_uses_no_cache(workflow: str) -> None:
+    assert "actions/cache" not in workflow
+    assert "cache:" not in workflow
+
+
+def test_guard_uses_no_cache():
+    _check_guard_uses_no_cache(_guard_yml())

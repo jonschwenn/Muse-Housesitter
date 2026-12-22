@@ -29,8 +29,8 @@ import sys
 import urllib.error
 import urllib.request
 
-# Files whose change alters what CI validates, how it validates, or what the
-# privileged publisher runs. Each entry: (kind, pattern, why).
+# Files whose change alters what CI validates or how it validates. Each
+# entry: (kind, pattern, why).
 #
 # NOTE: this list is a partial defence, not a proof. The conformance suite and
 # the other protected suites necessarily execute PR code (module source under
@@ -43,15 +43,10 @@ import urllib.request
 # suites_is_protected pins the closure below: every repo-local module the
 # protected suites import from tests/ or load from scripts/ is protected too.
 EXACT_PROTECTED = {
-    # Evidence builders, validators, and renderers: PR code that produces
-    # the published comment and screenshots, and main's code that the
-    # privileged publisher imports to validate and render them.
-    "scripts/pr_evidence.py": "builds the evidence comment",
-    "scripts/ui_evidence.py": "captures screenshots and validates the artifact",
-    "scripts/publish_evidence.py": "validates and renders evidence with write tokens",
-    "scripts/test_results.py": "parses test XML and renders the Tests line",
-    "scripts/evidence_checks.py": "shared refusal checks the publisher imports",
-    "tests/test_evidence_checks.py": "pins the shared refusal checks",
+    # The evidence report builder and the test-results parser: PR code that
+    # produces the evidence report and the test job summaries.
+    "scripts/pr_evidence.py": "builds the evidence report",
+    "scripts/test_results.py": "parses test XML for the job summary table",
     # The guard itself and the tests that pin all of the above: editing the
     # tests could mask a weakened script, so they are protected too.
     "scripts/ci_guard.py": "this guard",
@@ -59,10 +54,8 @@ EXACT_PROTECTED = {
     "tests/core/helpers.py": "imported by the conformance harness at collection "
     "time; patching it can neuter protected suites in the full test run",
     "tests/test_hygiene.py": "pins the repo hygiene scan",
-    "tests/test_pr_evidence.py": "pins the evidence comment builder",
-    "tests/test_ui_evidence.py": "pins the screenshot capture and validator",
-    "tests/test_publish_evidence.py": "pins the privileged publisher",
-    "tests/test_test_results.py": "pins the test-results parser and renderers",
+    "tests/test_pr_evidence.py": "pins the evidence report builder",
+    "tests/test_test_results.py": "pins the test-results parser and summary renderer",
     "tests/test_ci_guard.py": "pins this guard",
     # Build and test configuration: pytest/ruff settings (testpaths, addopts,
     # deselects, ignores), dependency pins, and packaging entry points all
