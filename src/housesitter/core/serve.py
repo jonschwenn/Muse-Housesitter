@@ -16,6 +16,7 @@ import re
 import socket
 import stat as _stat
 import sys
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
@@ -23,6 +24,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from housesitter.core import dashboard as _dashboard
+from housesitter.core import status as _status
 from housesitter.core.config import ConfigError, load_config
 from housesitter.core.store import StoreError
 
@@ -210,6 +212,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     bind_host: str = "127.0.0.1"
     allowed_hosts: frozenset = frozenset()
     build_view: Any = None
+    build_status: Any = None
 
     def log_message(self, fmt: str, *args: Any) -> None:
         """Log to stderr with control characters and non-printables
@@ -247,13 +250,35 @@ class DashboardHandler(BaseHTTPRequestHandler):
         body = _ERROR_BODIES.get(code, b"error")
         self._send(code, body, "text/plain; charset=utf-8")
 
+    def _csp(self) -> str:
+        """The Content-Security-Policy for this request's path.
+
+        The transparency pages (``/status`` and anything under it) and
+        their errors use the stricter status policy; everything else,
+        including requests that fail before their path parses, keeps
+        the dashboard policy.
+        """
+        try:
+            raw = self.path
+        except Exception:
+            return CSP
+        if not isinstance(raw, str):
+            return CSP
+        try:
+            route = urlsplit(raw).path
+        except Exception:
+            return CSP
+        if _status.is_status_path(route):
+            return _status.STATUS_CSP
+        return CSP
+
     def _headers(self, code: int, content_type: str, length: int) -> None:
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Content-Security-Policy", self._csp())
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
 
@@ -336,12 +361,31 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         self._send(200, payload, "application/json; charset=utf-8")
 
+    def _serve_status(self, path: str) -> None:
+        try:
+            code, html = self.build_status(path)
+        except Exception:
+            self.send_error(500)
+            return
+        if not isinstance(html, str):
+            self.send_error(500)
+            return
+        try:
+            body = html.encode("utf-8")
+        except (UnicodeError, ValueError):
+            self.send_error(500)
+            return
+        self._send(code, body, "text/html; charset=utf-8")
+
     def do_HEAD(self) -> None:  # noqa: N802 (stdlib naming)
         if not self._check_host():
             return
         path = urlsplit(self.path).path
         if path == _API_PATH:
             self._serve_api()
+            return
+        if _status.is_status_path(path):
+            self._serve_status(path)
             return
         self._serve_static(path)
 
@@ -351,6 +395,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == _API_PATH:
             self._serve_api()
+            return
+        if _status.is_status_path(path):
+            self._serve_status(path)
             return
         self._serve_static(path)
 
@@ -381,14 +428,18 @@ def create_server(
     env: Any = None,
     static_files: dict | None = None,
     web_directory: Path | None = None,
+    now: Any = None,
 ) -> DashboardServer:
     """Build (but do not start) the dashboard server.
 
     The view is built per request through ``config_loader`` so an unsafe
     data dir or bad config answers 503 instead of serving stale data;
     the bind address, port, and Host allow-list stay fixed for the
-    server's life. Raises :class:`StartupError` when the web files are
-    missing, and OSError when the address cannot be bound.
+    server's life. The transparency pages read the config on each
+    request too; a config failure there renders a 200 page showing the
+    config problem. ``now`` pins the transparency clock (tests only).
+    Raises :class:`StartupError` when the web files are missing, and
+    OSError when the address cannot be bound.
     """
     if static_files is None:
         static_files = load_static_files(
@@ -416,6 +467,19 @@ def create_server(
             registry=registry, config=config_loader(), env=env
         )
 
+    def build_status(path: str) -> tuple:
+        try:
+            status_config: Any = config_loader()
+        except ConfigError as exc:
+            status_config = exc
+        moment = now() if callable(now) else now
+        if moment is None:
+            moment = datetime.now(timezone.utc)
+        return _status.render(
+            registry=registry, config=status_config, env=env, path=path,
+            now=moment,
+        )
+
     handler = type(
         "BoundDashboardHandler",
         (DashboardHandler,),
@@ -431,6 +495,7 @@ def create_server(
                 }
             ),
             "build_view": staticmethod(build_view),
+            "build_status": staticmethod(build_status),
         },
     )
     if version == 6:

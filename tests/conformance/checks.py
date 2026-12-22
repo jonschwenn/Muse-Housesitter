@@ -1363,3 +1363,36 @@ def check_evidence(registry: Any, scenarios: list) -> CheckResult:
         if not hit:
             problems.append(f"command {full_name} has no evidence scenario")
     return CheckResult(problems, examined)
+
+
+# -- check 13: collecting commands ---------------------------------------------
+
+
+def check_collects(run: Any) -> CheckResult:
+    """A command that gathers declares ``collects=True``.
+
+    Any recorded HTTP call, any save made directly through the store,
+    and any save requested in a ``Result`` all mean the command
+    collects: the runner records its runs in history only when the
+    declaration says so. A collecting command without the declaration
+    would run invisibly to the transparency page.
+    """
+    command = _command(run.module_cls, run.command_name)
+    problems = []
+    if command.collects:
+        return CheckResult(problems, 1)
+    if run.requests:
+        problems.append(
+            f"{run.full_name}: made HTTP calls without collects=True"
+        )
+    if run.saved_history:
+        problems.append(
+            f"{run.full_name}: saved results without collects=True"
+        )
+    for result in run.raw_results:
+        if getattr(result, "save", None) is not None:
+            problems.append(
+                f"{run.full_name}: requested a save without collects=True"
+            )
+            break
+    return CheckResult(problems, 1)

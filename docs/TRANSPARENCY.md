@@ -1,10 +1,12 @@
 # Transparency page
 
-Status: draft for Jon's review. **Planned**: no code exists.
+Status: built in step 2a (D49). The page runs at `/status` beside the old
+dashboard until step 2b. Code: `core/activity.py`, `core/status.py`,
+`web/status.css`, and the run-history wrapper in `core/runner.py`.
 
 ## What the page shows
 
-**Planned.** One read-only page tells Jon what Housesitter collected, when it
+One read-only page tells Jon what Housesitter collected, when it
 ran, and whether it worked. It shows which systems are configured, which
 read-only requests Housesitter permits, what it returned from each recent
 run, and what is wrong now. It links to the full saved result when available.
@@ -19,7 +21,7 @@ and [D23](DECISIONS.md#d23-dashboard-server-config-saved-data-status-and-packagi
 
 ## Run history
 
-**Planned.** The collector records attempts for issue #40. `sdk.Command`
+The collector records attempts for issue #40. `sdk.Command`
 gains `collects: bool = False`. A module command sets it to `True` if it
 contacts upstream or saves a result. The first is `unifi_wifi.snapshot`
 (`housesitter.unifi_wifi.snapshot` at the CLI). Conformance fails a command
@@ -76,7 +78,7 @@ means no history is available. Show that explicitly.
 
 ### File format
 
-**Planned.** The JSON object has a `schema` string, `housesitter.activity/1`,
+The JSON object has a `schema` string, `housesitter.activity/1`,
 and a `runs` array, oldest start first. Limit the file to 64 KiB and require
 the shape below on both reads and writes. Every record has these fields.
 
@@ -102,7 +104,7 @@ unreadable history file.
 
 ## Overview
 
-**Planned.** The page prints when it was built and reloads every 60 seconds
+The page prints when it was built and reloads every 60 seconds
 with an HTML meta refresh. It checks the current config and reads local
 records at each request. A browser reload never checks the controller.
 
@@ -140,7 +142,7 @@ records at each request. A browser reload never checks the controller.
 | When | Fixed problem line | Stable code |
 |---|---|---|
 | Config cannot be read or is invalid | Current configuration could not be loaded. | `config_invalid` |
-| Newest finished run failed | The last finished collection failed. | The run's error code |
+| A finished error entry is later than the newest success by position in the file or by finished_at | The last finished collection failed. | The run's error code |
 | Newest run has an overdue or future-dated start without a finish | The last collection did not finish. | `run_unfinished` |
 | A saved result exists but cannot be read or validated | Saved results could not be read. | `saved_unreadable` |
 | History exists but cannot be read or validated | Run history could not be read. | `history_unreadable` |
@@ -148,8 +150,24 @@ records at each request. A browser reload never checks the controller.
 
 The step 2a code PR lists the one fixed sentence the page shows for each
 stable error code. The new problem codes belong to the page. The page reports these observations
-without guessing causes. Staleness uses the last success time and the current
-clock, with the proposed threshold below. If the history is unreadable or the
+without guessing causes.
+
+| Code | Fixed sentence |
+| --- | --- |
+| `config_invalid` | Housesitter could not use its configuration. |
+| `secret_unreadable` | Housesitter could not read a secret file. |
+| `upstream_auth` | The controller refused the login. |
+| `upstream_unreachable` | Housesitter could not reach the controller. |
+| `upstream_tls` | The secure connection to the controller failed. |
+| `upstream_unexpected` | The collection failed unexpectedly. |
+| `not_allowed` | Housesitter refused a request outside its allow-list. |
+| `timeout` | The collection did not finish within its time limit. |
+| `bad_params` | The collection was called with invalid parameters. |
+| `not_found` | The requested command or saved result was not found. |
+
+Staleness uses the newer of the last success's finish time and the newest
+saved result's observation time, if that file reads, against the current
+clock and `stale_after_hours`. If the history is unreadable or the
 last success time is in the future, show that condition instead of a stale
 verdict. If a readable older snapshot is the only evidence of collection,
 show its observation time and age with its provenance. It cannot supply a
@@ -158,7 +176,7 @@ every save from before run history existed, say “No run record available.”
 
 ### Example overview with invented data
 
-**Planned.** This example shows a failure after an earlier success. The
+This example shows a failure after an earlier success. The
 Systems section is abbreviated here.
 
 ```text
@@ -182,7 +200,7 @@ Last attempt: 15:00, 5 minutes ago, failed  |  Last success: 13:00, 2 hours 5 mi
 
 ## Saved result
 
-**Planned.** The detail page renders escaped, indented JSON. Use the
+The detail page renders escaped, indented JSON. Use the
 module's `get` with just the saved id, and apply current output validation
 and identifier policy. Show the full validated result before CLI compaction
 and paging. With `identifiers: none`, omit identifier fields as `get` does
@@ -204,7 +222,7 @@ cannot verify that the upstream account is read-only.
 
 ## Server and rollout
 
-**Planned.** Use `housesitter serve` and the existing service unit. The
+Use `housesitter serve` and the existing service unit. The
 service runs as the SDK's run-as account with a read-only home and the
 secrets directory hidden. Keep `housesitter.dashboard` permanently, so old
 configs need no migration. Keep `bind`, `port`, and `allowed_hosts` as
@@ -234,22 +252,22 @@ on installs and upgrades. See the [minimum-core plan](proposals/minimum-core.md#
 
 ### Proposed wording for hard rule 3
 
-The current last sentences of [AGENTS.md rule 3](../AGENTS.md#hard-rules) read:
+Before step 2a, the last sentences of [AGENTS.md rule 3](../AGENTS.md#hard-rules) read:
 
 > One long-running process is allowed: the **read-only dashboard server**
 > (`docs/DASHBOARD.md`). It only serves saved results. It never contacts
 > upstream, never triggers collection, and never writes (D14).
 
-**Planned.** Replace those sentences with these exact words:
+Jon approved these exact words on 2026-12-21, and they replace those sentences in AGENTS.md:
 
 > One long-running process is allowed: the **read-only transparency page server** (`docs/TRANSPARENCY.md`). It only serves saved results, the record of past runs, and the current settings without secrets. It never contacts upstream, never triggers collection, and never writes (D14, D49).
 
-Jon must approve the exact words. They take effect with the step 2a code PR.
+They take effect with the step 2a code PR.
 The same process still serves the old dashboard until step 2b.
 
 ## Security and test plan
 
-**Planned.** Use invented fixtures. Check that a newer failure stays visible
+Use invented fixtures. Check that a newer failure stays visible
 beside an older success. Cover running, killed, and timed-out commands,
 rejected parameters, config failures at startup and during serving, and a
 clock moved backwards. Run overlapping collections and finish them out of
@@ -268,20 +286,28 @@ and validate both route segments before any file access. Test non-GET methods
 detail Context cannot contact upstream, read secrets, or save. Cover legacy,
 missing, pruned, and damaged saves, disabled modules, and stale-data settings.
 
-## Questions for Jon
+## Known limits
 
-**Planned.**
+- If the start record cannot be written (full disk, broken lock file), the
+  page cannot know about that attempt. Muse gets the warning, and the stale
+  check flags the gap after `stale_after_hours`.
+- If runs overlap and the clock steps back between their finishes, a failure
+  that is earlier both in the file and by its finish time is not a problem
+  line. It still shows under Recent runs.
+- The stale check reads only the newest saved file. If that file is
+  unreadable and there is no history, there is no stale line; the
+  "Saved results could not be read" line shows instead.
+- A run that saved its result and then failed still counts as fresh for the
+  stale check. Its failure line shows.
+- Format characters are stripped from values on the detail page, not from
+  JSON keys. No output schema carries keys from upstream today.
 
-- **Hard rule 3.** Approve the exact words above with step 2a. During the
-  overlap, one process serves both views, so its name can confuse readers.
-  The alternative is to name both views in the rule during the overlap and
-  ask Jon to approve the final wording again in step 2b.
-- **Stale data.** Default to 24 hours in `housesitter.dashboard.stale_after_hours`.
-  Accept a finite positive number of hours or `null` to turn the check off. Muse
-  chooses when to collect, so a quiet day can look like a problem. The
-  alternative is to show only the age of the last success.
-- **Which commands to record.** Record only collecting module commands.
-  The history then leaves out which saved pages Muse asked for. The
-  alternative is to record `get` and saved-result list reads too.
-- **E-ink.** Drop the e-ink page with the old dashboard. An e-ink display
-  that uses it loses its view. The alternative is a one-screen version later.
+## Decisions
+
+Jon approved the design on 2026-12-21 with these choices:
+
+- **Stale data.** `housesitter.dashboard.stale_after_hours`, default 24, a
+  finite positive number of hours or `null` to turn the check off.
+- **Which commands to record.** Collecting module commands only.
+- **E-ink.** The e-ink page goes with the old dashboard in step 2b.
+- **Hard rule 3.** Jon approved the exact words above on 2026-12-21.

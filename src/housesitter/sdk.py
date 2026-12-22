@@ -478,6 +478,7 @@ class Command:
     timeout_ms: int = 30_000
     fields: Sequence[Field] = ()
     schema_version: int = 1
+    collects: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or _NAME_RE.fullmatch(self.name) is None:
@@ -528,6 +529,10 @@ class Command:
             or self.schema_version < 1
         ):
             raise ValueError("command schema_version must be an integer >= 1")
+        # Set by commands that contact upstream or save a result, so the
+        # runner records the run in the module's history (TRANSPARENCY.md).
+        if not isinstance(self.collects, bool):
+            raise ValueError("command collects must be a boolean")
 
 
 @dataclass(frozen=True)

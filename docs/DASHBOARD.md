@@ -270,9 +270,10 @@ What SKILL.md tells Muse about the note
 | `last_attempt_at` | string\|null | Equals `last_success_at` in v1. |
 | `last_error` | object\|null | `{code, message}`. `code` is one of the stable error codes in ARCHITECTURE §4. `message` is plain text. |
 
-In v1, failed collection attempts are not recorded. Reporting their status
-and `last_error` is **Planned**, requiring collector attempt recording in a
-follow-up issue (D23). If saved snapshots exist but none are readable,
+`/api/dashboard` reports from saved snapshots only, so it never shows a
+failed attempt. The collector records failed runs in run history, which the
+transparency page shows (D49, [TRANSPARENCY.md](TRANSPARENCY.md)); this API
+is retired in step 2b. If saved snapshots exist but none are readable,
 `last_error` is `{code: "upstream_unexpected", message: "Saved snapshots could
 not be read."}`, both timestamps are `null`, and `unifi_wifi` is `null`.
 Otherwise `last_error` is `null`.
@@ -401,10 +402,18 @@ All settings in `housesitter.dashboard` are optional and validated by
 | `port` | integer | `8080` | Listening port, 1–65535. |
 | `allowed_hosts` | list of strings | `[]` | Up to 32 hostnames or IP literals accepted by the Host check. Use bare IPv6 literals in config. |
 | `house_label` | string or null | `null` | Owner-chosen label shown on the page, at most 64 characters; treated as untrusted text. |
+| `stale_after_hours` | number or null | `24` | Hours without a success before the status page flags it; finite and positive, or `null` to turn the check off ([TRANSPARENCY.md](TRANSPARENCY.md)). |
 
 `bind`, `port`, and `allowed_hosts` are read at startup; restart to change
 them. `house_label` and the rest of config, including identifiers and enabled
-modules, are re-read on every `/api/dashboard` request.
+modules, are re-read on every `/api/dashboard` and `/status` request.
+
+The same server also serves the transparency page at `/status` and
+`/status/<module>/<saved id>`, with `/status.css`. Those pages are
+server-rendered without JavaScript and send their own stricter policy,
+`default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none';
+frame-ancestors 'none'`, on every response including errors. See
+[TRANSPARENCY.md](TRANSPARENCY.md).
 
 Startup prints `serving the dashboard on http://<bind>:<port>/ (read-only)`
 (with brackets around IPv6). A non-loopback bind also prints a reminder

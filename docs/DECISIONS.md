@@ -11,7 +11,6 @@ and a new entry that supersedes it. Entries are never edited away.
 | D7 | **Proactive messages** (`musegadget send-user-msg`). | Not in v1: Muse decides when to collect and when to look (rule 3, D14), and pushing messages would reverse that. Revisit with a concrete need. |
 | D10 | **UniFi API-key auth** instead of a View Only password account (module item U4). | Password first, because its endpoint support is known. Add the key option once U4 is verified on a real console. |
 | D11 | **SDK run-as account with or without sudo.** Sudo is required to install. Whether Muse's run-as account keeps sudo afterwards is separate. With sudo, Muse can e.g. restart `musegadget` and install drop-ins itself. Without it, those steps stay with the owner. | Owner's choice, documented in `docs/INSTALL.md`. Housesitter needs no sudo at run time. `doctor` reports which mode is in effect. |
-| **D49** | **Replace the dashboard with a read-only transparency page.** | **Proposed, pending Jon.** Record recent collection attempts so an older success cannot hide a recorded failure. Keep one read-only server and retire the dashboard and note command after Jon tests the new page on the Pi. [Draft spec](TRANSPARENCY.md). |
 | D50 | **Home Assistant REST reader.** | Proposed, pending Jon. See the [draft module spec](modules/home_assistant.md). |
 
 ## Decided
@@ -1216,6 +1215,29 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   Deleting it awaits a separate decision from Jon.
 - **Amended (2026-12-22, Jon):** the `pr-evidence` branch is deleted.
   Screenshots in the comments of PRs #47, #72 and #74 no longer load.
+
+### D49. Transparency page and run history (2026-12-21, Jon)
+- **Decision.** Add a plain read-only page at `/status`, served by
+  `housesitter serve`, and a per-module run history written by the
+  collector ([TRANSPARENCY.md](TRANSPARENCY.md)). Each collecting run is
+  recorded at start and at finish, so a killed run shows as "did not
+  finish" and a newer failure is never hidden behind an older success.
+  The page shows problems, configured systems and their allowed requests,
+  recent runs, and saved results. It never writes, never contacts
+  upstream, and never triggers collection. Step 2b retires the old
+  dashboard, its change view, the e-ink page and `housesitter.note`
+  after Jon tests the page on the Pi.
+- **Why.** The dashboard inferred success from saved snapshots, so a
+  failed collection left no trace (issue #40). Jon wants to see what
+  Housesitter collected and what Muse received.
+- **Choices.** Stale check default 24 hours (`stale_after_hours`, `null`
+  turns it off); collecting commands only; history keeps error codes, not
+  module-written messages.
+- **Rejected.** Keeping the dashboard and note command. Recording `get`
+  and list reads. A JavaScript page with a JSON API.
+- **Hard rule 3.** Jon approved the new wording on 2026-12-21: the one
+  long-running process is the read-only transparency page server.
+- **Status.** Design approved on 2026-12-21; built in step 2a.
 
 ### D51. Reviews at set stages; ask before astra xhigh (2026-12-21, Jon)
 - **Decision.** Reviews run at the stages in [REVIEW.md, "When reviews

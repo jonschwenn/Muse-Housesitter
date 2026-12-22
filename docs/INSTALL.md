@@ -451,7 +451,9 @@ sudo -u RUN_AS_USER -H housesitter serve
 ```
 
 Open `http://127.0.0.1:8080/` in a browser on the Pi. The dashboard shows saved
-results; it never contacts UniFi or collects data. Ctrl-C stops the server.
+results; it never contacts UniFi or collects data. The transparency page at
+`http://127.0.0.1:8080/status` shows recent collections, whether they worked,
+what Housesitter returned, and current problems. Ctrl-C stops the server.
 It has no flags and no Muse drop-in command.
 
 The default bind address is reachable only from the Pi. To view it from

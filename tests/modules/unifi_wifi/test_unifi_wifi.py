@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from core.helpers import Canned, ScriptedServer, canned_handler
-from housesitter.core import envelope, runner
+from housesitter.core import activity, envelope, runner
 from housesitter.core.registry import Registry
 from housesitter.modules.unifi_wifi import UniFiWifi
 
@@ -2552,7 +2552,8 @@ def _many_ap_routes(count):
 
 def test_too_many_large_aps_fail_clearly_without_saving(tmp_path):
     # B3: summary and aps are never paged, so a house whose unpaged part
-    # cannot fit fails with the core's clear size error and saves nothing.
+    # cannot fit fails with the core's clear size error and saves no
+    # snapshot. The failed run itself is still recorded in history.
     home = SavedHome(tmp_path, _many_ap_routes(20))
     try:
         snap = home.run("housesitter.unifi_wifi.snapshot", {})
@@ -2567,7 +2568,17 @@ def test_too_many_large_aps_fail_clearly_without_saving(tmp_path):
         assert "saved" not in snap.envelope
         store = (Path(home.home) / ".local" / "share" / "housesitter"
                  / "unifi_wifi")
-        assert not store.exists() or not any(store.iterdir())
+        snapshots = [
+            path for path in store.iterdir()
+            if path.suffix == ".json" and path.name != "activity.json"
+            and not path.name.startswith(".")
+        ]
+        assert snapshots == []
+        status, runs = activity.load(store)
+        assert status == "ok"
+        assert len(runs) == 1
+        assert runs[0]["outcome"] == "error"
+        assert runs[0]["error_code"] == "upstream_unexpected"
     finally:
         home.close()
 

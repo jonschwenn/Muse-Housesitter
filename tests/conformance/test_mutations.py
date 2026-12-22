@@ -1951,3 +1951,119 @@ def test_banned_forms_are_caught_by_import_lint(tmp_path, name, source):
 
     good = write_source(tmp_path, "good.py", "import json\n")
     assert scan_module_file(good, "demo_module") == []
+
+
+class SnapshotNotCollecting(ConformanceDemo):
+    commands = tuple(
+        replace(command, collects=False)
+        if command.name == "snapshot"
+        else command
+        for command in ConformanceDemo.commands
+    )
+
+
+def test_missing_collects_is_caught_by_collects_check(tmp_path):
+    """a collecting command without collects=True -> the collects check."""
+    manifest = fresh_manifest()
+    bad = session_for(
+        SnapshotNotCollecting, manifest, tmp_path / "bad"
+    ).run_case("snapshot-typical")
+    assert bad.outcome.exit_code == 0
+    assert bad.requests != []
+    assert checks.check_collects(bad).problems != []
+
+    good = session_for(
+        ConformanceDemo, manifest, tmp_path / "good"
+    ).run_case("snapshot-typical")
+    assert checks.check_collects(good).problems == []
+
+
+def _snapshot_not_collecting():
+    return tuple(
+        replace(command, collects=False)
+        if command.name == "snapshot"
+        else command
+        for command in ConformanceDemo.commands
+    )
+
+
+class StoreSaveNoHttp(ConformanceDemo):
+    """A snapshot that saves through the store without any HTTP call."""
+
+    commands = _snapshot_not_collecting()
+
+    def snapshot(self, ctx, params):
+        ctx.store.save("snapshot", {"note": "saved directly"})
+        return sdk.Result(
+            data={"sensors": [], "sensor_count": 0},
+            source={"kind": "sensor_hub", "api_version": None},
+        )
+
+
+class CollectingStoreSave(StoreSaveNoHttp):
+    """Control: the same direct save with collects=True declared."""
+
+    commands = ConformanceDemo.commands
+
+
+def test_direct_store_save_is_caught_by_collects_check(tmp_path):
+    """a ctx.store.save without HTTP and without collects -> the check."""
+    manifest = fresh_manifest()
+    bad = session_for(
+        StoreSaveNoHttp, manifest, tmp_path / "bad"
+    ).run_case("snapshot-typical")
+    assert bad.outcome.exit_code == 0
+    assert bad.requests == []
+    assert bad.saved_history != []
+    problems = checks.check_collects(bad).problems
+    assert len(problems) == 1
+    assert "saved results without collects=True" in problems[0]
+
+    good = session_for(
+        CollectingStoreSave, manifest, tmp_path / "good"
+    ).run_case("snapshot-typical")
+    assert good.outcome.exit_code == 0
+    assert good.saved_history != []
+    assert checks.check_collects(good).problems == []
+
+
+class ResultSaveNoHttp(ConformanceDemo):
+    """A snapshot that requests Result(save=...) without any HTTP call."""
+
+    commands = _snapshot_not_collecting()
+
+    def snapshot(self, ctx, params):
+        return sdk.Result(
+            data={"sensors": [], "sensor_count": 0},
+            source={"kind": "sensor_hub", "api_version": None},
+            save="snapshot",
+        )
+
+
+class CollectingResultSave(ResultSaveNoHttp):
+    """Control: the same requested save with collects=True declared."""
+
+    commands = ConformanceDemo.commands
+
+
+def test_result_save_is_caught_by_collects_check(tmp_path):
+    """a Result(save=...) without HTTP and without collects -> the check."""
+    manifest = fresh_manifest()
+    bad = session_for(
+        ResultSaveNoHttp, manifest, tmp_path / "bad"
+    ).run_case("snapshot-typical")
+    assert bad.outcome.exit_code == 0
+    assert bad.requests == []
+    assert bad.outcome.envelope.get("saved")
+    problems = checks.check_collects(bad).problems
+    assert problems != []
+    assert any(
+        "requested a save without collects=True" in problem
+        for problem in problems
+    )
+
+    good = session_for(
+        CollectingResultSave, manifest, tmp_path / "good"
+    ).run_case("snapshot-typical")
+    assert good.outcome.exit_code == 0
+    assert checks.check_collects(good).problems == []

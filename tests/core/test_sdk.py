@@ -326,6 +326,26 @@ class TestCommand:
         assert command.timeout_ms == 30_000
         assert command.fields == ()
         assert command.schema_version == 1
+        assert command.collects is False
+
+    def test_collects_true(self):
+        command = sdk.Command(
+            name="snapshot",
+            handler="snapshot",
+            description="Read things.",
+            collects=True,
+        )
+        assert command.collects is True
+
+    @pytest.mark.parametrize("collects", ["yes", 1, None])
+    def test_bad_collects(self, collects):
+        with pytest.raises(ValueError):
+            sdk.Command(
+                name="snapshot",
+                handler="snapshot",
+                description="Read things.",
+                collects=collects,
+            )
 
     @pytest.mark.parametrize("name", ["Snapshot", "9lives", "", "has-dash", "a b"])
     def test_bad_name(self, name):

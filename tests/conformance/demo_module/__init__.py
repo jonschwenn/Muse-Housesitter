@@ -115,6 +115,7 @@ class ConformanceDemo(sdk.Module):
                 ),
             },
             fields=_SENSOR_FIELDS,
+            collects=True,
         ),
         sdk.Command(
             name="get",
@@ -146,6 +147,7 @@ class ConformanceDemo(sdk.Module):
                 "Log in to the sensor hub, read its firmware version and "
                 "uptime, then log out. Read-only."
             ),
+            collects=True,
             fields=(
                 sdk.Field("data.firmware", "string", untrusted=True),
                 sdk.Field("data.uptime_s", "integer"),

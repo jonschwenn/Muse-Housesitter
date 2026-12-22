@@ -314,6 +314,15 @@ raise `not_found`; unsafe directories and failed writes raise
    fall through to Python's last-resort stderr handler, so late worker logs
    after a timeout do not displace the final error line.
 
+Run history (D49, [TRANSPARENCY.md](TRANSPARENCY.md#run-history)): for a
+module command declared with `collects=True`, the runner records a start in
+`<module data dir>/activity.json` right after it confirms the module is
+enabled, then the finish with the final outcome on every return path. A
+failed start write never fails the run: a success envelope carries "Run
+history could not be written." (counted in the budget before fitting), and
+an error prints that sentence on stderr before the error line. Core
+commands and non-collecting commands record nothing.
+
 Unsafe data directories or disabled modules produce `config_invalid`.
 Unknown commands produce `not_found`; the name is echoed only if it
 matches the dotted command-name syntax and is at most 64 characters.

@@ -289,6 +289,22 @@ class TestSkill:
         assert result.examined > 0
 
 
+class TestCollects:
+    @pytest.mark.parametrize("module_id,case_name", _CASES)
+    def test_collecting_commands_declare_collects(
+        self, all_runs, module_id, case_name
+    ):
+        entry = all_runs[module_id]
+        problems = []
+        examined = 0
+        for run in _pages(entry, case_name):
+            result = checks.check_collects(run)
+            problems.extend(result.problems)
+            examined += result.examined
+        assert problems == []
+        assert examined > 0
+
+
 class TestEvidence:
     def test_every_command_has_a_scenario(self):
         """Live run: the registry holds no module commands yet, so this

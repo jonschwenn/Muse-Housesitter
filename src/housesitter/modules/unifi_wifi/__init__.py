@@ -249,6 +249,7 @@ class UniFiWifi(sdk.Module):
             },
             timeout_ms=_SNAPSHOT_TIMEOUT_MS,
             fields=_fields(),
+            collects=True,
         ),
         sdk.Command(
             name="get",
