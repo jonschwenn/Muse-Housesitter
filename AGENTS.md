@@ -94,7 +94,7 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
    from the one that actually wrote each part. A small fix written by the
    reviewer's family also gets a look from Jon or another model family.
 
-   Snapshot as of 2026-12-18. Review by 2027-01-18.
+   Snapshot as of 2026-12-21. Review by 2027-01-18.
    After the review-by date, keep using the stale table and tell Jon it
    needs review before starting new work.
 
@@ -103,10 +103,14 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
    | Code and tests from a spec | Muse | `muse-spark-1.3` | max | Muse Code limits apply. Codex is the fallback. |
    | Trial: code within [Ember's current stage](docs/DECISIONS.md#d47-ember-coding-trial-and-how-it-graduates-2026-12-21-jon) | Muse | `muse-ember-1.1` | high | Only work its stage allows. Spark at max is the fallback. |
    | Front end and docs prose | Codex | `gpt-6.2-sol` | | |
-   | Gate 2–3, high risk (core, ci-guard, install, secrets) | Codex | `gpt-6.2-astra` | xhigh | Use a different family if Codex wrote the change. |
+   | Gate 2–3, high risk (core, ci-guard, install, secrets) | Claude or Muse | Opus 5.5 or `muse-spark-1.3` | high for Spark | Once per PR, when it is ready for Jon (REVIEW.md, "When reviews run"). Whichever family did not write it. |
    | Gate 2–3, routine | Muse or Codex | `muse-spark-1.3` or `gpt-6.2-astra` | high for Spark | Spark reviews Codex or Claude. Codex reviews Muse. |
    | Orchestration, backend design, briefs, verification, PRs | Claude | Opus 5.5 | | |
-   | Deep red-team review (optional) and hard design calls | Claude | Fable 5.2 | | Deep review follows REVIEW.md. Needs paid usage credits as of 2026-12-18; ask Jon first. |
+   | Deep red-team review (optional) and hard design calls | Codex or Claude | `gpt-6.2-astra` or Fable 5.2 | xhigh for astra | Ask Jon first, every time: astra at xhigh can use up Jon's ChatGPT limit for hours, and Fable needs paid credits. |
+
+   Claude Opus 5.6 came out on 2026-12-21. A quick test tied it with
+   Opus 5.5, so 5.5 stays until the next review, which tests 5.6 harder.
+   Any agent that sees a good reason to switch sooner tells Jon.
 
    Update the table monthly using the checklist in
    [D42](docs/DECISIONS.md#d42-model-guidance-table-2026-11-18-jon).
