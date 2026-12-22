@@ -1163,3 +1163,299 @@ def test_real_install_with_dashboard(installing_lab):
     unit = lab["root"] / "etc" / "systemd" / "system" / "housesitter-serve.service"
     assert f"install -o root -g root -m 644 /dev/stdin {unit}" in privileged
     assert "systemctl daemon-reload" in privileged
+
+
+# -- build stamp ---------------------------------------------------------------
+#
+# install_code stamps its root-owned source copy with the checkout's git
+# commit before the pip build. A fake git stand-in makes the checkout's
+# state deterministic; it answers rev-parse and status only.
+
+FAKE_COMMIT = "abcdef0123456789abcdef0123456789abcdef01"
+
+STAMP_WARNING = (
+    "could not read the git commit; "
+    "the installed build will show commit unknown"
+)
+
+
+def write_fake_git(lab, monkeypatch, commit=FAKE_COMMIT, dirty=False, fail=False):
+    shim = lab["home"].parents[1] / "shim" / "bin" / "git"
+    monkeypatch.setenv("FAKE_GIT_COMMIT", commit)
+    monkeypatch.setenv("FAKE_GIT_DIRTY", "1" if dirty else "0")
+    monkeypatch.setenv("FAKE_GIT_FAIL", "1" if fail else "0")
+    write_shim(
+        shim,
+        'if [ "${GIT_OPTIONAL_LOCKS:-}" != "0" ]; then\n'
+        '  echo "unexpected git call without GIT_OPTIONAL_LOCKS=0: $*" >&2; exit 1\n'
+        "fi\n"
+        'if [ "$1" = "--no-pager" ] && [ "$2" = "-c" ] '
+        '&& [ "$3" = "core.fsmonitor=false" ] && [ "$4" = "-c" ] '
+        '&& [ "$5" = "core.untrackedCache=false" ] && [ "$6" = "-C" ] '
+        '&& [ "$8" = "rev-parse" ] && [ "$9" = "HEAD" ]; then\n'
+        '  if [ "${FAKE_GIT_FAIL:-0}" = "1" ]; then\n'
+        '    echo "fatal: not a git repository" >&2; exit 128\n'
+        "  fi\n"
+        '  printf "%s\\n" "$FAKE_GIT_COMMIT"; exit 0\n'
+        "fi\n"
+        'if [ "$1" = "--no-pager" ] && [ "$2" = "-c" ] '
+        '&& [ "$3" = "core.fsmonitor=false" ] && [ "$4" = "-c" ] '
+        '&& [ "$5" = "core.untrackedCache=false" ] && [ "$6" = "-C" ] '
+        '&& [ "$8" = "status" ] && [ "$9" = "--porcelain" ] '
+        '&& [ "${10}" = "--untracked-files=no" ]; then\n'
+        '  if [ "${FAKE_GIT_DIRTY:-0}" = "1" ]; then\n'
+        '    echo " M src/housesitter/core/cli.py"\n'
+        "  fi\n"
+        "  exit 0\n"
+        "fi\n"
+        'echo "unexpected git call: $*" >&2; exit 1\n',
+    )
+
+
+def test_upgrade_dry_run_stamps_a_clean_checkout(lab, monkeypatch):
+    write_fake_git(lab, monkeypatch)
+    make_installed_housesitter(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade", "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "would stamp build: commit abcdef012345" in proc.stdout
+    assert "would stamp build: commit abcdef012345 modified" not in proc.stdout
+    assert STAMP_WARNING not in proc.stderr
+    assert proc.stdout.splitlines()[-1] == "dry run: nothing was changed"
+    assert sudo_calls(lab) == ""
+    assert not (ROOT / "src" / "housesitter" / "_build.json").exists()
+
+
+def test_upgrade_dry_run_marks_a_dirty_checkout(lab, monkeypatch):
+    write_fake_git(lab, monkeypatch, dirty=True)
+    make_installed_housesitter(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade", "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "would stamp build: commit abcdef012345 modified" in proc.stdout
+    assert STAMP_WARNING not in proc.stderr
+
+
+def test_install_dry_run_stamps_too(lab, monkeypatch):
+    write_fake_git(lab, monkeypatch)
+    proc = run_script("install", "--run-as", USER, "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert "would stamp build: commit abcdef012345" in proc.stdout
+
+
+@pytest.mark.parametrize(
+    "commit",
+    [
+        "not-hex-at-all",
+        "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+        "abcdef012345",
+        "abcdef0123456789abcdef0123456789abcdef012",
+        "",
+        "abcdef0123456789abcdef0123456789abcdef01\nabcdef0123456789abcdef0123456789abcdef01",
+    ],
+    ids=["non-hex", "uppercase", "short", "long-41", "empty", "two-lines"],
+)
+def test_dry_run_warns_when_the_commit_fails_validation(lab, monkeypatch, commit):
+    write_fake_git(lab, monkeypatch, commit=commit)
+    make_installed_housesitter(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade", "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert STAMP_WARNING in proc.stderr
+    assert "would stamp build:" not in proc.stdout
+    assert proc.stdout.splitlines()[-1] == "dry run: nothing was changed"
+
+
+def test_dry_run_warns_when_git_fails(lab, monkeypatch):
+    # Not a checkout, or git itself failing: the install still plans.
+    write_fake_git(lab, monkeypatch, fail=True)
+    make_installed_housesitter(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade", "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert STAMP_WARNING in proc.stderr
+    assert "would stamp build:" not in proc.stdout
+    assert "not a git repository" not in proc.stderr
+
+
+def test_dry_run_warns_when_git_is_missing(lab, monkeypatch, tmp_path):
+    # A PATH with only the lab shims and the real tools the dry run
+    # needs: no git anywhere on it.
+    import shutil as shutil_mod
+
+    bindir = tmp_path / "bindir"
+    bindir.mkdir()
+    for tool in ("bash", "python3", "uname", "grep", "cut", "dirname"):
+        found = shutil_mod.which(tool)
+        assert found, tool
+        (bindir / tool).symlink_to(found)
+    shim = lab["home"].parents[1] / "shim" / "bin"
+    assert not (shim / "git").exists()
+    monkeypatch.setenv("PATH", str(shim) + os.pathsep + str(bindir))
+    missing = subprocess.run(
+        ["bash", "-c", "command -v git || echo MISSING"],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert missing.stdout.strip() == "MISSING"
+    make_installed_housesitter(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade", "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    assert STAMP_WARNING in proc.stderr
+    assert "would stamp build:" not in proc.stdout
+    assert proc.stdout.splitlines()[-1] == "dry run: nothing was changed"
+
+
+@pytest.fixture
+def stamping_lab(lab, tmp_path, monkeypatch):
+    """A lab where a real upgrade stamps its source copy.
+
+    The sudo shim really runs mktemp, the checkout copy, the stale
+    stamp clearing, the stamp write, and the temp-dir removal, but
+    fakes the pip build: at pip time it copies the stamp out to
+    FAKE_STAMP_CAPTURE (or touches FAKE_STAMP_ABSENT when there is
+    none), so the test sees exactly what pip would have installed.
+    Anything else privileged is refused.
+    """
+    capture = tmp_path / "stamp-captured.json"
+    absent = tmp_path / "stamp-absent"
+    monkeypatch.setenv("FAKE_STAMP_CAPTURE", str(capture))
+    monkeypatch.setenv("FAKE_STAMP_ABSENT", str(absent))
+    shim = lab["home"].parents[1] / "shim" / "bin" / "sudo"
+    write_shim(
+        shim,
+        'printf "%s\\n" "$*" >> "$FAKE_SUDO_LOG"\n'
+        'if [ "$1" = "mktemp" ] && [ "$2" = "-d" ] '
+        '&& [ "$3" = "/tmp/housesitter-src.XXXXXX" ]; then\n'
+        "  exec mktemp -d /tmp/housesitter-src.XXXXXX\n"
+        "fi\n"
+        'if [ "$1" = "cp" ] && [ "$2" = "-R" ] && [ -d "$3" ]; then\n'
+        '  case "$3:$4" in\n'
+        "    */.:/tmp/housesitter-src.*/)"
+        ' exec cp -R "$3" "$4" ;;\n'
+        "  esac\n"
+        "fi\n"
+        'if [ "$1" = "install" ] && [ "$2" = "-m" ] && [ "$3" = "644" ] '
+        '&& [ "$4" = "/dev/stdin" ]; then\n'
+        '  case "$5" in\n'
+        "    /tmp/housesitter-src.*/src/housesitter/_build.json)"
+        ' exec install -m 644 /dev/stdin "$5" ;;\n'
+        "  esac\n"
+        "fi\n"
+        'case "$1" in\n'
+        "  */bin/pip)\n"
+        '    srcdir=""; for arg in "$@"; do srcdir=$arg; done\n'
+        '    case "$srcdir" in\n'
+        "      /tmp/housesitter-src.*)\n"
+        '        if [ -f "$srcdir/src/housesitter/_build.json" ]; then\n'
+        '          cp "$srcdir/src/housesitter/_build.json" '
+        '"$FAKE_STAMP_CAPTURE"\n'
+        "        else\n"
+        '          : > "$FAKE_STAMP_ABSENT"\n'
+        "        fi\n"
+        "        exit 0 ;;\n"
+        "    esac ;;\n"
+        "esac\n"
+        'if [ "$1" = "rm" ] && [ "$2" = "-f" ] && [ "$3" = "--" ]; then\n'
+        '  case "$4" in\n'
+        "    /tmp/housesitter-src.*/src/housesitter/_build.json)\n"
+        '      exec rm -f -- "$4" ;;\n'
+        "  esac\n"
+        "fi\n"
+        'if [ "$1" = "rm" ] && [ "$2" = "-rf" ]; then\n'
+        '  case "$3" in\n'
+        "    /tmp/housesitter-src.*) exec rm -rf \"$3\" ;;\n"
+        "  esac\n"
+        "fi\n"
+        'echo "test shim refused: $*" >&2\n'
+        "exit 97\n",
+    )
+    return lab
+
+
+def _temp_copies(sudo_log):
+    # type: (str) -> list
+    import re as re_mod
+
+    return sorted(
+        set(re_mod.findall(r"/tmp/housesitter-src\.[A-Za-z0-9]+", sudo_log))
+    )
+
+
+@pytest.mark.parametrize("dirty", [False, True])
+def test_real_upgrade_stamps_the_temp_copy(stamping_lab, monkeypatch, dirty):
+    import json as json_mod
+
+    lab = stamping_lab
+    write_fake_git(lab, monkeypatch, dirty=dirty)
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    assert STAMP_WARNING not in proc.stderr
+    capture = Path(os.environ["FAKE_STAMP_CAPTURE"])
+    assert capture.is_file()
+    assert json_mod.loads(capture.read_text(encoding="utf-8")) == {
+        "commit": FAKE_COMMIT,
+        "dirty": dirty,
+    }
+    # The stamp went into the temp copy only: the checkout is untouched.
+    assert not (ROOT / "src" / "housesitter" / "_build.json").exists()
+    # Git ran as the invoking admin, never via sudo.
+    assert "git " not in sudo_calls(lab)
+    # The temp copy is removed afterwards.
+    copies = _temp_copies(sudo_calls(lab))
+    assert copies
+    for copied in copies:
+        assert not os.path.exists(copied)
+    # The upgrade itself completed as usual.
+    assert "done: upgrade complete" in proc.stdout
+
+
+def test_real_upgrade_without_git_installs_unstamped(stamping_lab, monkeypatch):
+    lab = stamping_lab
+    write_fake_git(lab, monkeypatch, fail=True)
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    assert STAMP_WARNING in proc.stderr
+    assert Path(os.environ["FAKE_STAMP_ABSENT"]).is_file()
+    assert not Path(os.environ["FAKE_STAMP_CAPTURE"]).exists()
+    assert not (ROOT / "src" / "housesitter" / "_build.json").exists()
+    assert "done: upgrade complete" in proc.stdout
+
+
+def test_real_upgrade_with_stale_stamp_and_git_failing_installs_unstamped(
+    stamping_lab, monkeypatch, tmp_path
+):
+    import json as json_mod
+    import shutil as shutil_mod
+
+    lab = stamping_lab
+    write_fake_git(lab, monkeypatch, fail=True)
+    # A lab copy of the checkout with a planted stale stamp: the real
+    # checkout must stay clean, and install.sh derives REPO_ROOT from
+    # its own path, so run a copy.
+    checkout = tmp_path / "checkout"
+    (checkout / "install").mkdir(parents=True)
+    (checkout / "src" / "housesitter").mkdir(parents=True)
+    shutil_mod.copy2(
+        ROOT / "install" / "install.sh", checkout / "install" / "install.sh"
+    )
+    shutil_mod.copy2(
+        ROOT / "install" / "config.example.json",
+        checkout / "install" / "config.example.json",
+    )
+    shutil_mod.copy2(
+        ROOT / "install" / "housesitter-serve.service.in",
+        checkout / "install" / "housesitter-serve.service.in",
+    )
+    stale = {"commit": "f" * 40, "dirty": False}
+    (checkout / "src" / "housesitter" / "_build.json").write_text(
+        json_mod.dumps(stale), encoding="utf-8"
+    )
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
+    proc = subprocess.run(
+        ["bash", str(checkout / "install" / "install.sh"), "upgrade"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert STAMP_WARNING in proc.stderr
+    assert Path(os.environ["FAKE_STAMP_ABSENT"]).is_file()
+    assert not Path(os.environ["FAKE_STAMP_CAPTURE"]).exists()
+    assert not (ROOT / "src" / "housesitter" / "_build.json").exists()
+    assert "done: upgrade complete" in proc.stdout

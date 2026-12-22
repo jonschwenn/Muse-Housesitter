@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from housesitter import __version__, sdk
+from housesitter.core import build as _build
 from housesitter.core import envelope as _envelope
 from housesitter.core import store as _store
 
@@ -106,6 +107,8 @@ DESCRIBE_FIELDS = (
 )
 
 DOCTOR_FIELDS = (
+    sdk.Field("data.build.commit", "string", nullable=True),
+    sdk.Field("data.build.dirty", "boolean", nullable=True),
     sdk.Field("data.config.path", "string"),
     sdk.Field("data.config.ok", "boolean"),
     sdk.Field("data.config.problem", "string", nullable=True),
@@ -390,6 +393,11 @@ class CoreCommands:
         deadline = time.monotonic() + max(0.0, budget)
         warnings: list[str] = []
         home = home_of(self._env)
+        stamp = _build.read_build()
+        if stamp is None:
+            build_finding = {"commit": None, "dirty": None}
+        else:
+            build_finding = {"commit": stamp["commit"], "dirty": stamp["dirty"]}
         config_finding = self._check_config(home)
         secrets_finding = self._check_secrets(home)
         data_finding = self._check_data_dir(home)
@@ -414,6 +422,7 @@ class CoreCommands:
             in_sudo = False
         return sdk.Result(
             data={
+                "build": build_finding,
                 "config": config_finding,
                 "secrets": secrets_finding,
                 "data_dir": data_finding,

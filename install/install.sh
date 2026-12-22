@@ -283,21 +283,85 @@ warn_trust() {
     fi
 }
 
+# read_stamp: read this checkout's commit and dirtiness into STAMP_COMMIT
+# (full 40 hex) and STAMP_DIRTY (1 when tracked files differ, else 0).
+# Runs as the invoking admin, never via sudo, and reads only. Returns
+# nonzero when git is missing, this is not a git checkout, a git call
+# fails, or the commit fails validation; the caller warns and installs
+# without a stamp instead of failing. Never modifies the checkout.
+read_stamp() {
+    local commit="" status_out=""
+    STAMP_COMMIT=""
+    STAMP_DIRTY=0
+    command -v git >/dev/null 2>&1 || return 1
+    commit=$(GIT_OPTIONAL_LOCKS=0 git --no-pager -c core.fsmonitor=false -c core.untrackedCache=false -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null) || return 1
+    [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || return 1
+    status_out=$(GIT_OPTIONAL_LOCKS=0 git --no-pager -c core.fsmonitor=false -c core.untrackedCache=false -C "$REPO_ROOT" status --porcelain --untracked-files=no 2>/dev/null) || return 1
+    STAMP_COMMIT=$commit
+    if [ -n "$status_out" ]; then
+        STAMP_DIRTY=1
+    fi
+    return 0
+}
+
+# stamp_warning: the one line for a stamp that could not be read.
+stamp_warning() {
+    warn "could not read the git commit; the installed build will show commit unknown"
+}
+
+# write_stamp SRC: write _build.json into a root-owned source copy SRC.
+# Only the validated commit and dirty flag go in, so no quoting beyond
+# %s is needed. Fails without dying; the caller warns and continues.
+write_stamp() {
+    local dirty_json="false"
+    if [ "$STAMP_DIRTY" -eq 1 ]; then
+        dirty_json="true"
+    fi
+    printf '{"commit": "%s", "dirty": %s}\n' "$STAMP_COMMIT" "$dirty_json" \
+        | sudo install -m 644 /dev/stdin \
+            "$1/src/housesitter/_build.json"
+}
+
 # install_code [PIP ARGS]: pip-install a root-owned copy of this checkout, so
 # the build never writes into the owner's checkout.
 install_code() {
-    local src=""
+    local src="" stamp_ok=0
     if [ "$DRY_RUN" -eq 1 ]; then
+        if read_stamp; then
+            stamp_ok=1
+        fi
         say "would run: sudo mktemp -d /tmp/housesitter-src.XXXXXX"
         say "would run: sudo cp -R $REPO_ROOT/. <that directory>"
+        say "would run: sudo rm -f -- <that directory>/src/housesitter/_build.json"
+        if [ "$stamp_ok" -eq 1 ]; then
+            if [ "$STAMP_DIRTY" -eq 1 ]; then
+                say "would stamp build: commit ${STAMP_COMMIT:0:12} modified"
+            else
+                say "would stamp build: commit ${STAMP_COMMIT:0:12}"
+            fi
+        else
+            stamp_warning
+        fi
         say "would run: sudo $PREFIX/bin/pip install --no-cache-dir $* <that directory>"
         say "would run: sudo rm -rf <that directory>"
         return 0
     fi
+    if read_stamp; then
+        stamp_ok=1
+    fi
     src=$(sudo mktemp -d /tmp/housesitter-src.XXXXXX) || return 1
-    if sudo cp -R "$REPO_ROOT/." "$src/" && sudo "$PREFIX/bin/pip" install --no-cache-dir "$@" "$src"; then
-        sudo rm -rf "$src"
-        return 0
+    if sudo cp -R "$REPO_ROOT/." "$src/"; then
+        sudo rm -f -- "$src/src/housesitter/_build.json"
+        if [ "$stamp_ok" -eq 1 ]; then
+            write_stamp "$src" \
+                || warn "could not write the build stamp; the installed build will show commit unknown"
+        else
+            stamp_warning
+        fi
+        if sudo "$PREFIX/bin/pip" install --no-cache-dir "$@" "$src"; then
+            sudo rm -rf "$src"
+            return 0
+        fi
     fi
     sudo rm -rf "$src"
     return 1
@@ -605,6 +669,8 @@ RESTART_MUSEGADGET=0
 PURGE=0
 ASSUME_YES=0
 SDK_PROBLEM=""
+STAMP_COMMIT=""
+STAMP_DIRTY=0
 INSTALLED_DROPINS=0
 RETIRED_REMOVED=0
 SERVE_RESTARTED=0

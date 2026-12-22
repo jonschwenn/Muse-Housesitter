@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 import seed
-from housesitter import sdk
+from housesitter import __version__, sdk
 from housesitter.core import activity, runner, status
 from housesitter.core.config import load_config
 from housesitter.core.envelope import ERROR_CODES
@@ -885,6 +885,89 @@ class TestProblems:
         assert "Current configuration could not be loaded." in text
         assert "<code>(config_invalid)</code>" in text
         assert text.count("Unavailable while the configuration cannot") == 3
+
+
+class TestBuildStampLine:
+    COMMIT = "abcdef0123456789abcdef0123456789abcdef01"
+
+    def test_unstamped_overview_shows_commit_unknown(self, tmp_path):
+        home, registry = _configure(tmp_path / "home")
+        with _live(home, registry) as url:
+            _code, _headers, body = _fetch(url, "/status")
+        text = body.decode("utf-8")
+        assert f"Housesitter {__version__}, commit unknown" in text
+        assert text.index("Built ") < text.index("commit unknown")
+
+    def test_stamped_overview_shows_short_commit(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "housesitter.core.build.read_build",
+            lambda: {"commit": self.COMMIT, "dirty": False},
+        )
+        home, registry = _configure(tmp_path / "home")
+        with _live(home, registry) as url:
+            _code, _headers, body = _fetch(url, "/status")
+        text = body.decode("utf-8")
+        assert f"Housesitter {__version__}, commit {self.COMMIT[:12]}" in text
+        assert "(modified)" not in text
+        assert "commit unknown" not in text
+
+    def test_dirty_stamp_shows_modified(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "housesitter.core.build.read_build",
+            lambda: {"commit": self.COMMIT, "dirty": True},
+        )
+        home, registry = _configure(tmp_path / "home")
+        with _live(home, registry) as url:
+            _code, _headers, body = _fetch(url, "/status")
+        text = body.decode("utf-8")
+        assert f"commit {self.COMMIT[:12]} (modified)" in text
+
+    def test_config_error_page_shows_stamp_line(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "housesitter.core.build.read_build",
+            lambda: {"commit": self.COMMIT, "dirty": False},
+        )
+        home, _ids, registry = _seed(tmp_path / "home")
+        with _live(home, registry) as url:
+            config_path = (
+                home / ".config" / "housesitter" / "config.json"
+            )
+            config_path.write_text("{broken")
+            try:
+                code, _headers, body = _fetch(url, "/status")
+            finally:
+                config_path.write_text(json.dumps(
+                    {"modules": {"unifi_wifi": {"enabled": True}}}
+                ))
+        assert code == 200
+        text = body.decode("utf-8")
+        assert "Current configuration could not be loaded." in text
+        assert f"Housesitter {__version__}, commit {self.COMMIT[:12]}" in text
+
+    def test_hostile_stamp_bytes_are_escaped(self, tmp_path, monkeypatch):
+        # read_build promises validated hex, but the page escapes the
+        # line like every other value anyway.
+        monkeypatch.setattr(
+            "housesitter.core.build.read_build",
+            lambda: {"commit": "<script>alert(1)</script>", "dirty": True},
+        )
+        home, registry = _configure(tmp_path / "home")
+        env = {"HOME": str(home)}
+        config = load_config(registry, env=env)
+        text = status.build_overview(registry, config, env, NOW)
+        assert "<script>" not in text
+        assert "&lt;script&gt;" in text
+
+    def test_detail_page_has_no_stamp_line(self, tmp_path):
+        home, ids, registry = _seed(tmp_path / "home")
+        with _live(home, registry) as url:
+            code, _headers, body = _fetch(
+                url, f"/status/unifi_wifi/{ids[0]}"
+            )
+        assert code == 200
+        text = body.decode("utf-8")
+        assert "<p>Housesitter" not in text
+        assert "commit unknown" not in text
 
 
 class TestDetail:

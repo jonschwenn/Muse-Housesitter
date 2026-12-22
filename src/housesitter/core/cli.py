@@ -21,6 +21,7 @@ import tempfile
 import threading
 
 from housesitter import __version__
+from housesitter.core import build as _build
 from housesitter.core import builtins as _builtins
 from housesitter.core import dropins as _dropins
 from housesitter.core import envelope as _envelope
@@ -32,12 +33,23 @@ from housesitter.core.registry import RegistryError, load_registry
 DEFAULT_COMMANDS_DIR = _builtins.DEFAULT_COMMANDS_DIR
 
 
+def version_string() -> str:
+    """The ``--version`` line, with the build commit when stamped."""
+    stamp = _build.read_build()
+    if stamp is None:
+        return f"housesitter {__version__}"
+    text = f"housesitter {__version__} (commit {stamp['commit'][:12]}"
+    if stamp["dirty"]:
+        text += ", modified"
+    return text + ")"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="housesitter",
         description="Read-only data gathering for Muse. See docs/ARCHITECTURE.md.",
     )
-    parser.add_argument("--version", action="version", version=f"housesitter {__version__}")
+    parser.add_argument("--version", action="version", version=version_string())
     sub = parser.add_subparsers(dest="subcommand")
 
     invoke = sub.add_parser("invoke", help="Run one command and print its envelope.")

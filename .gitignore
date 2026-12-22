@@ -22,6 +22,9 @@ coverage/
 # CI test-job output (never committed)
 junit.xml
 
+# Installed build stamp (written by install.sh into its source copy, never committed)
+src/housesitter/_build.json
+
 # Logs
 *.log
 npm-debug.log*
