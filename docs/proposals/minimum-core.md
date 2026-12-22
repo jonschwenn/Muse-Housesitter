@@ -116,8 +116,8 @@ Jon's branch in this repository.
 
 ### 1. Move fixture-house evidence to the CI run
 
-**Done in this PR (D48).** CI stopped writing to `pr-evidence`.
-Deleting the branch is a separate decision for Jon.
+**Done in #80 (D48).** Jon deleted the `pr-evidence` branch on
+2026-12-22.
 
 Keep the same fake controller, CLI scenarios and before/after text
 diffs. Keep the evidence job in required `ci-ok` and write the diffs
