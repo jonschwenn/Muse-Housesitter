@@ -170,6 +170,8 @@ the exact words. The one-server limit and read-only rules stay.
 
 ### 2b. Switch installs to the new page and retire the dashboard
 
+**Done (2026-12-22).** See the [transparency page spec](../TRANSPARENCY.md#server-and-rollout) for the shipped behaviour. The original plan follows.
+
 Keep the `serve` command and its service unit on installs and upgrades.
 Remove the old dashboard, including its charts and change view, and
 retire `housesitter.note`. Muse compares and explains results in
@@ -299,6 +301,8 @@ explanations in chat.
   approval.
 
 ### Proposed entry B (D49). Replace the dashboard and retire notes
+
+**Historical proposal.** D49 was implemented in steps 2a and 2b.
 
 - **Decision:** Replace the dashboard with a plain page that shows
   collections, their status, configured read-only access, the saved

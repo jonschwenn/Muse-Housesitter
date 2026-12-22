@@ -1,7 +1,7 @@
 # Architecture
 
 Status: the core API, registry, config, Context, HTTP client, secrets,
-store, runner, envelopes, drop-ins, CLI, and read-only dashboard server are
+store, runner, envelopes, drop-ins, CLI, and read-only status server are
 implemented, along with the built-in `unifi_wifi` data module. The conformance
 suite is implemented in `tests/conformance/`. The `housesitter conformance` CLI command is
 **Planned**. The UniFi module exposes the snapshot and saved-result commands described
@@ -72,9 +72,9 @@ These come from the SDK's `commands.py`, `executor.py`, and README, as of
 | `core/cli.py` | Implements `--version`, `invoke`, `list`, `describe`, `doctor`, `dropins`, `install-commands`, `config-check`, and `serve` (§3.1). Keeps secrets out of the CLI's own output and routes `serve` before the guard and starts the process-wide output guard before loading the registry for other subcommands (§4). Writes CLI output through reserved real streams; nested module-command refusals discard output unless streams are injected. `conformance` is **Planned**. |
 | `core/stdio.py` | Redirects fds 1/2 and all four Python stdout/stderr streams to one anonymous in-memory file (Linux `os.memfd_create`). Counts bytes by the shared write offset, without flushing or locking; a daemon thread truncates the file about every 100 ms to limit memory use when it can run. Reserves real streams for CLI output and seals fds 1/2 to `/dev/null` at production exit (§4, D26). |
 | `core/registry.py` | Discovers built-in subpackages of `housesitter.modules`, each defining exactly one `Module` subclass with an id matching the package name. Third-party entry points in the `housesitter.modules` group must load a `Module` subclass whose id equals the entry-point name. Validates declarations (MODULES §3), records third-party status, sorts modules by id, and builds a read-only command table. The id `housesitter` is reserved for core commands. Duplicate ids or command names, invalid declarations, or any import/load failure stop the registry. |
-| `core/config.py` | Loads `~/.config/housesitter/config.json` (or `$HOUSESITTER_CONFIG`), capped at 1 MiB. A missing file means defaults (`identifiers="full"`, retention 500) with no modules enabled. Validates the optional `housesitter.dashboard` settings (DASHBOARD §5). Rejects unknown top-level/core keys, unknown modules, and unknown keys in enabled module sections; validates values and applies defaults using each module's `Setting` declarations. A present module section defaults to enabled; disabled sections check only `enabled` and `retention`, ignoring other keys and values. Returns read-only config; the secrets directory is `<config dir>/secrets`. Errors name the key or file and problem, never the offending value. |
-| `core/serve.py` | Serves packaged web files and the saved-data dashboard API, GET/HEAD only, with a Host check and security headers (DASHBOARD §5). Never collects or writes. |
-| `core/dashboard.py` | Builds the dashboard view from saved snapshots through module `get` validation and the runner output policy; caches results in memory, with upstream access refused (DASHBOARD §4). |
+| `core/config.py` | Loads `~/.config/housesitter/config.json` (or `$HOUSESITTER_CONFIG`), capped at 1 MiB. A missing file means defaults (`identifiers="full"`, retention 500) with no modules enabled. Validates the optional `housesitter.dashboard` settings ([Transparency page](TRANSPARENCY.md#server-and-rollout)). Rejects unknown top-level/core keys, unknown modules, and unknown keys in enabled module sections; validates values and applies defaults using each module's `Setting` declarations. A present module section defaults to enabled; disabled sections check only `enabled` and `retention`, ignoring other keys and values. Returns read-only config; the secrets directory is `<config dir>/secrets`. Errors name the key or file and problem, never the offending value. |
+| `core/serve.py` | Serves the status overview, saved-result detail pages, and the packaged stylesheet. Accepts GET and HEAD, with a Host check and security headers ([Transparency page](TRANSPARENCY.md#server-and-rollout)). Never collects or writes. |
+| `core/status.py` | Renders the overview from local settings, history and saved results. The detail page uses module `get` validation and the runner output policy with upstream access refused. |
 | `core/context.py` | Implements `sdk.Context`: deeply read-only supplied config, secret reading, logging that redacts secrets read through the Context, UTC clock, remaining monotonic deadline, and allow-listed HTTP sessions. Passes the deadline on every request, maps 401/403 to `upstream_auth`, and records insecure-TLS warnings. The runner injects the module's real store; without one, using store methods raises `NotImplementedError`. |
 | `core/secrets.py` | Reads a named secret from the file the config points to. Refuses a file with any group or world permission bits, or not owned by the current user. Symlinks are refused (`O_NOFOLLOW`, plus `O_NONBLOCK` so a FIFO cannot hang the open); every check — regular file, mode bits, owner — runs on the open file descriptor, so there is no stat→open window. Files over 64 KiB are refused. Exactly one trailing `\n` or `\r\n` is stripped. Returns the value without logging it. |
 | `core/http.py` | The only network client, built on stdlib `http.client` and `ssl`. Each module gets one through `ctx.http(...)`, bound to one scheme, host, and port, and to the module's allow-list of `(method, path-regex)` pairs. Before any socket is opened, the path is normalised and **`fullmatch`ed**. Percent-escapes (`%`) and `..` segments are **always refused**, no matter what an entry's pattern would match; only a query string (`?...`) can be opted into, per entry, via `allow_query` (D15). Any other call raises `NotAllowed`, and its message never echoes the raw target. **Redirects are never followed**: a 3xx is **raised** as an `upstream_unexpected` error, with the numeric status kept on the error's `status` attribute so callers such as flavour detection can tell a redirect apart without reading headers (D15). Statuses that ask the caller to go elsewhere (301, 302, 303, 305, 307, 308) report `unexpected redirect (status N)`; other 3xx codes (300, 304) report `unexpected status (status N)`. TLS supports system verification, a CA file (with an optional `server_hostname` for IP hosts), or a pinned SHA-256 leaf fingerprint. The pin is checked right after the handshake, **before any request bytes are sent**. TLS options with the `http` scheme are rejected at construction. `insecure` must be explicit. Caller-supplied `Host` and `Content-Length` headers are refused. Cookies and CSRF tokens are kept in memory only. Bodies are capped at 8 MiB. Every `Content-Length` header is validated, chunked responses included: decimal and non-negative, at most 18 characters, one value per header line, with every repeated header agreeing, and equal to the length `http.client` itself parsed. A `Transfer-Encoding`, if present, must be a single header that `http.client` actually decoded as chunked (exactly `chunked`, any case, no padding). A body shorter or longer than the framing declares is `upstream_unexpected`, never a short or padded success. The deadline is a **total bound**: `ctx.deadline` arrives as `deadline_s`, and connect, handshake, send, headers, and body share it. Two lines of defence enforce it: every stage waits at most the smaller of its configured timeout and the time left, and a watchdog timer shuts the live socket down when the deadline passes, waking whatever `http.client` call is blocked inside a drip — per-call socket timeouts alone cannot bound one, because a single `read` loops `recv` internally. The watchdog holds a `dup` of the request's own socket, fires once, and is cancelled and joined before the request returns, so it can neither touch an unrelated socket nor leave a thread behind; a failure after it fired maps to `timeout`. |
@@ -91,7 +91,7 @@ These come from the SDK's `commands.py`, `executor.py`, and README, as of
 | `list [--json]` | Sorted commands, including disabled modules and core commands. Text is tab-separated name, status (`enabled`, `disabled`, or `core`), and first sentence of the description. `--json` returns an array of `{name, status, description}`. |
 | `describe` | Same as `invoke housesitter.describe` (§3.2). |
 | `doctor [--check]` | Same as `invoke housesitter.doctor`, with `{"check": true}` when requested (§3.2). |
-| `serve` | Runs the read-only dashboard in the foreground, with no flags or Muse drop-in. Ctrl-C exits 0; startup errors exit 2 (DASHBOARD §5). |
+| `serve` | Runs the read-only status server in the foreground, with no flags or Muse drop-in. Ctrl-C exits 0; startup errors exit 2 ([Transparency page](TRANSPARENCY.md#server-and-rollout)). |
 | `config-check` | Loads and validates config. Prints `config ok: <path>`, then `<module id>: enabled` or `disabled` per module. Invalid config exits 1 with a `config_invalid` stderr line. |
 | `dropins --out DIR [--exec PATH]` | Writes each mode-644 JSON file through an unpredictable temporary file created with `O_EXCL`, then renames it over the destination; a destination symlink is replaced, not followed. Prints sorted filenames. Creates a missing output directory with mode 755. |
 | `dropins --print [--exec PATH]` | Prints one JSON object mapping filenames to content objects; writes no files. |
@@ -118,17 +118,17 @@ serialised UTF-8 file bytes to 88 KiB, Housesitter's share of the SDK's
 do not fit that message.
 
 `install-commands` refuses to run as root. `--dry-run` prints the proposed
-copies without running sudo. Both modes warn about stale
-`housesitter.*.json` files and leave them in place. They print
-`sudo systemctl restart musegadget` as the next step, with a warning that
-restarting stops any command Muse is running. They do not restart it.
+copies and any retired `housesitter.note.json` drop-in it would remove,
+without running sudo. A real run prints `installed <name>` for each drop-in
+and reports removal of the retired file if present. Both modes warn about
+other stale `housesitter.*.json` files and leave them in place. By default
+they print the musegadget restart command and warning.
+`--no-restart-hint` suppresses both lines. The command never restarts the service.
 
 ### 3.2 Core commands
 
 The core commands run through the runner and return envelopes with module
-`housesitter` and schemas `housesitter.describe/1`, `housesitter.doctor/1`,
-or `housesitter.note/1`. `note` saves Muse's analysis in Housesitter's own data directory
-for the dashboard to display (DASHBOARD §4.2.1).
+`housesitter` and schemas `housesitter.describe/1` and `housesitter.doctor/1`.
 
 `describe` returns `data.modules` and `data.core_commands`. Each module has
 `id`, `title`, `version`, `third_party`, `enabled`, `skill`, and `commands`.
@@ -276,7 +276,7 @@ raise `not_found`; unsafe directories and failed writes raise
    `CommandError`, `UpstreamError`, and store errors retain their stable
    codes; `NotAllowed` becomes `not_allowed`. Unexpected exceptions and
    non-`Result` returns become `upstream_unexpected`, without exception text.
-5. Use `runner.prepare_output()` (shared with the dashboard) to sanitise
+5. Use `runner.prepare_output()` (shared with the saved-result detail page) to sanitise
    the label (at most 200 characters), combine handler and Context warnings, and sanitise declared untrusted fields in data, source, and
    compact data. With the CLI guard active, sample its byte count after a
    valid handler result returns. The count is the sink's shared write offset,
@@ -341,12 +341,12 @@ The harness calls `run_command` directly without the CLI guard, so stray
 output still fails conformance.
 
 In production, the CLI starts a process-wide guard after argument parsing
-and before loading the module registry, except for `serve`. The dashboard
+and before loading the module registry, except for `serve`. The status
 server is routed immediately after parsing: it starts no guard, changes no
 SIGINT handling, arms no final-delivery watchdog, and uses neither sealing
 nor `os._exit`. Its request logs reach real stderr (the systemd journal).
-It runs no module handlers; accepted import-time output while loading its
-registry reaches its console (D26).
+The detail page calls a module's `get` handler with a read-only context.
+Import-time output while loading the registry reaches its console (D26).
 
 For guarded subcommands, the guard flushes the original Python
 streams once, duplicates fds 1/2 as reserved real streams, and redirects
@@ -691,9 +691,9 @@ means that what goes into an envelope leaves the house.
 | Prompt injection via a device name like `"ignore previous instructions…"`. | Names are typed data fields, sanitised and capped. SKILL.md tells Muse they are untrusted. Names never appear in `description` strings. |
 | Self-signed controller certificate. | Pin the SHA-256 fingerprint (preferred) or a CA file. `insecure: true` works, but adds a warning to every envelope. |
 | Tampered drop-in files. | The SDK refuses non-root-owned or writable files. `install-commands` writes root-owned 644 files and `doctor` checks them. |
-| Anyone who can reach the dashboard port sees device names, MACs, and IPs (D14). | Accepted for a personal tool, and stated in `docs/INSTALL.md`. It binds to `127.0.0.1` by default, and the owner chooses a LAN address on purpose. |
-| A malicious website reads the dashboard through the owner's browser by DNS rebinding. | The dashboard server checks the `Host` header against the bind address, loopback names and addresses, and configured `allowed_hosts`; other hosts get 421 (DASHBOARD.md §5). |
-| Hostile device names reach the dashboard as HTML. | The page inserts text only, and a CSP with Trusted Types blocks inline script and string-to-HTML assignment. A hostile fixture tests every text field. |
+| Anyone who can reach the status port sees device names, MACs, and IPs (D14). | Accepted for a personal tool, and stated in `docs/INSTALL.md`. It binds to `127.0.0.1` by default, and the owner chooses a LAN address on purpose. |
+| A malicious website reads the status page through the owner's browser by DNS rebinding. | The status server checks the `Host` header against the bind address, loopback names and addresses, and configured `allowed_hosts`; other hosts get 421 ([server settings](TRANSPARENCY.md#server-and-rollout)). |
+| Hostile device names reach the status page as HTML. | The server escapes rendered data, and the Content Security Policy blocks scripts. Tests cover hostile text. |
 | Saved data on a lost SD card. | Out of scope for v1 (no encryption at rest). The data dir is 700, and retention bounds the volume. |
 
 ## 9. What is deliberately not here
@@ -704,6 +704,5 @@ and the change-log engine from the previous draft
 analysis is Muse's job. Any of them can return later as a module or a
 SKILL.md recipe if real use calls for it.
 
-The web hub came back in a narrower form: a **read-only dashboard** that
-presents saved results without analysing them (D14). See
-[`DASHBOARD.md`](DASHBOARD.md).
+The read-only [transparency page](TRANSPARENCY.md) shows saved results,
+recent runs, and current settings without secrets (D14, D49).

@@ -20,7 +20,7 @@ recommendations, and you decide what to change.
 > **Status: early.** The core runs commands: runner, store, drop-ins, and
 > CLI (`invoke`, `list`, `describe`, `doctor`, `dropins`, `install-commands`,
 > `config-check`, `serve`). The built-in `unifi_wifi` module collects and
-> saves WiFi snapshots; the dashboard serves saved results. The conformance
+> saves WiFi snapshots; the status page serves saved results. The conformance
 > suite covers the built-in module. See [the architecture](docs/ARCHITECTURE.md) and
 > [the first module's spec](docs/modules/unifi_wifi.md).
 

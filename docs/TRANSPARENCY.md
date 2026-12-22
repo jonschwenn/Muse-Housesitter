@@ -1,8 +1,9 @@
 # Transparency page
 
-Status: built in step 2a (D49). The page runs at `/status` beside the old
-dashboard until step 2b. Code: `core/activity.py`, `core/status.py`,
-`web/status.css`, and the run-history wrapper in `core/runner.py`.
+Status: built in steps 2a and 2b (D49). The overview is at `/` and
+`/status`. The server is in `core/serve.py`, with HTML in `core/status.py`
+and styles in `web/status.css`. History uses `core/activity.py` and the
+run-history wrapper in `core/runner.py`.
 
 ## What the page shows
 
@@ -14,22 +15,20 @@ An old success stays visible alongside a newer recorded failure. A run in
 progress keeps the last finished outcome in view. The page has no charts,
 comparisons, scores, or advice.
 
-Today the dashboard infers success from saved snapshots. Its latest attempt
-and latest success have the same timestamp. A failed run leaves no attempt
-record for the dashboard to show. See [DASHBOARD §4.3](DASHBOARD.md#43-modules)
-and [D23](DECISIONS.md#d23-dashboard-server-config-saved-data-status-and-packaging-2026-11-08-jon).
-
 ## Run history
 
-The collector records attempts for issue #40. `sdk.Command`
-gains `collects: bool = False`. A module command sets it to `True` if it
+The collector records attempts for issue #40. `sdk.Command` has `collects: bool = False`. A module command sets it to `True` if it
 contacts upstream or saves a result. The first is `unifi_wifi.snapshot`
 (`housesitter.unifi_wifi.snapshot` at the CLI). Conformance fails a command
 that makes HTTP calls or saves without declaring it, including saves made
-directly through `Context` and saves requested in a `Result`. Saved-data
-reads through `get` or a list operation stay out of history. The CLI `list`
-lists commands and also stays out. The core command `housesitter doctor
---check` stays out even though it can contact upstream.
+directly through `Context` and saves requested in a `Result`.
+
+Jon chose to record only collecting module commands on 2026-12-21 (D49).
+`describe`, `list`, `get`, and `config-check` use local information and send
+nothing upstream. Muse calls them often, so recording them would push
+collections out of the 50-entry history. `doctor` without `--check` is local
+too. `doctor --check` signs in to verify the controller account role.
+The history currently leaves out that check. Jon may decide to record it later.
 
 The runner records a start as soon as it resolves a collecting command and
 confirms its module is enabled. This happens before parameter validation and
@@ -204,7 +203,7 @@ The detail page renders escaped, indented JSON. Use the
 module's `get` with just the saved id, and apply current output validation
 and identifier policy. Show the full validated result before CLI compaction
 and paging. With `identifiers: none`, omit identifier fields as `get` does
-for CLI output. The old dashboard API uses `null` for those fields under D24.
+for CLI output.
 The page Context refuses network and secret access and exposes a read-only
 store. Missing or pruned results get a fixed 404. A present but unreadable
 result gets a fixed error page.
@@ -222,35 +221,35 @@ cannot verify that the upstream account is read-only.
 
 ## Server and rollout
 
-Use `housesitter serve` and the existing service unit. The
-service runs as the SDK's run-as account with a read-only home and the
-secrets directory hidden. Keep `housesitter.dashboard` permanently, so old
-configs need no migration. Keep `bind`, `port`, and `allowed_hosts` as
-startup settings and read `house_label` and page settings on each request.
-Keep today's default of `127.0.0.1:8080`. There is no login. Anyone who can
-reach the port can see the configured systems and the data shown on the page.
+Run `housesitter serve` in the foreground or use `housesitter-serve` with
+the installer's `--with-dashboard` option. The service runs as the SDK's
+run-as account with a read-only home and the secrets directory hidden.
+Existing `housesitter.dashboard` settings work as before. The server reads
+`bind`, `port`, and `allowed_hosts` at startup. It reads `house_label` and
+`stale_after_hours` on each page request. With a label set, the heading
+reads “Housesitter status: <label>”. The default bind is `127.0.0.1:8080`.
+Anyone who can reach the port can see the page and its data. There is no login.
 
-Keep the existing GET and HEAD handling and Host check. Other methods get
-405. A missing, duplicate, or unapproved Host on GET or HEAD gets 421.
-Render HTML on the server and escape every value for where it appears. Use
-one local stylesheet. The new page has no JavaScript, JSON API, or external
-assets. Set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: no-referrer`, and this Content Security Policy for the new
-pages, including errors:
+GET and HEAD are supported. Other methods get 405. A missing, duplicate, or
+unapproved Host on GET or HEAD gets 421. The server returns the same overview
+with 200 at `/` and `/status`, saved results at
+`/status/<module>/<saved id>`, and the stylesheet at `/status.css`. Other
+paths get a fixed 404. The server renders and escapes HTML. The page uses
+no JavaScript or external assets. Every response, including errors, carries
+`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer`, and this Content Security Policy.
 
 ```text
 default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 ```
 
-Step 2a serves `/status` and `/status/<module>/<saved id>` alongside the old
-dashboard. Jon tests the new page on the Pi before step 2b. In step 2b the
-overview moves to `/` and detail stays under `/status/<module>/<saved id>`.
-Retire the old pages, `/api/dashboard`, charts, change view, e-ink page, and
-`housesitter.note`. On upgrade remove the installed `housesitter.note.json`
-drop-in and keep the notes already saved on disk. Keep `serve` and its unit
-on installs and upgrades. See the [minimum-core plan](proposals/minimum-core.md#2b-switch-installs-to-the-new-page-and-retire-the-dashboard).
+Step 2a added the overview at `/status` alongside the old dashboard.
+Step 2b moved the overview to `/`, kept the old status URL and detail URLs,
+and removed the dashboard, its API, charts, change view, e-ink page, and
+`housesitter.note`. Upgrades remove the retired `housesitter.note.json`
+drop-in if present. Notes already on disk stay there and are no longer read.
 
-### Proposed wording for hard rule 3
+### Wording for hard rule 3
 
 Before step 2a, the last sentences of [AGENTS.md rule 3](../AGENTS.md#hard-rules) read:
 
@@ -262,8 +261,7 @@ Jon approved these exact words on 2026-12-21, and they replace those sentences i
 
 > One long-running process is allowed: the **read-only transparency page server** (`docs/TRANSPARENCY.md`). It only serves saved results, the record of past runs, and the current settings without secrets. It never contacts upstream, never triggers collection, and never writes (D14, D49).
 
-They take effect with the step 2a code PR.
-The same process still serves the old dashboard until step 2b.
+The new wording took effect in step 2a. Step 2b retired the old dashboard.
 
 ## Security and test plan
 
@@ -309,5 +307,5 @@ Jon approved the design on 2026-12-21 with these choices:
 - **Stale data.** `housesitter.dashboard.stale_after_hours`, default 24, a
   finite positive number of hours or `null` to turn the check off.
 - **Which commands to record.** Collecting module commands only.
-- **E-ink.** The e-ink page goes with the old dashboard in step 2b.
+- **E-ink.** Step 2b removed the e-ink page.
 - **Hard rule 3.** Jon approved the exact words above on 2026-12-21.
