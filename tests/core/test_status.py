@@ -1,9 +1,9 @@
 """Pin the read-only transparency pages (docs/TRANSPARENCY.md).
 
 Snapshots are REAL saved results produced through the real runner
-against a loopback fixture server (``tests/dashboard_seed.py``); run
-histories are then rewritten with fixed timestamps so every age and
-state is deterministic. All data is invented.
+against a loopback fixture server (``tests/seed.py``); run histories
+are then rewritten with fixed timestamps so every age and state is
+deterministic. All data is invented.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-import dashboard_seed as seed
+import seed
 from housesitter import sdk
 from housesitter.core import activity, runner, status
 from housesitter.core.config import load_config
@@ -141,7 +141,7 @@ class CfMod(sdk.Module):
 
 
 def _patch_config(home, *, stale_after_hours="default", extra=None,
-                  unifi=None):
+                  unifi=None, house_label="default"):
     """Adjust the seeded config: dashboard section, extra modules, or
     unifi overrides such as a portless base URL."""
     path = Path(home) / ".config" / "housesitter" / "config.json"
@@ -150,6 +150,10 @@ def _patch_config(home, *, stale_after_hours="default", extra=None,
         obj.setdefault("housesitter", {}).setdefault("dashboard", {})[
             "stale_after_hours"
         ] = stale_after_hours
+    if house_label != "default":
+        obj.setdefault("housesitter", {}).setdefault("dashboard", {})[
+            "house_label"
+        ] = house_label
     if unifi is not None:
         obj["modules"]["unifi_wifi"].update(unifi)
     if extra:
@@ -383,6 +387,75 @@ class TestOverview:
             code, _headers, body = _fetch(url, "/status?x=1&y=2")
         assert code == 200
         assert b"Housesitter status" in body
+
+
+class TestHouseLabel:
+    def test_unset_label_shows_plain_heading(self, tmp_path):
+        home, _ids, registry = _seed(tmp_path / "home")
+        with _live(home, registry) as url:
+            _code, _headers, body = _fetch(url, "/")
+        text = body.decode("utf-8")
+        assert "<h1>Housesitter status</h1>" in text
+        assert "<title>Housesitter status</title>" in text
+
+    def test_set_label_shows_in_heading_and_title(self, tmp_path):
+        home = tmp_path / "home"
+        _home, _ids, registry = _seed(home)
+        _patch_config(home, house_label="Example house")
+        with _live(home, registry) as url:
+            _code, _headers, body = _fetch(url, "/")
+        text = body.decode("utf-8")
+        assert "<h1>Housesitter status: Example house</h1>" in text
+        assert "<title>Housesitter status: Example house</title>" in text
+
+    def test_hostile_label_is_escaped(self, tmp_path):
+        home = tmp_path / "home"
+        _home, _ids, registry = _seed(home)
+        _patch_config(
+            home, house_label="<script>alert(1)</script>\x00\x01 House"
+        )
+        with _live(home, registry) as url:
+            _code, _headers, body = _fetch(url, "/")
+        text = body.decode("utf-8")
+        assert "<script>" not in text
+        assert "\x00" not in text and "\x01" not in text
+        assert (
+            "<h1>Housesitter status: "
+            "&lt;script&gt;alert(1)&lt;/script&gt; House</h1>"
+        ) in text
+
+    def test_blank_label_reads_as_unset(self, tmp_path):
+        home = tmp_path / "home"
+        _home, _ids, registry = _seed(home)
+        _patch_config(home, house_label="  \x00  ")
+        with _live(home, registry) as url:
+            _code, _headers, body = _fetch(url, "/")
+        assert "<h1>Housesitter status</h1>" in body.decode("utf-8")
+
+    def test_label_is_read_per_request(self, tmp_path):
+        home = tmp_path / "home"
+        _home, _ids, registry = _seed(home)
+        with _live(home, registry) as url:
+            _code, _headers, first = _fetch(url, "/")
+            assert "<h1>Housesitter status</h1>" in first.decode("utf-8")
+            _patch_config(home, house_label="Example house")
+            _code, _headers, second = _fetch(url, "/")
+            assert "Example house" in second.decode("utf-8")
+
+    def test_over_long_label_is_rejected_by_config(self, tmp_path):
+        home = tmp_path / "home"
+        _home, _ids, registry = _seed(home)
+        # Patched after startup: an invalid config at startup keeps the
+        # server from starting at all, so there would be no page to load.
+        with _live(home, registry) as url:
+            _patch_config(home, house_label="x" * 65)
+            code, _headers, body = _fetch(url, "/")
+        # The page shows the config problem, not the label.
+        assert code == 200
+        assert "x" * 65 not in body.decode("utf-8")
+        assert "Current configuration could not be loaded." in body.decode(
+            "utf-8"
+        )
 
 
 class TestProblems:
@@ -834,7 +907,7 @@ class TestDetail:
         assert "&quot;warnings&quot;: [" in text
         assert "This is the full saved result under your current " in text
         assert "looks identical in the history." in text
-        assert 'href="/status"' in text
+        assert 'href="/"' in text
 
     def test_identifiers_omitted_under_none(self, tmp_path):
         for identifiers in ("full", "none"):
@@ -1092,12 +1165,16 @@ class TestServerBehavior:
         assert code == 421
         _check_headers(headers)
 
-    def test_dashboard_keeps_its_csp(self, tmp_path):
+    def test_root_and_status_serve_the_same_overview(self, tmp_path):
         home, _ids, registry = _seed(tmp_path / "home")
         with _live(home, registry) as url:
-            code, headers, _body = _fetch(url, "/")
-        assert code == 200
-        assert "script-src 'self'" in headers["Content-Security-Policy"]
+            root = _fetch(url, "/")
+            alias = _fetch(url, "/status")
+        assert root[0] == alias[0] == 200
+        assert root[2] == alias[2]
+        assert b"Housesitter status" in root[2]
+        _check_headers(root[1])
+        _check_headers(alias[1])
 
     def test_status_css_served(self, tmp_path):
         home, _ids, registry = _seed(tmp_path / "home")
@@ -1125,6 +1202,7 @@ class TestServerBehavior:
             lock.unlink()
         before = _snapshot_tree(home)
         with _live(home, registry) as url:
+            _fetch(url, "/")
             _fetch(url, "/status")
             _fetch(url, f"/status/unifi_wifi/{ids[0]}")
             _fetch(

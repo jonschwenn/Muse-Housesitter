@@ -141,7 +141,7 @@ sdk_step() {
     esac
 }
 
-# dashboard_port HOME: print the dashboard port from the run-as account's
+# status_port HOME: print the status page port from the run-as account's
 # config when this account can read it, else the default 8080. Reads only,
 # never via sudo (another account's home may be mode 700). The run-as
 # account may control the file, so: pin it with an O_PATH descriptor
@@ -149,7 +149,7 @@ sdk_step() {
 # file, then read it through that pinned descriptor, non-blocking, at most
 # 1 MiB like config.py, under a 5 s deadline when timeout(1) exists.
 # Anything but a whole number 1..65535 falls back to the default.
-dashboard_port() {
+status_port() {
     local deadline=()
     if command -v timeout >/dev/null 2>&1; then
         deadline=(timeout -k 1 5)
@@ -191,13 +191,14 @@ PYEOF
 }
 
 # check_port HOME: warn (never fail) when something already listens on the
-# dashboard port, which may stop housesitter serve from starting. Reads only.
-# ss can fail and still exit 0 (for example "Cannot open netlink socket"),
-# so only empty output counts as free, and only LISTEN rows as in use;
-# anything else on stdout or stderr means the check was inconclusive.
+# status page port, which may stop housesitter serve from starting. Reads
+# only. ss can fail and still exit 0 (for example "Cannot open netlink
+# socket"), so only empty output counts as free, and only LISTEN rows as
+# in use; anything else on stdout or stderr means the check was
+# inconclusive.
 check_port() {
     local port="" output="" line="" status=free
-    port=$(dashboard_port "$1")
+    port=$(status_port "$1")
     case "$port" in
         '' | *[!0-9]*) port=8080 ;;
     esac
@@ -214,11 +215,11 @@ check_port() {
     fi
     case "$status" in
         unknown)
-            warn "could not check whether port $port is free for the dashboard (needs a working ss from iproute2)"
+            warn "could not check whether port $port is free for the status page (needs a working ss from iproute2)"
             ;;
         used)
-            warn "something already listens on port $port; it may stop the dashboard (housesitter serve) from starting there."
-            warn "see what with: sudo ss -ltnp 'sport = :$port'; to move the dashboard, set housesitter.dashboard.port in the run-as account's config"
+            warn "something already listens on port $port; it may stop the status page (housesitter serve) from starting there."
+            warn "see what with: sudo ss -ltnp 'sport = :$port'; to move the status page, set housesitter.dashboard.port in the run-as account's config"
             ;;
     esac
 }
@@ -302,7 +303,7 @@ install_code() {
     return 1
 }
 
-# render_unit USER HOME: print the dashboard unit with placeholders filled.
+# render_unit USER HOME: print the serve unit with placeholders filled.
 render_unit() {
     local user=$1 home=$2
     RUN_AS="$user" RUN_AS_HOME="$home" TEMPLATE="$UNIT_TEMPLATE" python3 - <<'PYEOF'
@@ -317,7 +318,7 @@ print(text, end="" if text.endswith("\n") else "\n")
 PYEOF
 }
 
-# write_unit USER HOME: install the rendered dashboard unit and reload systemd.
+# write_unit USER HOME: install the rendered serve unit and reload systemd.
 write_unit() {
     local user=$1 home=$2 rendered=""
     if [ ! -f "$UNIT_TEMPLATE" ]; then
@@ -345,34 +346,92 @@ systemctl_is_active() {
     systemctl is-active --quiet "$1" 2>/dev/null
 }
 
-# musegadget_step: restart the musegadget service, or print the next step.
+# musegadget_step: restart the musegadget service when asked, and
+# record it for the summary. Without the flag a real install or upgrade
+# stays silent here: the summary carries the single not-restarted line.
+# Dry runs plan aloud, and uninstall (which has no summary) prints the
+# next step itself, as before.
 musegadget_step() {
     if [ "$RESTART_MUSEGADGET" -eq 1 ]; then
         say "warning: restarting musegadget stops any command Muse is running right now"
         run sudo systemctl restart musegadget
-    elif [ "$RESTART_PRINTED" -eq 0 ]; then
+        if [ "$DRY_RUN" -eq 0 ]; then
+            MUSEGADGET_RESTARTED=1
+        fi
+    elif [ "$DRY_RUN" -eq 1 ] || [ "$COMMAND" = "uninstall" ]; then
         say "next step: sudo systemctl restart musegadget"
         say "warning: restarting musegadget stops any command Muse is running right now"
     fi
 }
 
-# install_commands: install the drop-ins (install-commands prints the
-# musegadget restart step and its warning itself).
+# install_commands: install the drop-ins. install-commands runs with
+# --no-restart-hint: this script owns the restart hint and the summary.
+# Its output is shown through, and the installed/retired counts feed the
+# summary (real runs only; dry runs only plan the command).
 install_commands() {
+    local dropin_output=""
     # In --dry-run the installed binary does not exist yet, so the inner
     # dry-run never runs: say here that install-commands creates the dir.
     if [ "$DRY_RUN" -eq 1 ] && [ ! -e "$COMMANDS_DIR" ]; then
         say "would create: $COMMANDS_DIR (owner root, mode 755; install-commands creates it)"
     fi
-    run "$PREFIX/bin/housesitter" install-commands --exec "$PREFIX/bin/housesitter" \
-        || die "could not install the command drop-ins; fix the error above, then run '$0 $COMMAND' again (after a failed install, run '$0 uninstall' first)"
-    if [ "$DRY_RUN" -eq 0 ]; then
-        RESTART_PRINTED=1
+    if [ "$DRY_RUN" -eq 1 ]; then
+        run "$PREFIX/bin/housesitter" install-commands --exec "$PREFIX/bin/housesitter" --no-restart-hint \
+            || die "install-commands failed; fix the error above (for a retired drop-in, remove the file it names), then run '$0 $COMMAND' again (after a failed install, run '$0 uninstall' first)"
+        return 0
+    fi
+    dropin_output=$("$PREFIX/bin/housesitter" install-commands --exec "$PREFIX/bin/housesitter" --no-restart-hint) \
+        || die "install-commands failed; fix the error above (for a retired drop-in, remove the file it names), then run '$0 $COMMAND' again (after a failed install, run '$0 uninstall' first)"
+    if [ -n "$dropin_output" ]; then
+        printf '%s\n' "$dropin_output"
+    fi
+    INSTALLED_DROPINS=$(printf '%s\n' "$dropin_output" | grep -c '^installed ' || true)
+    RETIRED_REMOVED=$(printf '%s\n' "$dropin_output" | grep -c '^removed retired drop-in ' || true)
+}
+
+# finish_summary KIND VERSION_LINE: the closing block for a successful
+# install or upgrade (real runs only). KIND is "install" or "upgrade";
+# VERSION_LINE is the version change to report. Restart lines only name
+# restarts that actually ran: anything else gets a not-restarted line.
+finish_summary() {
+    local restarted=""
+    say "done: $1 complete"
+    say "version: $2"
+    if [ "$RETIRED_REMOVED" -gt 0 ]; then
+        say "drop-ins: installed $INSTALLED_DROPINS, removed retired $RETIRED_REMOVED"
+    else
+        say "drop-ins: installed $INSTALLED_DROPINS"
+    fi
+    if [ "$SERVE_RESTARTED" -eq 1 ]; then
+        restarted="housesitter-serve"
+    fi
+    if [ "$MUSEGADGET_RESTARTED" -eq 1 ]; then
+        if [ -n "$restarted" ]; then
+            restarted="$restarted, musegadget"
+        else
+            restarted="musegadget"
+        fi
+    fi
+    if [ -n "$restarted" ]; then
+        say "restarted: $restarted"
+    fi
+    if [ "$SERVE_STOPPED" -eq 1 ]; then
+        say "housesitter-serve: not running; left stopped"
+    fi
+    if [ "$MUSEGADGET_RESTARTED" -eq 0 ]; then
+        say "not restarted: musegadget (run: sudo systemctl restart musegadget)"
+        say "warning: restarting musegadget stops any command Muse is running right now"
     fi
 }
 
+# finish_dry_run: every install/upgrade dry run ends here, never with a
+# version or restart claim: nothing ran, so nothing can be claimed.
+finish_dry_run() {
+    say "dry run: nothing was changed"
+}
+
 cmd_install() {
-    local user=$1 home=""
+    local user=$1 home="" new_version=""
     if [ ! -f "$EXAMPLE_CONFIG" ]; then
         die "example config missing: $EXAMPLE_CONFIG"
     fi
@@ -405,8 +464,8 @@ cmd_install() {
     fi
     say "next step: as $user, create $home/.config/housesitter/secrets/unifi_password (mode 600) holding the View Only account's password"
     say "then check the config with: sudo -u $user -H housesitter config-check"
-    # Before install_commands: on a real run it prints the musegadget
-    # restart step itself, and updating the SDK must come before that.
+    # Before install_commands: updating the SDK must come before the
+    # drop-ins land, so Muse never sees them through an old SDK.
     sdk_step
     install_commands
     if [ "$WITH_DASHBOARD" -eq 1 ]; then
@@ -414,6 +473,15 @@ cmd_install() {
         say "next step: sudo systemctl enable --now housesitter-serve"
     fi
     musegadget_step
+    if [ "$DRY_RUN" -eq 1 ]; then
+        finish_dry_run
+        return 0
+    fi
+    new_version=$("$PREFIX/bin/housesitter" --version 2>/dev/null || true)
+    if [ -z "$new_version" ]; then
+        new_version="unknown"
+    fi
+    finish_summary install "$new_version"
 }
 
 cmd_upgrade() {
@@ -440,20 +508,25 @@ cmd_upgrade() {
         write_unit "$unit_user" "$unit_home"
         if systemctl_is_active housesitter-serve; then
             run sudo systemctl restart housesitter-serve
-        else
+            if [ "$DRY_RUN" -eq 0 ]; then
+                SERVE_RESTARTED=1
+            fi
+        elif [ "$DRY_RUN" -eq 1 ]; then
             say "housesitter-serve is not running; left stopped"
+        else
+            SERVE_STOPPED=1
         fi
-    fi
-    if [ "$DRY_RUN" -eq 1 ]; then
-        say "version: $old_version -> (re-run without --dry-run to read the new version)"
-    else
-        new_version=$("$PREFIX/bin/housesitter" --version 2>/dev/null || true)
-        if [ -z "$new_version" ]; then
-            new_version="unknown"
-        fi
-        say "version: $old_version -> $new_version"
     fi
     musegadget_step
+    if [ "$DRY_RUN" -eq 1 ]; then
+        finish_dry_run
+        return 0
+    fi
+    new_version=$("$PREFIX/bin/housesitter" --version 2>/dev/null || true)
+    if [ -z "$new_version" ]; then
+        new_version="unknown"
+    fi
+    finish_summary upgrade "$old_version -> $new_version"
 }
 
 cmd_uninstall() {
@@ -531,8 +604,12 @@ WITH_DASHBOARD=0
 RESTART_MUSEGADGET=0
 PURGE=0
 ASSUME_YES=0
-RESTART_PRINTED=0
 SDK_PROBLEM=""
+INSTALLED_DROPINS=0
+RETIRED_REMOVED=0
+SERVE_RESTARTED=0
+SERVE_STOPPED=0
+MUSEGADGET_RESTARTED=0
 
 if [ $# -eq 0 ]; then
     usage >&2

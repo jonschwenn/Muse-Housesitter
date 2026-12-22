@@ -1,13 +1,14 @@
 """The read-only transparency page (docs/TRANSPARENCY.md).
 
-Server-rendered HTML for ``GET``/``HEAD`` ``/status`` (the overview) and
-``/status/<module>/<saved id>`` (one saved result). The overview shows
-current problems, configured systems, recent runs, and the last success
-per enabled module; the detail page shows one validated saved result as
-indented JSON. No JavaScript, one stylesheet (``web/status.css``), and
-every value HTML-escaped.
+Server-rendered HTML for ``GET``/``HEAD`` ``/`` (the overview, also at
+``/status`` for old bookmarks) and ``/status/<module>/<saved id>``
+(one saved result). The overview shows current problems, configured
+systems, recent runs, and the last success per enabled module; the
+detail page shows one validated saved result as indented JSON. No
+JavaScript, one stylesheet (``web/status.css``), and every value
+HTML-escaped.
 
-Like the dashboard server, this module never contacts upstream systems,
+Like the status server, this module never contacts upstream systems,
 never triggers collection, and never writes: it only reads local files.
 Reads take no lock and create nothing, not even the history lock file.
 """
@@ -30,6 +31,7 @@ from housesitter.core import activity as _activity
 from housesitter.core import runner as _runner
 from housesitter.core.config import ConfigError
 from housesitter.core.context import ModuleContext
+from housesitter.core.envelope import sanitize_label
 from housesitter.core.store import FileStore, StoreError, data_root
 
 # Sent with the new pages, including their errors (TRANSPARENCY.md).
@@ -215,7 +217,7 @@ def _shell(title: str, body: str, *, refresh: bool = False) -> str:
 
 
 def _back_link() -> str:
-    return '<p><a href="/status">Back to Housesitter status</a></p>'
+    return '<p><a href="/">Back to Housesitter status</a></p>'
 
 
 def not_found_page() -> tuple:
@@ -949,10 +951,29 @@ def _last_success_html(
     return "\n".join(lines)
 
 
+def _house_label(config: Any) -> str | None:
+    """The owner-chosen house label for the overview heading, if set.
+
+    Read per request like the other page settings. Owner-chosen but
+    still untrusted text: sanitised (controls stripped, whitespace
+    collapsed) and capped by config validation at 64 characters. Empty
+    after sanitising reads as unset. Never raises.
+    """
+    try:
+        raw = config.dashboard.house_label
+    except Exception:
+        return None
+    try:
+        label = sanitize_label(raw)
+    except Exception:
+        return None
+    return label or None
+
+
 def build_overview(
     registry: Any, config: Any, env: Any, now: datetime
 ) -> str:
-    """The ``/status`` overview page.
+    """The ``/`` overview page (also served at ``/status``).
 
     ``config`` is the validated config or the :class:`ConfigError` the
     per-request load raised; a config failure still renders a 200 page
@@ -1010,8 +1031,15 @@ def build_overview(
         problems.extend(_problems_for_module(
             entry.cls.title, history, scan, stale_hours, now
         ))
+    label = _house_label(config)
+    heading = (
+        "Housesitter status"
+        if label is None
+        else f"Housesitter status: {label}"
+    )
+    title = _t(heading)
     body = (
-        "    <h1>Housesitter status</h1>\n"
+        f"    <h1>{title}</h1>\n"
         f"    <p>Built {_t(format_build_time(now))}</p>\n"
         + _problems_html(problems)
         + "\n"
@@ -1021,7 +1049,7 @@ def build_overview(
         + "\n"
         + _last_success_html(registry, config, now, histories, scans)
     )
-    return _shell("Housesitter status", body, refresh=True)
+    return _shell(title, body, refresh=True)
 
 
 def build_result(
@@ -1102,7 +1130,7 @@ def render(
 ) -> tuple:
     """Render one status route: ``(code, html)``. Never raises."""
     try:
-        if path == "/status":
+        if path == "/" or path == "/status":
             return (200, build_overview(registry, config, env, now))
         if not path.startswith("/status/"):
             return not_found_page()

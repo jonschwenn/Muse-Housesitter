@@ -310,17 +310,17 @@ results. It follows the SDK's community-skill shape (YAML `name` and
 ```
 AGENTS.md  CLAUDE.md  README.md  pyproject.toml
 .github/   workflows/ci.yml  rulesets/protect-main.json  pull_request_template.md
-docs/      ARCHITECTURE.md  MODULES.md  REVIEW.md  DECISIONS.md  GITHUB.md  DASHBOARD.md  INSTALL.md
+docs/      ARCHITECTURE.md  MODULES.md  REVIEW.md  DECISIONS.md  GITHUB.md  TRANSPARENCY.md  INSTALL.md
            modules/<id>.md
-scripts/   pr_evidence.py  make_dashboard_fixtures.py  dev_dashboard.py
-web/       dashboard front end: index.html, eink.html, static assets, DESIGN.md
+scripts/   pr_evidence.py
+web/       status.css
 src/housesitter/
   sdk.py              public module API: Module, Command, Param, Context, Result
   core/               CLI, registry, config, secrets, http, envelope, storage, dropins
   modules/<id>/       __init__.py (the Module), SKILL.md, normalise.py, ...
 tests/
-  conformance/  modules/<id>/  fixtures/<id>/  fixtures/dashboard/  live/
-  evidence/scenarios.json  test_hygiene.py  test_dashboard_contract.py
+  conformance/  modules/<id>/  fixtures/<id>/  live/
+  evidence/scenarios.json  test_hygiene.py
 ```
 
 Local setup: `python3 -m venv .venv && .venv/bin/pip install -e ".[dev,parallel]"`,

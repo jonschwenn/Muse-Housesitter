@@ -198,6 +198,7 @@ handoff's "license not chosen; don't publish."
   and deleting it awaits Jon's decision.
 
 ### D14. A read-only dashboard; Muse decides when to collect (2026-11-06, Jon)
+- **Amended (2026-12-22, Jon):** Step 2b replaced the dashboard with the read-only [transparency page](TRANSPARENCY.md) at `/` and `/status` (D49).
 - **Decision:** Housesitter serves a read-only web dashboard on the Pi
   (`docs/DASHBOARD.md`). It shows what Muse last collected, and may later
   drive an e-ink display. Hard rule 3 changes from "nothing runs in the
@@ -385,6 +386,7 @@ handoff's "license not chosen; don't publish."
   `scripts/hygiene_scan.py`, their tests and `tests/evidence/**`.
 
 ### D17. Dashboard design bakeoff outcome (2026-11-07, Jon)
+- **Retired (2026-12-22):** Step 2b removed the dashboard and e-ink page.
 - **Decision:** use C's overall design, A's per-radio and per-client detail,
   and B's e-ink composition. Use the Slate / Blue palette in light and dark
   modes. The front end in `web/` brings these choices together; the A/B/C
@@ -496,6 +498,7 @@ handoff's "license not chosen; don't publish."
   too heavy or too light. Revisit with a new entry that supersedes this one.
 
 ### D23. Dashboard server config, saved-data status, and packaging (2026-11-08, Jon)
+- **Amended (2026-12-22, Jon):** The [status server](TRANSPARENCY.md#server-and-rollout) uses the existing `housesitter.dashboard` settings. The overview uses `house_label` in its heading.
 - **Decision:** `housesitter serve` uses the optional `housesitter.dashboard`
   section: `bind` (IP-literal string, default `"127.0.0.1"`), `port` (integer
   1–65535, default `8080`), `allowed_hosts` (up to 32 hostnames or IPs,
@@ -516,6 +519,7 @@ handoff's "license not chosen; don't publish."
   the runner in this change.
 
 ### D24. Hidden identifiers stay as null fields on the dashboard (2026-11-08, Jon)
+- **Amended (2026-12-22, Jon):** The identifier policy carries forward on the [saved-result detail page](TRANSPARENCY.md#saved-result). With `identifiers: "none"`, the page omits identifier fields as `get` does.
 - **Decision:** with `housesitter.identifiers: "none"`, the dashboard view
   keeps every identifier key (client `id`, `ip`, `ap_id`; AP `id`;
   `summary.clients_by_ap[].ap_id`) with a `null` value. `invoke` output
@@ -530,6 +534,7 @@ handoff's "license not chosen; don't publish."
   for a rarely used mode).
 
 ### D25. Checkout installer and optional dashboard service (2026-11-08, proposed, pending Jon)
+- **Amended (2026-12-22, Jon):** The `housesitter-serve` unit serves the status page. The installer still uses `--with-dashboard` to install the unit.
 - **Decision (proposed, pending Jon):** install from a git release tag using
   the script in that checkout. Run it as the owner's sudo-capable account,
   never root; use sudo for specific system steps. Provide `install`,
@@ -1046,6 +1051,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Status.** Approved by Jon on 2026-11-28. A two-way door.
 
 ### D44. Dashboard change view and the Muse note (2026-11-27, 2026-12-04, Jon)
+- **Retired (2026-12-22):** Step 2b removed the change view and `housesitter.note`. Saved notes stay on disk.
 
 - **Decision.** The page builds the change view in the browser from the
   `previous` and `latest` snapshots the API already serves: Overall
@@ -1237,7 +1243,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   and list reads. A JavaScript page with a JSON API.
 - **Hard rule 3.** Jon approved the new wording on 2026-12-21: the one
   long-running process is the read-only transparency page server.
-- **Status.** Design approved on 2026-12-21; built in step 2a.
+- **Status.** Built in steps 2a and 2b.
 
 ### D51. Reviews at set stages; ask before astra xhigh (2026-12-21, Jon)
 - **Decision.** Reviews run at the stages in [REVIEW.md, "When reviews

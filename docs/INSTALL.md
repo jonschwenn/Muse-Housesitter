@@ -16,7 +16,7 @@ runs the one sudo install command and the steps only a person can do.
 | Create the View Only UniFi account | Owner, in the UniFi console | No |
 | Write the password file | Owner, as the run-as account | Only to open a shell as that account |
 | Edit the config and run the checks | Muse | No |
-| Restart `musegadget` (and start the dashboard unit, if wanted) | Owner | Yes |
+| Restart `musegadget` (and start the status page unit, if wanted) | Owner | Yes |
 
 Muse must never run sudo, ask for a sudo password, or handle the UniFi
 password. If the owner has only one account, read
@@ -55,10 +55,10 @@ password. If the owner has only one account, read
    every install, upgrade, or uninstall.
 
    The dry run also warns when the SDK predates drop-in commands, and when
-   something already listens on the dashboard port. Neither stops the
+   something already listens on the status page port. Neither stops the
    install. An old SDK means Muse will not see the commands until the owner
    updates it, so tell the owner before step 3. A listener on the port may
-   stop the dashboard from starting there (it depends on which address each
+   stop the status page from starting there (it depends on which address each
    one binds); if so, pick another port in step 5.
 
 3. **You: install from your own account.** Muse cannot run the privileged
@@ -143,9 +143,9 @@ password. If the owner has only one account, read
    sudo systemctl restart musegadget
    ```
 
-   If you want the dashboard now and at boot, also run
+   If you want the status page now and at boot, also run
    `sudo systemctl enable --now housesitter-serve`; read
-   [Open the dashboard](#9-open-the-dashboard) before exposing its port.
+   [Open the status page](#9-open-the-status-page) before exposing its port.
    Muse checks that `housesitter.describe` is now a Muse command. You can
    confirm loading with `sudo journalctl -u musegadget | grep commands`.
    Continue with [a first snapshot](#8-collect-a-first-snapshot) if wanted.
@@ -195,7 +195,7 @@ same account for Housesitter; below, replace `RUN_AS_USER` with its name.
 On many Pis the owner has one account. It installed the SDK, so it is
 also the SDK's default run-as account, the account Muse runs as. Then the
 installer prints this warning on every install, and on upgrades when the
-dashboard unit is installed. The warning is accurate:
+status page unit is installed. The warning is accurate:
 
 ```text
 install.sh: warning: 'RUN_AS_USER' is both the run-as account and the account running this installer:
@@ -263,13 +263,13 @@ symlink; nothing is written into the clone. It never handles the password.
 It installs the command drop-ins, creating `/etc/musegadget/commands.d`
 (root-owned, mode 755) if it is missing, and, with `--with-dashboard`, a
 hardened `housesitter-serve.service` unit, but does not start it. Omit that
-option if you only want to run the dashboard in the foreground.
+option if you only want to run the status page in the foreground.
 
 Before installing anything, it also warns when the SDK is missing or
 predates drop-in commands, and carries on (only an explicit
 `--restart-musegadget` can still fail when the `musegadget` service does
 not exist), and when something already listens
-on the dashboard port, which may stop the dashboard from starting there.
+on the status page port, which may stop the status page from starting there.
 It reads the port from the run-as account's config when your account can
 read that file, it is a regular file of at most 1 MiB, and it holds a
 valid port; otherwise it checks the default, 8080. If `ss` is missing or
@@ -442,7 +442,7 @@ account's `~/.local/share/housesitter/`. Now ask Muse: “Call
 `housesitter.unifi_wifi.snapshot` with label `first-from-muse`.” Both calls
 use the same config and saved data.
 
-### 9. Open the dashboard
+### 9. Open the status page
 
 Try the read-only server in the foreground first:
 
@@ -450,10 +450,9 @@ Try the read-only server in the foreground first:
 sudo -u RUN_AS_USER -H housesitter serve
 ```
 
-Open `http://127.0.0.1:8080/` in a browser on the Pi. The dashboard shows saved
-results; it never contacts UniFi or collects data. The transparency page at
-`http://127.0.0.1:8080/status` shows recent collections, whether they worked,
-what Housesitter returned, and current problems. Ctrl-C stops the server.
+Open `http://127.0.0.1:8080/` in a browser on the Pi. The status page
+shows recent collections, whether they worked, what Housesitter returned,
+and current problems. It reads local data only. Ctrl-C stops the server.
 It has no flags and no Muse drop-in command.
 
 The default bind address is reachable only from the Pi. To view it from
@@ -470,11 +469,11 @@ other devices, edit the run-as account's config, adding or updating
 
 Replace the invented address with the Pi's LAN address, and list every name
 or IP you will use in the browser in `allowed_hosts`. Run `config-check` as
-the run-as account, restart the server, then open that address and port.
+the run-as account, restart the server, then open `http://<pi>:8080/` using the Pi’s LAN address or allowed name.
 If Muse's earlier demo page uses port 8080, stop it or choose another port.
 
 There is no login. **Anyone who can reach the port sees everything on the
-dashboard, including device names, MACs, and IPs.** Choose an address only
+status page, including device names, MACs, and IPs.** Choose an address only
 trusted devices can reach.
 
 If you installed with `--with-dashboard`, stop the foreground server, then
@@ -489,7 +488,7 @@ sudo journalctl -u housesitter-serve
 The hardened unit runs as the run-as account, serves files read-only, and
 has no access to the secrets directory. Restart it with
 `sudo systemctl restart housesitter-serve` after changing the bind address,
-port, or allowed hosts. See [dashboard behaviour](DASHBOARD.md) for details.
+port, or allowed hosts. See [status page behaviour](TRANSPARENCY.md) for details.
 
 ### Upgrading
 
@@ -505,10 +504,28 @@ sudo systemctl restart musegadget
 ```
 
 Upgrade reinstalls from the checkout into `/opt/housesitter`, refreshes the
-drop-ins, re-renders the dashboard unit, and restarts that unit if it was
-running. Config, secrets, and saved data are preserved. The musegadget
+drop-ins, removes the retired `housesitter.note.json` drop-in if present,
+and re-renders the status page unit if installed. It restarts the unit if
+it was running. Config, secrets, saved results, and old notes stay on disk.
+The status page and CLI no longer read saved notes. The musegadget
 restart has the command-killing warning above; you can instead explicitly
 request it with the installer's `--restart-musegadget` option.
+
+A real install or upgrade ends with a summary. The installer passes
+`--no-restart-hint` to `install-commands` so the summary carries the restart
+information.
+
+- `done: install complete` or `done: upgrade complete`
+- `version: <new>` on install or `version: <old> -> <new>` on upgrade
+- `drop-ins: installed N`, followed by `, removed retired M` if any were removed
+- `restarted: housesitter-serve, musegadget` if both restarted, or a line
+  listing just the service that restarted
+- `housesitter-serve: not running; left stopped` if the installed unit was stopped on upgrade
+- `not restarted: musegadget (run: sudo systemctl restart musegadget)` if
+  the installer did not restart musegadget, followed by a warning that restarting
+  it stops any command Muse is running
+
+A preview ends with `dry run: nothing was changed`.
 
 ### Uninstalling
 
@@ -520,7 +537,7 @@ bash install/install.sh uninstall
 sudo systemctl restart musegadget
 ```
 
-This removes the dashboard unit, command drop-ins, symlink, and
+This removes the status page unit, command drop-ins, symlink, and
 `/opt/housesitter`. Config, secrets, and saved data remain. Restarting
 musegadget removes its registered commands and kills any running command.
 To also delete the run-as account's config, secrets, and saved data, preview

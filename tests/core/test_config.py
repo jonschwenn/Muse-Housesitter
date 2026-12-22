@@ -349,3 +349,178 @@ class TestValidateSetting:
         with pytest.raises(ConfigError) as excinfo:
             config_mod.validate_setting(setting, bad, "k")
         assert "PLANTED-SECRET" not in str(excinfo.value)
+
+
+class TestDashboardSection:
+    """The ``housesitter.dashboard`` section: the status page server's
+    bind, port, Host allow-list, house label, and stale-data threshold.
+    The section keeps its name so old configs keep working."""
+
+    def _load(self, tmp_path, registry, dashboard):
+        target = write_config(
+            tmp_path, {"housesitter": {"dashboard": dashboard}}
+        )
+        return load_config(registry, path=target).dashboard
+
+    def test_defaults(self, tmp_path, registry):
+        target = write_config(tmp_path, {})
+        dashboard = load_config(registry, path=target).dashboard
+        assert dashboard.bind == "127.0.0.1"
+        assert dashboard.port == 8080
+        assert dashboard.allowed_hosts == ()
+        assert dashboard.house_label is None
+        assert dashboard.stale_after_hours == 24
+
+    def test_explicit_values(self, tmp_path, registry):
+        dashboard = self._load(tmp_path, registry, {
+            "bind": "0.0.0.0",
+            "port": 8123,
+            "allowed_hosts": ["Pi-Host.example", "198.51.100.7"],
+            "house_label": "Example house",
+        })
+        assert dashboard.bind == "0.0.0.0"
+        assert dashboard.port == 8123
+        # Compared lowercase: stored lowered.
+        assert dashboard.allowed_hosts == ("pi-host.example", "198.51.100.7")
+        assert dashboard.house_label == "Example house"
+
+    def test_ipv6_binds_allowed(self, tmp_path, registry):
+        for bind in ("::", "::1"):
+            dashboard = self._load(tmp_path, registry, {"bind": bind})
+            assert dashboard.bind == bind
+
+    @pytest.mark.parametrize("bind", ["example.com", "999.0.0.1", "", 8080, None])
+    def test_bad_bind_rejected(self, tmp_path, registry, bind):
+        target = write_config(
+            tmp_path, {"housesitter": {"dashboard": {"bind": bind}}}
+        )
+        with pytest.raises(ConfigError) as excinfo:
+            load_config(registry, path=target)
+        assert excinfo.value.key == "housesitter.dashboard.bind"
+        assert "MARKER" not in str(excinfo.value)
+
+    @pytest.mark.parametrize("port", [0, 65536, -1, True, False, 80.5, "8080"])
+    def test_bad_port_rejected(self, tmp_path, registry, port):
+        target = write_config(
+            tmp_path, {"housesitter": {"dashboard": {"port": port}}}
+        )
+        with pytest.raises(ConfigError) as excinfo:
+            load_config(registry, path=target)
+        assert excinfo.value.key == "housesitter.dashboard.port"
+
+    def test_port_edges_ok(self, tmp_path, registry):
+        for port in (1, 65535):
+            dashboard = self._load(tmp_path, registry, {"port": port})
+            assert dashboard.port == port
+
+    def test_bad_host_rejected_without_echo(self, tmp_path, registry):
+        target = write_config(
+            tmp_path,
+            {"housesitter": {"dashboard": {
+                "allowed_hosts": ["bad_host_MARKER!"],
+            }}},
+        )
+        with pytest.raises(ConfigError) as excinfo:
+            load_config(registry, path=target)
+        assert excinfo.value.key == "housesitter.dashboard.allowed_hosts"
+        assert "MARKER" not in str(excinfo.value)
+
+    def test_too_many_hosts_rejected(self, tmp_path, registry):
+        target = write_config(
+            tmp_path,
+            {"housesitter": {"dashboard": {
+                "allowed_hosts": [f"host{i}.example" for i in range(33)],
+            }}},
+        )
+        with pytest.raises(ConfigError):
+            load_config(registry, path=target)
+
+    def test_32_hosts_ok(self, tmp_path, registry):
+        hosts = [f"host{i}.example" for i in range(32)]
+        dashboard = self._load(
+            tmp_path, registry, {"allowed_hosts": hosts}
+        )
+        assert dashboard.allowed_hosts == tuple(hosts)
+
+    def test_bad_label_rejected_without_echo(self, tmp_path, registry):
+        target = write_config(
+            tmp_path,
+            {"housesitter": {"dashboard": {
+                "house_label": "MARKER" + "x" * 70,
+            }}},
+        )
+        with pytest.raises(ConfigError) as excinfo:
+            load_config(registry, path=target)
+        assert excinfo.value.key == "housesitter.dashboard.house_label"
+        assert "MARKER" not in str(excinfo.value)
+
+    def test_unknown_sub_key_rejected(self, tmp_path, registry):
+        target = write_config(
+            tmp_path, {"housesitter": {"dashboard": {"frobnicate": 1}}}
+        )
+        with pytest.raises(ConfigError) as excinfo:
+            load_config(registry, path=target)
+        assert excinfo.value.key == "housesitter.dashboard.frobnicate"
+
+    def test_config_check_validates_dashboard(self, tmp_path, registry):
+        import io
+
+        from housesitter.core.cli import main as cli_main
+
+        target = write_config(
+            tmp_path, {"housesitter": {"dashboard": {"port": 0}}}
+        )
+        out, err = io.StringIO(), io.StringIO()
+        code = cli_main(
+            ["config-check"],
+            env={"HOME": str(tmp_path), "HOUSESITTER_CONFIG": str(target)},
+            stdout=out, stderr=err, registry=registry,
+        )
+        assert code == 1
+        assert "config_invalid" in err.getvalue()
+        assert "housesitter.dashboard.port" in err.getvalue()
+
+    def test_stale_after_hours_explicit(self, tmp_path, registry):
+        dashboard = self._load(
+            tmp_path, registry, {"stale_after_hours": 12}
+        )
+        assert dashboard.stale_after_hours == 12
+
+    def test_stale_after_hours_null_turns_check_off(self, tmp_path, registry):
+        dashboard = self._load(
+            tmp_path, registry, {"stale_after_hours": None}
+        )
+        assert dashboard.stale_after_hours is None
+
+    @pytest.mark.parametrize(
+        "value", [0, -1, True, False, "24", float("nan"), float("inf")]
+    )
+    def test_bad_stale_after_hours_rejected(self, tmp_path, registry, value):
+        target = write_config(
+            tmp_path,
+            {"housesitter": {"dashboard": {"stale_after_hours": value}}},
+        )
+        with pytest.raises(ConfigError) as excinfo:
+            load_config(registry, path=target)
+        assert (
+            excinfo.value.key
+            == "housesitter.dashboard.stale_after_hours"
+        )
+
+    def test_config_check_validates_stale_after_hours(self, tmp_path, registry):
+        import io
+
+        from housesitter.core.cli import main as cli_main
+
+        target = write_config(
+            tmp_path, {"housesitter": {"dashboard": {"stale_after_hours": 0}}}
+        )
+        out, err = io.StringIO(), io.StringIO()
+        code = cli_main(
+            ["config-check"],
+            env={"HOME": str(tmp_path), "HOUSESITTER_CONFIG": str(target)},
+            stdout=out, stderr=err, registry=registry,
+        )
+        assert code == 1
+        assert "config_invalid" in err.getvalue()
+        assert "housesitter.dashboard.stale_after_hours" in err.getvalue()

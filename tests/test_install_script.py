@@ -2,9 +2,13 @@
 
 Dry-run tests check plans without executing sudo. Partial real installs
 execute only the two home setup commands, then refuse venv creation.
-Upgrade stops before the pip build; uninstall executes only allow-listed
-removals under the temporary system root. No real sudo or network is used.
-The venv/pip build and privileged ownership changes remain untested.
+Full real installs execute the home setup commands and then stand a stub
+binary in for the venv and pip build, which the lab cannot perform, and
+check the closing summary. Real upgrades stop before the pip build and
+use a pre-planted stub binary; uninstall executes only allow-listed
+removals under the temporary system root. No real sudo or network is
+used. The real venv/pip build and privileged ownership changes remain
+untested.
 """
 
 from __future__ import annotations
@@ -167,11 +171,13 @@ def test_install_dry_run_changes_nothing(lab):
     assert "config.json" in out
     assert "unifi_password" in out  # the hand-made secret step is named
     assert "install-commands --exec" in out
+    assert "--no-restart-hint" in out
     assert "would run: sudo install -o root -g root -m 644 <rendered unit>" in out
     assert "would run: sudo systemctl daemon-reload" in out
     assert "next step: sudo systemctl enable --now housesitter-serve" in out
     assert "next step: sudo systemctl restart musegadget" in out
     assert "warning: restarting musegadget stops any command" in out
+    assert out.splitlines()[-1] == "dry run: nothing was changed"
     assert sudo_calls(lab) == ""
     assert not (lab["root"] / "opt").exists()
     assert not (home / ".config").exists()
@@ -256,8 +262,7 @@ def test_install_quiet_when_sdk_supports_dropins(lab):
 
 def test_install_repeats_old_sdk_as_a_next_step_before_restart(lab):
     # First-install feedback: the up-front warning scrolled away. Say it
-    # again, plainly, with the next steps and before install-commands,
-    # which on a real run prints the musegadget restart step itself.
+    # again, plainly, with the next steps and before the drop-ins land.
     _fake_sdk(lab["root"], "BUILTINS = ('system.run', 'file.write')\n")
     proc = run_script("install", "--run-as", USER, "--dry-run")
     assert proc.returncode == 0, proc.stderr
@@ -270,30 +275,176 @@ def test_install_repeats_old_sdk_as_a_next_step_before_restart(lab):
     assert sudo_calls(lab) == ""
 
 
-def test_real_upgrade_puts_old_sdk_step_before_the_restart_step(lab):
-    # A real (not dry) run: install-commands runs and prints its own
-    # restart step. The sudo shim runs nothing; the installed binary is a
-    # stand-in that prints what install-commands prints.
-    prefix = lab["root"] / "opt" / "housesitter"
-    binary = prefix / "bin" / "housesitter"
-    binary.parent.mkdir(parents=True)
-    binary.write_text(
-        '#!/bin/sh\n'
-        'if [ "$1" = "install-commands" ]; then\n'
-        '  echo "restart with: sudo systemctl restart musegadget"; exit 0\n'
-        'fi\n'
-        'echo "housesitter 0.1.0"\n',
+# A stand-in installed binary for real (not dry) runs: the sudo shim
+# runs no pip build, so a stub supplies install-commands output and the
+# version line. Upgrades pre-plant it; installs plant it when the venv
+# step runs (see installing_lab).
+SUCCESS_STUB_BODY = (
+    '#!/bin/sh\n'
+    'if [ "$1" = "install-commands" ]; then\n'
+    '  echo "installed housesitter.describe.json"\n'
+    '  echo "installed housesitter.doctor.json"\n'
+    '  echo "installed housesitter.unifi_wifi.get.json"\n'
+    '  echo "installed housesitter.unifi_wifi.snapshot.json"\n'
+    '  echo "removed retired drop-in housesitter.note.json"\n'
+    '  exit 0\n'
+    'fi\n'
+    'echo "housesitter 0.1.0"\n'
+)
+
+
+def write_stub_binary(binary, body=SUCCESS_STUB_BODY):
+    # type: (Path, str) -> None
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    binary.write_text(body, encoding="utf-8")
+    binary.chmod(0o755)
+
+
+def make_upgrade_stub(prefix):
+    write_stub_binary(prefix / "bin" / "housesitter")
+
+
+def write_serve_unit(root):
+    unit = root / "etc" / "systemd" / "system"
+    unit.mkdir(parents=True, exist_ok=True)
+    (unit / "housesitter-serve.service").write_text(
+        "[Service]\nUser=alice\nExecStart=/opt/housesitter/bin/housesitter serve\n",
         encoding="utf-8",
     )
-    binary.chmod(0o755)
+
+
+def test_real_upgrade_puts_old_sdk_step_before_the_summary(lab):
+    # A real (not dry) run: install-commands runs with --no-restart-hint
+    # and prints no restart step; the summary owns the ending.
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
     _fake_sdk(lab["root"], "BUILTINS = ('system.run',)\n")
     proc = run_script("upgrade")
     assert proc.returncode == 0, proc.stderr
     out = proc.stdout
     line = "next step: update the Muse SDK first"
     assert line in out
-    assert out.index(line) < out.index("restart with: sudo systemctl restart musegadget")
+    assert out.index(line) < out.index("done: upgrade complete")
+    assert "restart with: sudo systemctl restart musegadget" not in out
+    assert "not restarted: musegadget (run: sudo systemctl restart musegadget)" in out
     assert "would run:" not in out
+
+
+def test_real_upgrade_summary_with_restarts(lab, monkeypatch):
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
+    write_serve_unit(lab["root"])
+    monkeypatch.setenv("FAKE_SYSTEMCTL_ACTIVE", "1")
+    proc = run_script("upgrade", "--restart-musegadget")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "installed housesitter.describe.json" in out
+    assert "removed retired drop-in housesitter.note.json" in out
+    assert out.splitlines()[-4:] == [
+        "done: upgrade complete",
+        "version: housesitter 0.1.0 -> housesitter 0.1.0",
+        "drop-ins: installed 4, removed retired 1",
+        "restarted: housesitter-serve, musegadget",
+    ]
+    assert "not restarted" not in out
+    # The restart warning appears once, before the restart itself.
+    assert out.count("warning: restarting musegadget stops any command") == 1
+    # Both restarts ran (through sudo, so they land in the sudo log).
+    privileged = sudo_calls(lab)
+    assert "systemctl restart housesitter-serve" in privileged
+    assert "systemctl restart musegadget" in privileged
+
+
+def test_real_upgrade_summary_without_restarts(lab, monkeypatch):
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
+    write_serve_unit(lab["root"])
+    monkeypatch.setenv("FAKE_SYSTEMCTL_ACTIVE", "0")
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert out.splitlines()[-6:] == [
+        "done: upgrade complete",
+        "version: housesitter 0.1.0 -> housesitter 0.1.0",
+        "drop-ins: installed 4, removed retired 1",
+        "housesitter-serve: not running; left stopped",
+        "not restarted: musegadget (run: sudo systemctl restart musegadget)",
+        "warning: restarting musegadget stops any command Muse is running right now",
+    ]
+    privileged = sudo_calls(lab)
+    assert "systemctl restart housesitter-serve" not in privileged
+    assert "systemctl restart musegadget" not in privileged
+
+
+def test_real_upgrade_summary_without_unit(lab):
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert out.splitlines()[-5:] == [
+        "done: upgrade complete",
+        "version: housesitter 0.1.0 -> housesitter 0.1.0",
+        "drop-ins: installed 4, removed retired 1",
+        "not restarted: musegadget (run: sudo systemctl restart musegadget)",
+        "warning: restarting musegadget stops any command Muse is running right now",
+    ]
+
+
+STALE_STUB_BODY = (
+    '#!/bin/sh\n'
+    'if [ "$1" = "install-commands" ]; then\n'
+    '  echo "installed housesitter.describe.json"\n'
+    # The real install-commands prints this to stdout (core/cli.py), so
+    # install.sh shows it through with the installed lines.
+    '  echo "warning: stale drop-in file housesitter.x.json is not '
+    'generated; left in place"\n'
+    '  exit 0\n'
+    'fi\n'
+    'echo "housesitter 0.1.0"\n'
+)
+
+FAILING_STUB_BODY = (
+    '#!/bin/sh\n'
+    'if [ "$1" = "install-commands" ]; then\n'
+    # The retired drop-in is a directory, so the removal fails loudly.
+    '  echo "housesitter: housesitter: config_invalid: could not remove '
+    'retired drop-in housesitter.note.json" >&2\n'
+    '  exit 1\n'
+    'fi\n'
+    'echo "housesitter 0.1.0"\n'
+)
+
+
+def test_real_upgrade_shows_stale_dropin_warning(lab):
+    write_stub_binary(
+        lab["root"] / "opt" / "housesitter" / "bin" / "housesitter",
+        STALE_STUB_BODY,
+    )
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert (
+        "warning: stale drop-in file housesitter.x.json is not generated; "
+        "left in place"
+    ) in out
+    # The warning is shown through, not counted as an install.
+    assert "drop-ins: installed 1\n" in out
+    assert "done: upgrade complete" in out
+
+
+def test_real_upgrade_failing_install_commands(lab):
+    write_stub_binary(
+        lab["root"] / "opt" / "housesitter" / "bin" / "housesitter",
+        FAILING_STUB_BODY,
+    )
+    proc = run_script("upgrade")
+    assert proc.returncode != 0
+    assert (
+        "could not remove retired drop-in housesitter.note.json"
+    ) in proc.stderr
+    assert "install-commands failed; fix the error above" in proc.stderr
+    assert (
+        "(for a retired drop-in, remove the file it names)"
+    ) in proc.stderr
+    assert "done:" not in proc.stdout
+    assert "done:" not in proc.stderr
 
 
 def test_upgrade_repeats_old_sdk_as_a_next_step(lab):
@@ -322,7 +473,7 @@ LISTENER = "LISTEN 0      5      0.0.0.0:8080      0.0.0.0:*"
 
 
 @pytest.mark.parametrize("dashboard", [False, True])
-def test_install_warns_when_dashboard_port_is_listening(lab, monkeypatch, dashboard):
+def test_install_warns_when_status_port_is_listening(lab, monkeypatch, dashboard):
     monkeypatch.setenv("FAKE_SS_OUTPUT", LISTENER)
     argv = ["install", "--run-as", USER, "--dry-run"]
     if dashboard:
@@ -336,7 +487,7 @@ def test_install_warns_when_dashboard_port_is_listening(lab, monkeypatch, dashbo
     assert not (lab["root"] / "opt").exists()
 
 
-def test_install_quiet_when_dashboard_port_is_free(lab):
+def test_install_quiet_when_status_port_is_free(lab):
     proc = run_script("install", "--run-as", USER, "--dry-run")
     assert proc.returncode == 0, proc.stderr
     assert "something already listens" not in proc.stderr
@@ -518,8 +669,12 @@ def test_upgrade_dry_run(lab, monkeypatch):
     assert "would run: sudo" in proc.stdout
     assert "pip install --no-cache-dir --upgrade" in proc.stdout
     assert "install-commands --exec" in proc.stdout
-    assert "version: housesitter 0.1.0 -> (re-run without --dry-run" in proc.stdout
+    assert "--no-restart-hint" in proc.stdout
     assert "next step: sudo systemctl restart musegadget" in proc.stdout
+    # A dry run claims no version and no restart: it ends with the footer.
+    assert "version:" not in proc.stdout
+    assert "done: upgrade complete" not in proc.stdout
+    assert proc.stdout.splitlines()[-1] == "dry run: nothing was changed"
     assert sudo_calls(lab) == ""
 
 
@@ -778,7 +933,8 @@ def test_upgrade_dry_run_without_unit_file(lab):
     assert "rendered unit" not in proc.stdout
     assert "housesitter-serve" not in proc.stdout
     assert "install-commands --exec" in proc.stdout
-    assert "version: housesitter 0.1.0 ->" in proc.stdout
+    assert "version:" not in proc.stdout
+    assert proc.stdout.splitlines()[-1] == "dry run: nothing was changed"
     assert sudo_calls(lab) == ""
 
 
@@ -809,17 +965,21 @@ def test_uninstall_dry_run_leaves_a_foreign_symlink(lab):
     assert os.readlink(link) == "/usr/bin/something-else"
 
 
+# The two home setup commands install.sh runs as the run-as account
+# (exact strings, allow-listed by the executing shims below).
+HOME_COMMANDS = (
+    'umask 077; mkdir -p "$1/.config/housesitter/secrets" && chmod 700 '
+    '"$1/.config/housesitter" "$1/.config/housesitter/secrets"',
+    'umask 077; f="$1/.config/housesitter/config.json"; '
+    'if [ -e "$f" ] || [ -L "$f" ]; then exit 0; fi; set -C; cat > "$f"',
+)
+
+
 @pytest.fixture
 def executing_lab(lab):
     """Execute only reviewed home setup and temporary uninstall removals."""
     shim = lab["home"].parents[1] / "shim" / "bin" / "sudo"
-    home_commands = (
-        'umask 077; mkdir -p "$1/.config/housesitter/secrets" && chmod 700 '
-        '"$1/.config/housesitter" "$1/.config/housesitter/secrets"',
-        'umask 077; f="$1/.config/housesitter/config.json"; '
-        'if [ -e "$f" ] || [ -L "$f" ]; then exit 0; fi; set -C; cat > "$f"',
-    )
-    allowed = "|".join(shlex.quote(command) for command in home_commands)
+    allowed = "|".join(shlex.quote(command) for command in HOME_COMMANDS)
     write_shim(
         shim,
         'printf "%s\\n" "$*" >> "$FAKE_SUDO_LOG"\n'
@@ -902,3 +1062,104 @@ def test_real_upgrade_or_uninstall_keeps_owner_files(executing_lab, command):
     for path, (content, mode) in files.items():
         assert path.read_bytes() == content
         assert path.stat().st_mode == mode
+
+
+@pytest.fixture
+def installing_lab(lab, tmp_path, monkeypatch):
+    """A lab where a real install runs through to its summary.
+
+    The sudo shim executes the two reviewed home setup commands for
+    real, plants the stub binary from FAKE_STUB_SRC when install.sh
+    creates the venv (the lab cannot build a real venv or run pip, so
+    the stub stands in for both, the same way the upgrade tests stub
+    the installed binary), and logs every other privileged call
+    without running it.
+    """
+    stub_src = tmp_path / "stub-housesitter"
+    stub_src.write_text(SUCCESS_STUB_BODY, encoding="utf-8")
+    stub_src.chmod(0o755)
+    monkeypatch.setenv("FAKE_STUB_SRC", str(stub_src))
+    shim = lab["home"].parents[1] / "shim" / "bin" / "sudo"
+    allowed = "|".join(shlex.quote(command) for command in HOME_COMMANDS)
+    write_shim(
+        shim,
+        'printf "%s\\n" "$*" >> "$FAKE_SUDO_LOG"\n'
+        'if [ "$#" -eq 4 ] && [ "$1" = "python3" ] && [ "$2" = "-m" ] '
+        '&& [ "$3" = "venv" ] '
+        '&& [ "$4" = "$HOUSESITTER_TEST_ROOT/opt/housesitter" ]; then\n'
+        '  mkdir -p "$4/bin" && cp "$FAKE_STUB_SRC" "$4/bin/housesitter" '
+        '&& chmod 755 "$4/bin/housesitter"\n'
+        '  exit $?\n'
+        'fi\n'
+        'if [ "$#" -eq 8 ] && [ "$1" = "-u" ] && [ "$2" = "$FAKE_USER" ] '
+        '&& [ "$3" = "-H" ] && [ "$4" = "sh" ] && [ "$5" = "-c" ] '
+        '&& [ "$7" = "sh" ] && [ "$8" = "$FAKE_HOME" ]; then\n'
+        f'  case "$6" in {allowed}) shift 3; exec "$@" ;; esac\n'
+        'fi\n'
+        'exit 0\n',
+    )
+    return lab
+
+
+def test_real_install_summary_without_restart(installing_lab):
+    proc = run_script("install", "--run-as", USER)
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "installed housesitter.describe.json" in out
+    assert out.splitlines()[-5:] == [
+        "done: install complete",
+        "version: housesitter 0.1.0",
+        "drop-ins: installed 4, removed retired 1",
+        "not restarted: musegadget (run: sudo systemctl restart musegadget)",
+        "warning: restarting musegadget stops any command Muse is running right now",
+    ]
+    # Next steps first, then the drop-in output, then the summary.
+    assert out.index("next step: as alice, create") < out.index(
+        "installed housesitter.describe.json"
+    )
+    assert out.index("removed retired drop-in housesitter.note.json") < out.index(
+        "done: install complete"
+    )
+    assert "would run:" not in out
+    assert "systemctl restart musegadget" not in sudo_calls(installing_lab)
+    # The venv step planted the stub the summary read.
+    binary = installing_lab["root"] / "opt" / "housesitter" / "bin" / "housesitter"
+    assert binary.is_file()
+
+
+def test_real_install_summary_with_restart(installing_lab):
+    proc = run_script("install", "--run-as", USER, "--restart-musegadget")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert out.splitlines()[-4:] == [
+        "done: install complete",
+        "version: housesitter 0.1.0",
+        "drop-ins: installed 4, removed retired 1",
+        "restarted: musegadget",
+    ]
+    assert "not restarted" not in out
+    assert out.count("warning: restarting musegadget stops any command") == 1
+    assert "systemctl restart musegadget" in sudo_calls(installing_lab)
+
+
+def test_real_install_with_dashboard(installing_lab):
+    lab = installing_lab
+    proc = run_script("install", "--run-as", USER, "--with-dashboard")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert out.splitlines()[-5:] == [
+        "done: install complete",
+        "version: housesitter 0.1.0",
+        "drop-ins: installed 4, removed retired 1",
+        "not restarted: musegadget (run: sudo systemctl restart musegadget)",
+        "warning: restarting musegadget stops any command Muse is running right now",
+    ]
+    enable = "next step: sudo systemctl enable --now housesitter-serve"
+    assert enable in out
+    # The unit lands after the drop-ins and before the summary.
+    assert out.index("removed retired drop-in housesitter.note.json") < out.index(enable)
+    assert out.index(enable) < out.index("done: install complete")
+    privileged = sudo_calls(lab)
+    unit = lab["root"] / "etc" / "systemd" / "system" / "housesitter-serve.service"
+    assert f"install -o root -g root -m 644 /dev/stdin {unit}" in privileged
+    assert "systemctl daemon-reload" in privileged

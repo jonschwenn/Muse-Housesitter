@@ -1,4 +1,4 @@
-"""Seed temporary HOME stores for dashboard tests (not collected).
+"""Seed temporary HOME stores for status server tests (not collected).
 
 Drives ``housesitter.unifi_wifi.snapshot`` through the real runner
 against a loopback fixture server, exactly like the module tests do, so
@@ -171,17 +171,6 @@ def seed_snapshots(
         server.close()
 
 
-def module_dir(home: Path) -> Path:
-    return home / ".local" / "share" / "housesitter" / "unifi_wifi"
-
-
-def load_view_config(home: Path) -> tuple:
-    """The (registry, config) pair the server builds views with."""
-    registry = Registry.from_classes([UniFiWifi])
-    config = load_config(registry, env={"HOME": str(home)})
-    return registry, config
-
-
 def start_server(
     home: Path,
     *,
@@ -189,7 +178,7 @@ def start_server(
     port: int = 0,
     web_directory: Path | None = None,
 ) -> tuple:
-    """Start the real dashboard server over a HOME; return (server, thread, url)."""
+    """Start the real status server over a HOME; return (server, thread, url)."""
     from housesitter.core import serve as serve_mod
 
     registry = Registry.from_classes([UniFiWifi])

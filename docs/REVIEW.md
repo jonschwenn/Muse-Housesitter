@@ -88,9 +88,7 @@ a report and still uploads `results.json`.
   The default is `"full"`. Unknown modes fail.
 - Volatile values become `<volatile>`. The scenario list specifies keys
   such as `collected_at` and `saved` at any depth and paths such as
-  `more.params.id` at the envelope root. The saved note's `data.id` and
-  `data.written_at`, and the doctor TLS port and fingerprint, also vary
-  by run. AP and client IDs stay visible. Exact-string blanking of IDs and
+  `more.params.id` at the envelope root. The doctor TLS port and fingerprint also vary by run. AP and client IDs stay visible. Exact-string blanking of IDs and
   timestamps applies only to echoed step commands. Stderr stays verbatim.
 
 ### Rules
@@ -248,7 +246,7 @@ Use this checklist. Every item gets *yes*, *no (finding)*, or *n/a (why)*.
 - [ ] Every entry in `http_allow` is a read, or a login/logout that the API needs.
 - [ ] No entry is broader than it needs to be (no `.*`, no wildcard methods).
 - [ ] Nothing shells out, writes outside the data dir, or opens sockets
-      directly. There are two exceptions. One is the dashboard server's
+      directly. There are two exceptions. One is the status server's
       listening socket (below). The other is the core's handshake-only
       certificate probe in `core/http.py` (D43). It runs only for
       `doctor --check`, dials only a peer an allowed request already
@@ -299,15 +297,15 @@ Use this checklist. Every item gets *yes*, *no (finding)*, or *n/a (why)*.
 - [ ] The account the docs recommend has the least privilege the upstream
       offers (e.g. UniFi View Only).
 
-**Dashboard server** (when it changes)
+**Status page** (when it changes)
 - [ ] GET and HEAD only. Every other method returns 405.
 - [ ] It never contacts upstream, never triggers collection, and opens
       files read-only.
 - [ ] The default bind is `127.0.0.1`. Unexpected `Host` headers get 421.
 - [ ] No directory listings and no dotfiles.
-- [ ] The CSP and other headers match DASHBOARD.md §5 exactly.
-- [ ] The front end passes the `hostile` fixture: no script runs, and no
-      markup is rendered from data.
+- [ ] The CSP and other headers match the [server spec](TRANSPARENCY.md#server-and-rollout) exactly.
+- [ ] The page uses no JavaScript. Plant hostile text in every rendered
+      field and verify the server escapes it for its HTML context.
 
 **Install surface**
 - [ ] Drop-ins are root-owned 644, and `exec` is an absolute path to the

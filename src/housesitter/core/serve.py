@@ -1,16 +1,18 @@
-"""The read-only dashboard server (docs/DASHBOARD.md §5).
+"""The read-only transparency page server (docs/TRANSPARENCY.md).
 
-Serves the packaged ``web/`` files and ``GET /api/dashboard`` from saved
-results only: it never contacts upstream systems, never triggers
-collection, and never writes anything (no directory creation, no chmod,
-no cache or pid files). GET and HEAD only; every other method gets 405.
+Serves the status overview at ``/`` (and ``/status``, kept so old
+bookmarks keep working), one saved result at
+``/status/<module>/<saved id>``, and the one stylesheet
+``/status.css``, all from saved results only: it never contacts
+upstream systems, never triggers collection, and never writes anything
+(no directory creation, no chmod, no cache or pid files). GET and HEAD
+only; every other method gets 405. Every other path gets 404.
 """
 
 from __future__ import annotations
 
 import errno
 import ipaddress
-import json
 import os
 import re
 import socket
@@ -23,32 +25,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from housesitter.core import dashboard as _dashboard
 from housesitter.core import status as _status
 from housesitter.core.config import ConfigError, load_config
 from housesitter.core.store import StoreError
 
-# docs/DASHBOARD.md §5. Byte-identical to scripts/dev_dashboard.py's CSP:
-# scripts and this server must send exactly the same headers.
-CSP = (
-    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-    "script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; "
-    "form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'"
-)
+# One policy for every response, pages and errors alike
+# (docs/TRANSPARENCY.md, "Server and rollout").
+CSP = _status.STATUS_CSP
 
-_API_PATH = "/api/dashboard"
-_INDEX_PATH = "/index.html"
-
-_CONTENT_TYPES = {
-    ".html": "text/html; charset=utf-8",
-    ".css": "text/css; charset=utf-8",
-    ".js": "text/javascript; charset=utf-8",
-    ".svg": "image/svg+xml",
-    ".png": "image/png",
-    ".ico": "image/x-icon",
-}
-
-_UNAVAILABLE_BODY = b'{"error":"dashboard data unavailable"}'
+_STYLESHEET_PATH = "/status.css"
 
 _ERROR_BODIES = {
     400: b"bad request",
@@ -120,42 +105,25 @@ def web_dir() -> Path:
 
 
 def load_static_files(directory: Path) -> dict:
-    """Read every servable file directly in ``directory`` into memory.
+    """Read the one servable file, ``status.css``, into memory.
 
-    Only regular non-dot files with a servable extension, no subdirectories
-    and no symlinks. Anything else is never served (404): dotfiles,
-    DESIGN.md, and directory listings among them. Raises
-    :class:`StartupError` when the install has no usable web files.
+    Only a regular non-symlink ``status.css`` directly in ``directory``
+    is ever served; anything else in the directory is ignored. Raises
+    :class:`StartupError` when the install has no usable stylesheet.
     """
-    table: dict[str, tuple[bytes, str]] = {}
+    path = directory / "status.css"
     try:
-        names = sorted(entry.name for entry in directory.iterdir())
+        st = os.lstat(path)
     except OSError:
         raise StartupError("web files missing from the install") from None
-    for name in names:
-        if name.startswith("."):
-            continue
-        path = directory / name
-        try:
-            st = os.lstat(path)
-        except OSError:
-            continue
-        if _stat.S_ISLNK(st.st_mode):
-            continue
-        if not _stat.S_ISREG(st.st_mode):
-            continue
-        content_type = _CONTENT_TYPES.get(path.suffix.lower())
-        if content_type is None:
-            continue
-        try:
-            with open(path, "rb") as handle:
-                data = handle.read()
-        except OSError:
-            continue
-        table["/" + name] = (data, content_type)
-    if _INDEX_PATH not in table:
+    if _stat.S_ISLNK(st.st_mode) or not _stat.S_ISREG(st.st_mode):
         raise StartupError("web files missing from the install")
-    return table
+    try:
+        with open(path, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        raise StartupError("web files missing from the install") from None
+    return {_STYLESHEET_PATH: (data, "text/css; charset=utf-8")}
 
 
 def host_name(header: str) -> str:
@@ -195,8 +163,8 @@ def _bare(name: str) -> str:
     return name
 
 
-class DashboardHandler(BaseHTTPRequestHandler):
-    """GET/HEAD handler for static files and /api/dashboard."""
+class StatusHandler(BaseHTTPRequestHandler):
+    """GET/HEAD handler for the status pages and the stylesheet."""
 
     server_version = "housesitter"
     sys_version = ""
@@ -211,7 +179,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
     static_files: dict = {}
     bind_host: str = "127.0.0.1"
     allowed_hosts: frozenset = frozenset()
-    build_view: Any = None
     build_status: Any = None
 
     def log_message(self, fmt: str, *args: Any) -> None:
@@ -250,35 +217,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         body = _ERROR_BODIES.get(code, b"error")
         self._send(code, body, "text/plain; charset=utf-8")
 
-    def _csp(self) -> str:
-        """The Content-Security-Policy for this request's path.
-
-        The transparency pages (``/status`` and anything under it) and
-        their errors use the stricter status policy; everything else,
-        including requests that fail before their path parses, keeps
-        the dashboard policy.
-        """
-        try:
-            raw = self.path
-        except Exception:
-            return CSP
-        if not isinstance(raw, str):
-            return CSP
-        try:
-            route = urlsplit(raw).path
-        except Exception:
-            return CSP
-        if _status.is_status_path(route):
-            return _status.STATUS_CSP
-        return CSP
-
     def _headers(self, code: int, content_type: str, length: int) -> None:
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", self._csp())
+        self.send_header("Content-Security-Policy", CSP)
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
 
@@ -301,33 +246,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_error(421)
         return False
 
-    @staticmethod
-    def _static_path(raw_path: str) -> str | None:
-        """Map a request path to a static table key, or None for 404.
-
-        Percent-escapes, ``..`` segments, backslashes, and NUL bytes are
-        refused before the table lookup; the query string is ignored for
-        routing. Only exact table keys serve.
-        """
-        if (
-            "%" in raw_path
-            or "\\" in raw_path
-            or "\x00" in raw_path
-        ):
-            return None
-        if any(
-            part in (".", "..") for part in raw_path.split("/")
-        ):
-            return None
-        if ".." in raw_path:
-            return None
-        return raw_path
-
-    def _serve_static(self, path: str) -> None:
-        key = self._static_path(path)
-        if key == "/":
-            key = _INDEX_PATH
-        entry = self.static_files.get(key) if key is not None else None
+    def _serve_stylesheet(self) -> None:
+        entry = self.static_files.get(_STYLESHEET_PATH)
         if entry is None:
             self.send_error(404)
             return
@@ -336,30 +256,6 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._headers(200, content_type, len(data))
             return
         self._send(200, data, content_type)
-
-    def _serve_api(self) -> None:
-        try:
-            view = self.build_view()
-        except (
-            _dashboard.DashboardUnavailable, StoreError, ConfigError,
-        ):
-            self._send(
-                503, _UNAVAILABLE_BODY,
-                "application/json; charset=utf-8",
-            )
-            return
-        except Exception:
-            self.send_error(500)
-            return
-        try:
-            payload = json.dumps(
-                view, separators=(",", ":"),
-                ensure_ascii=False, allow_nan=False,
-            ).encode("utf-8")
-        except (TypeError, ValueError):
-            self.send_error(500)
-            return
-        self._send(200, payload, "application/json; charset=utf-8")
 
     def _serve_status(self, path: str) -> None:
         try:
@@ -377,29 +273,33 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         self._send(code, body, "text/html; charset=utf-8")
 
+    def _route(self) -> None:
+        # A malformed request target (absolute form with an invalid
+        # IPv6 host, such as ``http://[/``) makes urlsplit raise
+        # ValueError. Answer 400 through the normal error path so the
+        # security headers stay on and no traceback is logged.
+        try:
+            path = urlsplit(self.path).path
+        except ValueError:
+            self.send_error(400)
+            return
+        if path == "/" or _status.is_status_path(path):
+            self._serve_status(path)
+            return
+        if path == _STYLESHEET_PATH:
+            self._serve_stylesheet()
+            return
+        self.send_error(404)
+
     def do_HEAD(self) -> None:  # noqa: N802 (stdlib naming)
         if not self._check_host():
             return
-        path = urlsplit(self.path).path
-        if path == _API_PATH:
-            self._serve_api()
-            return
-        if _status.is_status_path(path):
-            self._serve_status(path)
-            return
-        self._serve_static(path)
+        self._route()
 
     def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
         if not self._check_host():
             return
-        path = urlsplit(self.path).path
-        if path == _API_PATH:
-            self._serve_api()
-            return
-        if _status.is_status_path(path):
-            self._serve_status(path)
-            return
-        self._serve_static(path)
+        self._route()
 
     def _read_only(self) -> None:
         self.send_error(405, "read-only")
@@ -412,8 +312,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         raise AttributeError(name)
 
 
-class DashboardServer(ThreadingHTTPServer):
-    """Threaded HTTP server for the dashboard. Threads are daemonic so a
+class StatusServer(ThreadingHTTPServer):
+    """Threaded HTTP server for the status pages. Threads are daemonic so a
     Ctrl-C shutdown never hangs on an open connection."""
 
     daemon_threads = True
@@ -429,17 +329,16 @@ def create_server(
     static_files: dict | None = None,
     web_directory: Path | None = None,
     now: Any = None,
-) -> DashboardServer:
-    """Build (but do not start) the dashboard server.
+) -> StatusServer:
+    """Build (but do not start) the status page server.
 
-    The view is built per request through ``config_loader`` so an unsafe
-    data dir or bad config answers 503 instead of serving stale data;
-    the bind address, port, and Host allow-list stay fixed for the
-    server's life. The transparency pages read the config on each
-    request too; a config failure there renders a 200 page showing the
-    config problem. ``now`` pins the transparency clock (tests only).
-    Raises :class:`StartupError` when the web files are missing, and
-    OSError when the address cannot be bound.
+    The pages read the config on each request through ``config_loader``,
+    so a config failure renders a page showing the config problem
+    instead of serving stale data; the bind address, port, and Host
+    allow-list stay fixed for the server's life. ``now`` pins the
+    transparency clock (tests only). Raises :class:`StartupError` when
+    the web files are missing, and OSError when the address cannot be
+    bound.
     """
     if static_files is None:
         static_files = load_static_files(
@@ -449,11 +348,11 @@ def create_server(
         version = ipaddress.ip_address(bind).version
     except ValueError:
         raise StartupError(
-            f"invalid dashboard bind address {bind!r}"
+            f"invalid status page bind address {bind!r}"
         ) from None
     # Read the config once at startup for the Host allow-list; per-request
-    # loads still govern the view itself. A config failure here is a
-    # startup error, not a 503: ConfigError keeps its key and problem so
+    # loads still govern the pages themselves. A config failure here is a
+    # startup error, not a page: ConfigError keeps its key and problem so
     # the CLI can reuse the config-check error line format.
     try:
         startup_config = config_loader()
@@ -461,11 +360,6 @@ def create_server(
         raise
     except StoreError as exc:
         raise StartupError(str(exc)) from None
-
-    def build_view() -> dict:
-        return _dashboard.build_view(
-            registry=registry, config=config_loader(), env=env
-        )
 
     def build_status(path: str) -> tuple:
         try:
@@ -481,8 +375,8 @@ def create_server(
         )
 
     handler = type(
-        "BoundDashboardHandler",
-        (DashboardHandler,),
+        "BoundStatusHandler",
+        (StatusHandler,),
         {
             "static_files": static_files,
             "bind_host": bind,
@@ -494,17 +388,16 @@ def create_server(
                     for item in startup_config.dashboard.allowed_hosts
                 }
             ),
-            "build_view": staticmethod(build_view),
             "build_status": staticmethod(build_status),
         },
     )
     if version == 6:
-        class DashboardServer6(DashboardServer):
+        class StatusServer6(StatusServer):
             address_family = socket.AF_INET6
 
-        server_cls = DashboardServer6
+        server_cls = StatusServer6
     else:
-        server_cls = DashboardServer
+        server_cls = StatusServer
     return server_cls((bind, port), handler)
 
 
@@ -571,7 +464,7 @@ def serve_command(registry: Any, env: Any, out: Any, err: Any) -> int:
         err.write(_bind_error_line(bind, port, exc) + "\n")
         return 2
     out.write(
-        f"serving the dashboard on http://{display_host(bind)}:{port}/ (read-only)\n"
+        f"serving the status page on http://{display_host(bind)}:{port}/ (read-only)\n"
     )
     try:
         address = ipaddress.ip_address(bind)
