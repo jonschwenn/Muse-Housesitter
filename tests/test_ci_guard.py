@@ -83,8 +83,8 @@ def test_protected_paths_are_caught(path):
         "setup.cfg.bak",
         "docs/GITHUB.md",
         "README.md",
-        "web/index.html",
-        "scripts/dev_dashboard.py",
+        "web/status.css",
+        "scripts/fake_unifi.py",
         # D48 deleted the publisher, the UI capture, and the shared checks
         # outright; their paths are no longer protected.
         "scripts/ui_evidence.py",

@@ -1,4 +1,4 @@
-# housesitter-serve.service — read-only Housesitter dashboard server.
+# housesitter-serve.service — read-only Housesitter status page server.
 #
 # Installed by install/install.sh (rendered from this template: @RUN_AS@
 # and @RUN_AS_HOME@ are replaced with the validated account and home).
@@ -10,10 +10,10 @@
 #
 # Every directive below exists in systemd 247 (Raspberry Pi OS Bullseye).
 # Ports below 1024 will not work here, and that is intended: binding low
-# ports needs extra privilege, which a read-only dashboard must not have.
+# ports needs extra privilege, which a read-only status page must not have.
 
 [Unit]
-Description=Housesitter read-only dashboard server
+Description=Housesitter read-only status page server
 Documentation=https://github.com/jonschwenn/Muse-Housesitter
 After=network.target
 
@@ -38,7 +38,7 @@ AmbientCapabilities=
 # Filesystem: the whole OS tree is read-only except the API and /dev
 # shims below; the home tree is read-only so saved snapshots stay
 # readable but nothing there can change. The UniFi secret directory is
-# hidden entirely: the server never needs secrets (DASHBOARD §5).
+# hidden entirely: the server never needs secrets (TRANSPARENCY.md).
 ProtectSystem=strict
 ProtectHome=read-only
 InaccessiblePaths=-@RUN_AS_HOME@/.config/housesitter/secrets

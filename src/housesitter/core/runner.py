@@ -895,8 +895,8 @@ def prepare_output(
     Sanitise the label and declared untrusted fields, combine handler and
     context warnings, then apply the identifier policy, drop undeclared
     keys, and check declared types in data, source, and compact data.
-    Shared by ``run_command`` and the dashboard server, so saved snapshots
-    shown on the dashboard pass exactly the checks ``invoke`` applies.
+    Shared by ``run_command`` and the status page, so saved snapshots
+    shown on the status page pass exactly the checks ``invoke`` applies.
 
     Raises :class:`_FieldMismatch` (carrying the field path) on a type or
     projection mismatch, and :class:`ValueError` when the collected-at

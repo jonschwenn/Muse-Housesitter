@@ -78,12 +78,16 @@ def build_parser() -> argparse.ArgumentParser:
     install.add_argument("--exec", dest="exec_path", default=None)
     install.add_argument("--commands-dir", default=None)
     install.add_argument("--dry-run", action="store_true")
+    install.add_argument(
+        "--no-restart-hint", action="store_true",
+        help="Omit the musegadget restart lines; the caller prints them.",
+    )
 
     sub.add_parser("config-check", help="Validate the config file and exit.")
 
     # No flags: bind, port, and hosts come from housesitter.dashboard in
     # config. Not a Muse command: no drop-in is generated for it.
-    sub.add_parser("serve", help="Serve the read-only dashboard.")
+    sub.add_parser("serve", help="Serve the read-only status page.")
     return parser
 
 
@@ -325,6 +329,12 @@ def _real_stdin_buffer() -> object:
         return None
 
 
+# Drop-ins for retired commands, removed on install and upgrade.
+# Anything else unknown is left in place with a stale warning: only
+# these fixed names are ever deleted.
+RETIRED_DROPINS = ("housesitter.note.json",)
+
+
 def cmd_install_commands(
     registry: object,
     args: argparse.Namespace,
@@ -401,11 +411,13 @@ def cmd_install_commands(
             present = set(os.listdir(dest)) if os.path.isdir(dest) else set()
         except OSError:
             present = set()
+        retired = sorted(set(RETIRED_DROPINS) & present)
         stale = sorted(
             name
             for name in present
             if name.startswith("housesitter.") and name.endswith(".json")
             and name not in files
+            and name not in RETIRED_DROPINS
         )
         if not args.dry_run:
             for name in names:
@@ -419,22 +431,43 @@ def cmd_install_commands(
                     return 1, _error_line(
                         "config_invalid", f"could not install {name}"
                     )
+            # A retired drop-in is removed by name only, never followed:
+            # ``rm -f`` deletes a symlink itself, and refuses a directory
+            # without ``-r``, so a planted directory fails loudly below
+            # instead of deleting anything.
+            for name in retired:
+                argv = ["sudo", "rm", "-f", "--", os.path.join(dest, name)]
+                try:
+                    _run_child(run, argv)
+                except Exception:
+                    return 1, _error_line(
+                        "config_invalid",
+                        f"could not remove retired drop-in {name}",
+                    )
+            _note()
+            for name in names:
+                out.write(f"installed {name}\n")  # type: ignore[attr-defined]
+            for name in retired:
+                out.write(f"removed retired drop-in {name}\n")  # type: ignore[attr-defined]
         else:
             _note()
             for name in names:
                 out.write(f"would install {name} -> {dest}/{name}\n")  # type: ignore[attr-defined]
+            for name in retired:
+                out.write(f"would remove retired drop-in {name}\n")  # type: ignore[attr-defined]
         _note()
         for name in stale:
             out.write(  # type: ignore[attr-defined]
                 f"warning: stale drop-in file {name} is not generated; "
                 "left in place\n"
             )
-        _note()
-        out.write("restart with: sudo systemctl restart musegadget\n")  # type: ignore[attr-defined]
-        out.write(  # type: ignore[attr-defined]
-            "warning: restarting musegadget stops any command "
-            "Muse is running right now\n"
-        )
+        if not args.no_restart_hint:
+            _note()
+            out.write("restart with: sudo systemctl restart musegadget\n")  # type: ignore[attr-defined]
+            out.write(  # type: ignore[attr-defined]
+                "warning: restarting musegadget stops any command "
+                "Muse is running right now\n"
+            )
         return 0, None
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
@@ -466,8 +499,8 @@ def main(
         parser.print_help(out)
         return 0
 
-    # serve is not a Muse command: a long-running read-only dashboard
-    # server that logs to the real stderr. It runs exactly as on main,
+    # serve is not a Muse command: a long-running read-only status
+    # page server that logs to the real stderr. It runs exactly as on main,
     # before the guard starts: no guard, no SIGINT override, no
     # watchdog, no seal, no hard exit -- sys streams and fds 1/2 stay
     # untouched and serve_command's code returns normally. The

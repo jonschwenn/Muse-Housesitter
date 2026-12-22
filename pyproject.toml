@@ -17,10 +17,6 @@ dependencies = []
 # setuptools and wheel let the packaging test build the wheel offline
 # (--no-build-isolation), so the default test run needs no network.
 dev = ["pytest==8.4.2", "ruff==0.17.4", "setuptools==80.9.0", "wheel==0.45.1"]
-# Browser tooling for the local dashboard browser test only
-# (tests/test_dashboard_browser.py). Never a runtime dependency
-# (AGENTS.md rule 4): nothing under src/ may import it.
-ui = ["playwright==1.60.0"]
 # Dev-only local speed-up for `pytest -n auto`. Never a runtime dependency
 # (AGENTS.md rule 4): CI installs only .[dev] and keeps plugin autoload disabled (D16).
 parallel = ["pytest-xdist==3.8.0"]
@@ -42,7 +38,7 @@ packages = [
 ]
 
 [tool.setuptools.package-data]
-"housesitter.web" = ["*.html", "*.css", "*.js", "*.svg", "*.png", "*.ico"]
+"housesitter.web" = ["status.css"]
 "housesitter.modules.unifi_wifi" = ["SKILL.md"]
 
 [tool.pytest.ini_options]

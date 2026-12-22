@@ -230,8 +230,6 @@ class TestList:
             "housesitter.doctor\tcore\tCheck Housesitter's own setup: config "
             "file, secret files, data directory, installed drop-in files, "
             "and the account's sudo group",
-            "housesitter.note\tcore\tSave Muse's written analysis for the "
-            "dashboard to show",
         ]
 
     def test_json(self, tmp_path):
@@ -301,7 +299,6 @@ class TestDropins:
             "housesitter.demo_sensor.probe.json",
             "housesitter.describe.json",
             "housesitter.doctor.json",
-            "housesitter.note.json",
         ]
         assert files["housesitter.demo_sensor.probe.json"]["exec"] == [
             self.EXEC, "invoke", "housesitter.demo_sensor.probe",
@@ -318,7 +315,6 @@ class TestDropins:
             "housesitter.demo_sensor.probe.json",
             "housesitter.describe.json",
             "housesitter.doctor.json",
-            "housesitter.note.json",
         ]
         for name in names:
             path = target / name
@@ -352,8 +348,6 @@ class TestInstallCommands:
             "housesitter.describe.json",
             f"would install housesitter.doctor.json -> {dest}/"
             "housesitter.doctor.json",
-            f"would install housesitter.note.json -> {dest}/"
-            "housesitter.note.json",
             "warning: stale drop-in file housesitter.stale.json is not "
             "generated; left in place",
             "restart with: sudo systemctl restart musegadget",
@@ -375,7 +369,7 @@ class TestInstallCommands:
             install_runner=fake_runner,
         )
         assert code == 0
-        assert len(calls) == 4
+        assert len(calls) == 3
         for argv in calls:
             assert argv[:8] == [
                 "sudo", "install", "-o", "root", "-g", "root", "-m", "644",
@@ -402,7 +396,7 @@ class TestInstallCommands:
             "sudo", "install", "-d", "-o", "root", "-g", "root",
             "-m", "755", str(dest),
         ]
-        assert len(calls) == 5  # the mkdir plus one install per file
+        assert len(calls) == 4  # the mkdir plus one install per file
         for argv in calls[1:]:
             assert argv[:8] == [
                 "sudo", "install", "-o", "root", "-g", "root", "-m", "644",
@@ -423,7 +417,7 @@ class TestInstallCommands:
             install_runner=fake_runner,
         )
         assert code == 0
-        assert len(calls) == 4
+        assert len(calls) == 3
         assert all("-d" not in argv for argv in calls)
 
     def test_dry_run_missing_dest(self, tmp_path):
@@ -580,7 +574,7 @@ class TestInstallCommands:
             commands_dir=str(dest),
         )
         assert code == 0
-        assert len(calls) == 4
+        assert len(calls) == 3
         assert calls[0][9] == str(dest / "housesitter.demo_sensor.probe.json")
 
     def test_explicit_commands_dir_wins(self, tmp_path):
@@ -601,8 +595,154 @@ class TestInstallCommands:
             commands_dir=str(injected),
         )
         assert code == 0
-        assert len(calls) == 4
+        assert len(calls) == 3
         assert calls[0][9] == str(explicit / "housesitter.demo_sensor.probe.json")
+
+
+class TestRetiredDropins:
+    EXEC = "/opt/housesitter/bin/housesitter"
+
+    def test_removed_on_install(self, tmp_path):
+        dest = tmp_path / "commands.d"
+        dest.mkdir()
+        (dest / "housesitter.note.json").write_text("{}\n")
+        (dest / "housesitter.stale.json").write_text("{}\n")
+        calls = []
+
+        def fake_runner(argv, check=False, **kwargs):
+            calls.append(argv)
+
+        code, out, err = run_cli(
+            ["install-commands", "--exec", self.EXEC,
+             "--commands-dir", str(dest)],
+            tmp_path,
+            install_runner=fake_runner,
+        )
+        assert code == 0
+        assert err == ""
+        assert calls[-1] == [
+            "sudo", "rm", "-f", "--",
+            str(dest / "housesitter.note.json"),
+        ]
+        assert out.splitlines() == [
+            "installed housesitter.demo_sensor.probe.json",
+            "installed housesitter.describe.json",
+            "installed housesitter.doctor.json",
+            "removed retired drop-in housesitter.note.json",
+            "warning: stale drop-in file housesitter.stale.json is not "
+            "generated; left in place",
+            "restart with: sudo systemctl restart musegadget",
+            "warning: restarting musegadget stops any command Muse is "
+            "running right now",
+        ]
+
+    def test_dry_run_announces_removal_and_changes_nothing(self, tmp_path):
+        dest = tmp_path / "commands.d"
+        dest.mkdir()
+        (dest / "housesitter.note.json").write_text("{}\n")
+        calls = []
+
+        def fake_runner(argv, check=False, **kwargs):
+            calls.append(argv)
+
+        code, out, err = run_cli(
+            ["install-commands", "--dry-run", "--exec", self.EXEC,
+             "--commands-dir", str(dest)],
+            tmp_path,
+            install_runner=fake_runner,
+        )
+        assert code == 0
+        assert err == ""
+        assert calls == []
+        assert "would remove retired drop-in housesitter.note.json" in out.splitlines()
+        assert "housesitter.note.json is not generated" not in out
+        assert (dest / "housesitter.note.json").is_file()
+
+    def test_removal_failure_is_config_invalid_naming_the_file(self, tmp_path):
+        dest = tmp_path / "commands.d"
+        dest.mkdir()
+        (dest / "housesitter.note.json").write_text("{}\n")
+
+        def boom(argv, check=False, **kwargs):
+            if argv[1] == "rm":
+                raise subprocess_mod.CalledProcessError(1, argv)
+
+        code, out, err = run_cli(
+            ["install-commands", "--exec", self.EXEC,
+             "--commands-dir", str(dest)],
+            tmp_path,
+            install_runner=boom,
+        )
+        assert code == 1
+        assert out == ""
+        assert "config_invalid" in err
+        assert "could not remove retired drop-in housesitter.note.json" in err
+
+    def test_symlink_removed_without_following(self, tmp_path):
+        dest = tmp_path / "commands.d"
+        dest.mkdir()
+        target = tmp_path / "target.json"
+        target.write_text("{}\n")
+        os.symlink(target, dest / "housesitter.note.json")
+        calls = []
+
+        def runner(argv, check=False, **kwargs):
+            calls.append(argv)
+            if argv[1] == "rm":
+                # The real rm, minus sudo: the dest is ours to change.
+                subprocess_mod.run(argv[1:], check=True)
+
+        code, out, err = run_cli(
+            ["install-commands", "--exec", self.EXEC,
+             "--commands-dir", str(dest)],
+            tmp_path,
+            install_runner=runner,
+        )
+        assert code == 0
+        assert err == ""
+        assert "removed retired drop-in housesitter.note.json" in out.splitlines()
+        assert not os.path.lexists(dest / "housesitter.note.json")
+        assert target.read_text() == "{}\n"
+
+    def test_no_restart_hint_suppresses_restart_lines(self, tmp_path):
+        dest = tmp_path / "commands.d"
+        dest.mkdir()
+        calls = []
+
+        def fake_runner(argv, check=False, **kwargs):
+            calls.append(argv)
+
+        code, out, err = run_cli(
+            ["install-commands", "--exec", self.EXEC,
+             "--commands-dir", str(dest), "--no-restart-hint"],
+            tmp_path,
+            install_runner=fake_runner,
+        )
+        assert code == 0
+        assert err == ""
+        assert out.splitlines() == [
+            "installed housesitter.demo_sensor.probe.json",
+            "installed housesitter.describe.json",
+            "installed housesitter.doctor.json",
+        ]
+
+    def test_absent_retired_file_says_nothing(self, tmp_path):
+        dest = tmp_path / "commands.d"
+        dest.mkdir()
+        calls = []
+
+        def fake_runner(argv, check=False, **kwargs):
+            calls.append(argv)
+
+        code, out, err = run_cli(
+            ["install-commands", "--exec", self.EXEC,
+             "--commands-dir", str(dest)],
+            tmp_path,
+            install_runner=fake_runner,
+        )
+        assert code == 0
+        assert "retired" not in out
+        assert all(argv[1] != "rm" for argv in calls)
 
 
 class TestConfigCheck:

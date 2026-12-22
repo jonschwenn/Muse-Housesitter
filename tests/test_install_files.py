@@ -1,4 +1,4 @@
-"""Tests for the install kit: example config and dashboard unit properties.
+"""Tests for the install kit: example config and serve unit properties.
 
 The example config must load and pass ``config-check``. That check builds
 a ``TlsConfig`` from the example fingerprint pin, which is what covers the
@@ -8,7 +8,7 @@ needs no visibility test either: the local hygiene suite
 (``tests/test_hygiene.py``) and CI's trusted scan read the whole tree, not
 a file listing.
 
-The dashboard unit template is tested through the properties that matter
+The serve unit template is tested through the properties that matter
 (D25/D27), parsed from the rendered unit rather than matched line by
 line: the unprivileged run-as user, only the read-only server as a
 long-running process, the sandboxing that enforces read-only and no new
@@ -120,8 +120,8 @@ def test_unit_runs_as_the_intended_unprivileged_user():
         assert "Group" not in service or service["Group"] not in ("root", "0")
 
 
-def test_unit_runs_only_the_dashboard_server():
-    # The read-only dashboard server is the only long-running process:
+def test_unit_runs_only_the_status_server():
+    # The read-only status page server is the only long-running process:
     # exactly one entry point, a simple (long-running) service that
     # restarts only on crash, with nothing else run before or around it.
     _, service, triples = rendered_unit()
@@ -241,7 +241,7 @@ def test_rendered_unit_passes_systemd_analyze_verify(tmp_path):
     rendered, _, _ = rendered_unit()
     # The installed entry point does not exist on test machines, so point
     # the copy at this interpreter for the syntax check. The real path is
-    # pinned by test_unit_runs_only_the_dashboard_server.
+    # pinned by test_unit_runs_only_the_status_server.
     stubbed = re.sub(
         r"^ExecStart=\S+",
         "ExecStart=" + sys.executable,

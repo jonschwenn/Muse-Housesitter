@@ -1,7 +1,7 @@
-"""Pin the read-only dashboard server (docs/DASHBOARD.md §5).
+"""Pin the read-only status page server (docs/TRANSPARENCY.md).
 
 Starts the REAL server (``core/serve.py`` on port 0, in a thread) over
-stores seeded with real runner snapshots (``tests/dashboard_seed.py``).
+stores seeded with real runner snapshots (``tests/seed.py``).
 All data is invented; ``tests/test_hygiene.py`` must stay green.
 """
 
@@ -24,10 +24,10 @@ from pathlib import Path
 
 import pytest
 
-import dashboard_seed as seed
+import seed
 from housesitter.core import serve as serve_mod
+from housesitter.core import status as status_mod
 from housesitter.core.cli import main as cli_main
-from housesitter.core.dashboard import clear_cache
 from housesitter.core.registry import Registry
 from housesitter.modules.unifi_wifi import UniFiWifi
 
@@ -36,12 +36,10 @@ from .helpers import expect_failure, fail_on_proc_error, require_test_tool
 START = datetime(2026, 11, 1, 12, 0, 0, tzinfo=timezone.utc)
 ROOT = Path(__file__).resolve().parent.parent.parent
 
-
-@pytest.fixture(autouse=True)
-def _fresh_cache():
-    clear_cache()
-    yield
-    clear_cache()
+STRICT_CSP = (
+    "default-src 'none'; style-src 'self'; base-uri 'none'; "
+    "form-action 'none'; frame-ancestors 'none'"
+)
 
 
 # Module-scoped: no test using `live` mutates the seeded snapshots or the
@@ -55,23 +53,19 @@ def seeded_home(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def web_tree(tmp_path_factory):
-    root = tmp_path_factory.mktemp("web-tree")
-    (root / "index.html").write_text("<p>hello</p>", encoding="utf-8")
-    (root / "app.js").write_text("console.log(1)", encoding="utf-8")
-    (root / ".secret").write_text("nope", encoding="utf-8")
-    (root / "DESIGN.md").write_text("design notes", encoding="utf-8")
-    sub = root / "sub"
-    sub.mkdir()
-    (sub / "page.html").write_text("nested", encoding="utf-8")
-    return root
+def saved_id(seeded_home):
+    names = sorted(
+        (seeded_home / ".local" / "share" / "housesitter" / "unifi_wifi").glob(
+            "snapshot_*.json"
+        )
+    )
+    assert names
+    return names[0].stem
 
 
 @pytest.fixture(scope="module")
-def live(seeded_home, web_tree):
-    server, thread, url = seed.start_server(
-        seeded_home, web_directory=web_tree
-    )
+def live(seeded_home):
+    server, thread, url = seed.start_server(seeded_home)
     yield url
     seed.stop_server(server)
 
@@ -129,33 +123,108 @@ def duplicate_host_request(url):
         sock.close()
 
 
-# -- static files ------------------------------------------------------------
+# -- routes ---------------------------------------------------------------------
 
 
-class TestStaticFiles:
-    def test_root_serves_index(self, live):
-        status, headers, body = fetch(live + "/")
+class TestRoutes:
+    def test_root_and_status_serve_the_same_overview(self, live):
+        root_status, root_headers, root_body = fetch(live + "/")
+        alias_status, alias_headers, alias_body = fetch(live + "/status")
+        assert root_status == alias_status == 200
+        # The live server uses the real clock, so the "Built ..." line
+        # may tick between the two requests; the rest must be identical.
+        def scrubbed(body):
+            return b"\n".join(
+                line for line in body.split(b"\n") if b"Built " not in line
+            )
+        assert scrubbed(root_body) == scrubbed(alias_body)
+        assert b"Housesitter status" in root_body
+        assert root_headers["Content-Type"] == "text/html; charset=utf-8"
+        assert alias_headers["Content-Type"] == "text/html; charset=utf-8"
+
+    def test_query_string_ignored_for_routing(self, live):
+        status, _, body = fetch(live + "/status?x=1&y=2")
         assert status == 200
-        assert b"hello" in body
-        assert headers["Content-Type"] == "text/html; charset=utf-8"
+        assert b"Housesitter status" in body
 
-    def test_js_content_type(self, live):
-        status, headers, body = fetch(live + "/app.js")
+    def test_stylesheet_served(self, live):
+        status, headers, body = fetch(live + "/status.css")
         assert status == 200
-        assert headers["Content-Type"] == "text/javascript; charset=utf-8"
+        assert headers["Content-Type"] == "text/css; charset=utf-8"
+        assert b"prefers-color-scheme" in body
 
     @pytest.mark.parametrize("path", [
-        "/nope.html", "/sub/", "/sub/page.html", "/.secret",
-        "/%2esecret", "/DESIGN.md", "/..%2fsecret", "/%2e%2e/",
-        "/web/../pyproject.toml", "/index.html/../app.js",
+        "/index.html", "/eink.html", "/eink.css", "/dashboard.css",
+        "/dashboard.js", "/format.js", "/api/dashboard",
+        "/api/dashboard?fixture=typical", "/nope", "/sub/page.html",
     ])
-    def test_unknown_hidden_and_traversal_are_404(self, live, path):
-        status, _, _ = fetch(live + path)
+    def test_retired_and_unknown_paths_are_404(self, live, path):
+        status, headers, body = fetch(live + path)
         assert status == 404
+        assert body == b"not found"
+        assert headers["Content-Security-Policy"] == STRICT_CSP
 
-    def test_backslash_is_404(self, live):
-        assert raw_request(live + "/app.js", "GET")[0] == 200
-        assert raw_request(live + "/..\\app.js", "GET")[0] == 404
+
+class TestStylesheetLoading:
+    def test_only_status_css_loads(self, tmp_path):
+        (tmp_path / "status.css").write_text("p{color:red}", encoding="utf-8")
+        (tmp_path / "index.html").write_text("<p>decoy</p>", encoding="utf-8")
+        (tmp_path / "app.js").write_text("console.log(1)", encoding="utf-8")
+        table = serve_mod.load_static_files(tmp_path)
+        assert sorted(table) == ["/status.css"]
+
+    def test_missing_stylesheet_is_a_startup_error(self, tmp_path):
+        (tmp_path / "index.html").write_text("<p>decoy</p>", encoding="utf-8")
+        with pytest.raises(serve_mod.StartupError):
+            serve_mod.load_static_files(tmp_path)
+
+    def test_symlinked_stylesheet_is_refused(self, tmp_path):
+        real = tmp_path / "real.css"
+        real.write_text("p{color:red}", encoding="utf-8")
+        (tmp_path / "status.css").symlink_to(real)
+        with pytest.raises(serve_mod.StartupError):
+            serve_mod.load_static_files(tmp_path)
+
+    def test_stylesheet_directory_is_refused(self, tmp_path):
+        (tmp_path / "status.css").mkdir()
+        with pytest.raises(serve_mod.StartupError):
+            serve_mod.load_static_files(tmp_path)
+
+
+# -- detail routing (page behaviour lives in test_status.py) ---------------------
+
+
+class TestDetailRouting:
+    def test_valid_detail_is_200(self, live, saved_id):
+        status, headers, body = fetch(live + f"/status/unifi_wifi/{saved_id}")
+        assert status == 200
+        assert headers["Content-Type"] == "text/html; charset=utf-8"
+        assert b"Saved result" in body
+
+    def test_unknown_module_is_fixed_404(self, live):
+        status, headers, body = fetch(
+            live + "/status/nope_mod/snapshot_20200101T000000Z_0000"
+        )
+        assert status == 404
+        assert headers["Content-Security-Policy"] == STRICT_CSP
+
+    def test_pruned_result_is_fixed_404(self, live):
+        status, _, body = fetch(
+            live + "/status/unifi_wifi/snapshot_20200101T000000Z_0000"
+        )
+        assert status == 404
+        assert b"There is no saved result at this address." in body
+
+    @pytest.mark.parametrize("path", [
+        "/status/", "/status//", "/status/unifi_wifi/",
+        "/status/unifi_wifi/..", "/status/../status.css",
+        "/status/%2e%2e/x", "/status/%00",
+    ])
+    def test_traversal_and_misshapen_detail_are_404(self, live, path):
+        status, headers, _ = raw_request(live + path, "GET")
+        assert status == 404
+        lowered = {key.lower(): value for key, value in headers.items()}
+        assert lowered.get("content-security-policy") == STRICT_CSP
 
 
 # -- methods and HEAD ----------------------------------------------------------
@@ -166,22 +235,25 @@ class TestMethods:
         "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "TRACE", "PROPFIND",
     ])
     def test_only_get_and_head(self, live, method):
-        assert fetch(live + "/api/dashboard", method=method)[0] == 405
+        assert fetch(live + "/status", method=method)[0] == 405
         assert fetch(live + "/", method=method)[0] == 405
+        assert fetch(live + "/status.css", method=method)[0] == 405
 
     def test_head_matches_get_headers_with_no_body(self, live):
-        get_status, get_headers, get_body = fetch(live + "/api/dashboard")
+        get_status, get_headers, get_body = fetch(live + "/")
         head_status, head_headers, head_body = fetch(
-            live + "/api/dashboard", method="HEAD"
+            live + "/", method="HEAD"
         )
         assert get_status == head_status == 200
         assert head_body == b""
         assert head_headers["Content-Length"] == get_headers["Content-Length"]
         assert int(head_headers["Content-Length"]) == len(get_body) > 0
 
-    def test_head_static(self, live):
-        get_status, get_headers, get_body = fetch(live + "/")
-        head_status, head_headers, head_body = fetch(live + "/", method="HEAD")
+    def test_head_stylesheet(self, live):
+        get_status, get_headers, get_body = fetch(live + "/status.css")
+        head_status, head_headers, head_body = fetch(
+            live + "/status.css", method="HEAD"
+        )
         assert get_status == head_status == 200
         assert head_body == b""
         assert head_headers["Content-Length"] == get_headers["Content-Length"]
@@ -195,7 +267,7 @@ class TestHostCheck:
         "evil.example", "evil.example:8080", "127.0.0.1.evil.example",
     ])
     def test_foreign_host_is_421(self, live, host):
-        assert raw_request(live + "/api/dashboard", "GET", host)[0] == 421
+        assert raw_request(live + "/status", "GET", host)[0] == 421
         assert raw_request(live + "/", "GET", host)[0] == 421
 
     def test_missing_and_duplicate_host_are_421(self, live):
@@ -218,86 +290,29 @@ class TestHostCheck:
         assert status == 200
 
 
-# -- API ------------------------------------------------------------------------
-
-
-class TestApi:
-    def test_dashboard_answers_saved_data(self, live):
-        from test_dashboard_contract import check_view
-
-        status, headers, body = fetch(live + "/api/dashboard")
-        assert status == 200
-        assert headers["Content-Type"] == "application/json; charset=utf-8"
-        # Real controller counts can disagree with the client list
-        # (DASHBOARD.md §4.4), so the realism cross-check is off here.
-        check_view(json.loads(body), realistic=False)
-
-    def test_query_string_ignored_for_routing(self, live):
-        from test_dashboard_contract import check_view
-
-        status, _, body = fetch(live + "/api/dashboard?fixture=typical")
-        assert status == 200
-        check_view(json.loads(body), realistic=False)
-
-    def test_unavailable_store_is_503_json(self, tmp_path, web_tree):
-        seed.write_test_config(tmp_path, server_port=1)
-        root = tmp_path / ".local" / "share" / "housesitter"
-        root.mkdir(parents=True)
-        target = tmp_path / "elsewhere"
-        target.mkdir()
-        root.rename(tmp_path / ".local" / "share" / "housesitter-real")
-        os.symlink(target, root)
-        try:
-            server, _, url = seed.start_server(
-                tmp_path, web_directory=web_tree
-            )
-            try:
-                status, headers, body = fetch(url + "/api/dashboard")
-            finally:
-                seed.stop_server(server)
-        finally:
-            os.unlink(root)
-        assert status == 503
-        assert json.loads(body) == {"error": "dashboard data unavailable"}
-        assert headers["Cache-Control"] == "no-store"
-
-    def test_missing_data_dir_serves_never_without_creating(self, tmp_path):
-        seed.write_test_config(tmp_path, server_port=1)
-        server, _, url = seed.start_server(tmp_path)
-        try:
-            status, _, body = fetch(url + "/api/dashboard")
-        finally:
-            seed.stop_server(server)
-        assert status == 200
-        assert json.loads(body)["unifi_wifi"] is None
-        assert not (tmp_path / ".local").exists()
-
-
 # -- headers on every response ----------------------------------------------------
 
 
 class TestSecurityHeaders:
-    @pytest.mark.parametrize("path", ["/", "/nope.html", "/api/dashboard"])
+    def test_server_csp_is_the_strict_status_policy(self):
+        assert serve_mod.CSP == status_mod.STATUS_CSP == STRICT_CSP
+
+    @pytest.mark.parametrize("path", ["/", "/status", "/status.css", "/nope.html"])
     def test_headers_present_on_success_and_404(self, live, path):
         _, headers, _ = fetch(live + path)
         assert headers["Cache-Control"] == "no-store"
         assert headers["X-Content-Type-Options"] == "nosniff"
-        assert "script-src 'self'" in headers["Content-Security-Policy"]
+        assert headers["Content-Security-Policy"] == STRICT_CSP
         assert headers["Referrer-Policy"] == "no-referrer"
 
     def test_headers_present_on_405_and_421(self, live):
         _, headers_405, _ = fetch(live + "/", method="POST")
         assert headers_405["Cache-Control"] == "no-store"
-        assert "Content-Security-Policy" in headers_405
+        assert headers_405["Content-Security-Policy"] == STRICT_CSP
         _, headers_421, _ = raw_request(live + "/", "GET", "evil.example")
         lowered = {key.lower(): value for key, value in headers_421.items()}
         assert lowered.get("cache-control") == "no-store"
-        assert "content-security-policy" in lowered
-
-    def test_csp_matches_dev_server(self):
-        from test_dashboard_contract import dev_dashboard
-
-        assert serve_mod.CSP == dev_dashboard.CSP
+        assert lowered.get("content-security-policy") == STRICT_CSP
 
     def test_error_bodies_echo_nothing(self, live):
         marker = "MARKER-never-echo-12345"
@@ -309,6 +324,28 @@ class TestSecurityHeaders:
         assert status == 405
         assert body == b"method not allowed"
 
+    def test_500_carries_security_headers(self, seeded_home, monkeypatch):
+        # A failing page build answers 500 through the same error path
+        # as every other error: same fixed body, same headers.
+        server, _, url = seed.start_server(seeded_home)
+        try:
+            def boom(path):
+                raise RuntimeError("page build failed")
+
+            monkeypatch.setattr(
+                server.RequestHandlerClass, "build_status",
+                staticmethod(boom),
+            )
+            status, headers, body = fetch(url + "/")
+        finally:
+            seed.stop_server(server)
+        assert status == 500
+        assert body == b"internal error"
+        assert headers["Cache-Control"] == "no-store"
+        assert headers["X-Content-Type-Options"] == "nosniff"
+        assert headers["Content-Security-Policy"] == STRICT_CSP
+        assert headers["Referrer-Policy"] == "no-referrer"
+
 
 # -- read-only guarantee ------------------------------------------------------------
 
@@ -316,7 +353,7 @@ class TestSecurityHeaders:
 class TestReadOnly:
     def test_request_sweep_writes_nothing(self, tmp_path):
         home = tmp_path
-        seed.seed_snapshots(home, count=2, start=START)
+        ids = seed.seed_snapshots(home, count=2, start=START)
 
         def snapshot_tree() -> dict:
             found = {}
@@ -334,10 +371,12 @@ class TestReadOnly:
         before = snapshot_tree()
         server, _, url = seed.start_server(home)
         try:
-            for path in ["/", "/app.js", "/api/dashboard",
-                         "/api/dashboard?fixture=x", "/nope"]:
+            for path in ["/", "/status", "/status.css",
+                         f"/status/unifi_wifi/{ids[0]}",
+                         "/status/unifi_wifi/snapshot_20200101T000000Z_0000",
+                         "/index.html", "/api/dashboard", "/nope"]:
                 fetch(url + path)
-            fetch(url + "/api/dashboard", method="HEAD")
+            fetch(url + "/", method="HEAD")
             fetch(url + "/", method="POST")
             raw_request(url + "/", "GET", "evil.example")
         finally:
@@ -345,7 +384,7 @@ class TestReadOnly:
         assert snapshot_tree() == before
 
     def test_source_imports_nothing_that_touches_network(self):
-        for name in ("serve", "dashboard", "status", "activity"):
+        for name in ("serve", "status", "activity"):
             path = ROOT / "src" / "housesitter" / "core" / f"{name}.py"
             tree = ast.parse(path.read_text(encoding="utf-8"))
             imported: set = set()
@@ -438,7 +477,7 @@ class TestStartup:
         )
         calls: list = []
         monkeypatch.setattr(
-            serve_mod.DashboardServer, "serve_forever",
+            serve_mod.StatusServer, "serve_forever",
             lambda self, **kwargs: calls.append(kwargs),
         )
         out, err = io.StringIO(), io.StringIO()
@@ -449,7 +488,7 @@ class TestStartup:
         )
         assert code == 0
         assert out.getvalue().splitlines() == [
-            "serving the dashboard on http://127.0.0.1:8080/ (read-only)"
+            "serving the status page on http://127.0.0.1:8080/ (read-only)"
         ]
         assert calls
 
@@ -459,7 +498,7 @@ class TestStartup:
             dashboard={"bind": "0.0.0.0", "port": 8080},
         )
         monkeypatch.setattr(
-            serve_mod.DashboardServer, "serve_forever", lambda self, **kw: None
+            serve_mod.StatusServer, "serve_forever", lambda self, **kw: None
         )
         out, err = io.StringIO(), io.StringIO()
         code = cli_main(
@@ -470,7 +509,7 @@ class TestStartup:
         assert code == 0
         lines = out.getvalue().splitlines()
         assert lines[0] == (
-            "serving the dashboard on http://0.0.0.0:8080/ (read-only)"
+            "serving the status page on http://0.0.0.0:8080/ (read-only)"
         )
         assert "MACs" in lines[1]
 
@@ -612,8 +651,7 @@ class TestBuiltWheelPrerequisites:
 
 
 class TestPackaging:
-    EXPECTED_WEB = ("index.html", "eink.html", "dashboard.js", "format.js",
-                    "dashboard.css", "eink.css", "status.css")
+    EXPECTED_WEB = ("status.css",)
 
     def test_wheel_ships_web_files(self, built_wheel):
         import zipfile
@@ -701,9 +739,21 @@ def _raw_bytes(url: str, payload: bytes) -> bytes:
 
 
 @pytest.mark.parametrize(
-    "payload", [b"GET GIBBERISH\r\n\r\n", b"GET / HTTP/9.9\r\n\r\n", b"GET /\r\n\r\n"]
+    "payload", [
+        b"GET GIBBERISH\r\n\r\n",
+        b"GET / HTTP/9.9\r\n\r\n",
+        b"GET /\r\n\r\n",
+        # A request target urlsplit cannot parse (invalid IPv6 in
+        # absolute form) must still get a headed error, not a dropped
+        # connection with a traceback on stderr.
+        b"GET http://[/ HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+        b"Connection: close\r\n\r\n",
+        b"HEAD http://[/ HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+        b"Connection: close\r\n\r\n",
+    ]
 )
-def test_malformed_requests_still_carry_security_headers(live, payload):
+def test_malformed_requests_still_carry_security_headers(live, payload, capfd):
+    capfd.readouterr()
     reply = _raw_bytes(live, payload)
     head = reply.split(b"\r\n\r\n", 1)[0].decode("latin-1")
     assert head.startswith("HTTP/1."), reply[:80]
@@ -711,6 +761,20 @@ def test_malformed_requests_still_carry_security_headers(live, payload):
     assert "X-Content-Type-Options: nosniff" in head
     assert "Content-Security-Policy: " + serve_mod.CSP in head
     assert "Content-Type: text/plain" in head
+    assert "Traceback" not in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_malformed_request_target_is_400(live, method):
+    reply = _raw_bytes(
+        live,
+        f"{method} http://[/ HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+        "Connection: close\r\n\r\n".encode("latin-1"),
+    )
+    head, _, body = reply.partition(b"\r\n\r\n")
+    status_line = head.decode("latin-1").split("\r\n")[0]
+    assert status_line.split(" ")[1] == "400", reply[:80]
+    assert body == (b"" if method == "HEAD" else b"bad request")
 
 
 @pytest.mark.parametrize(

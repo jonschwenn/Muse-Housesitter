@@ -110,8 +110,9 @@ def _check_retention(value: Any, key: str) -> int:
     return value
 
 
-# Dashboard server settings (docs/DASHBOARD.md §5). All optional; the
-# defaults bind the read-only server to loopback only.
+# Status page server settings (docs/TRANSPARENCY.md). All optional; the
+# defaults bind the read-only server to loopback only. The config
+# section keeps its ``housesitter.dashboard`` name so old configs work.
 _DASHBOARD_KEYS = frozenset(
     {"bind", "port", "allowed_hosts", "house_label", "stale_after_hours"}
 )
@@ -131,7 +132,7 @@ _MAX_HOUSE_LABEL_LEN = 64
 @dataclass(frozen=True)
 class DashboardConfig:
     """The ``housesitter.dashboard`` section: bind, port, Host allow-list,
-    the owner-chosen house label shown on the dashboard, and the stale-data
+    the owner-chosen house label shown on the status page, and the stale-data
     threshold in hours (None turns that check off)."""
 
     bind: str = "127.0.0.1"
@@ -148,8 +149,8 @@ class DashboardConfig:
 
 def _validate_dashboard(section: Any, key: str = "housesitter.dashboard",
                         ) -> DashboardConfig:
-    """Check the dashboard section, applying defaults. Errors name the key
-    and the rule, never the offending value."""
+    """Check the ``housesitter.dashboard`` section, applying defaults.
+    Errors name the key and the rule, never the offending value."""
     if section is None:
         return DashboardConfig()
     if not isinstance(section, dict):

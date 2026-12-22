@@ -2078,8 +2078,6 @@ class TestProductionSubcommandMatrix:
             "Check Housesitter's own setup: config file, secret files, "
             "data directory, installed drop-in files, and the account's "
             "sudo group\n"
-            "housesitter.note\tcore\t"
-            "Save Muse's written analysis for the dashboard to show\n"
             "housesitter.stdio_probe.probe\tenabled\t"
             "Read a probe value from the test sensor\n"
         )
@@ -2106,14 +2104,6 @@ class TestProductionSubcommandMatrix:
                         "Check Housesitter's own setup: config file, "
                         "secret files, data directory, installed "
                         "drop-in files, and the account's sudo group"
-                    ),
-                },
-                {
-                    "name": "housesitter.note",
-                    "status": "core",
-                    "description": (
-                        "Save Muse's written analysis for the dashboard "
-                        "to show"
                     ),
                 },
                 {
@@ -2487,7 +2477,7 @@ class TestDescribeDoctorMatrix:
         assert body["warnings"] == ["SKILL.md for stdio_probe is missing"]
         names = [item["name"] for item in body["data"]["core_commands"]]
         assert names == [
-            "housesitter.describe", "housesitter.doctor", "housesitter.note"
+            "housesitter.describe", "housesitter.doctor"
         ]
 
     def test_doctor_success(self, tmp_path):
@@ -2665,12 +2655,11 @@ class TestSlowWorkCompletesBeforeDelivery:
     def test_slow_install_commands_completes(
         self, tmp_path, monkeypatch
     ):
-        # A real (non-dry-run) install prints only the restart step:
-        # per-file progress would go to the reserved real fds via the
-        # child. The 1.6 s sleeping backend must finish first with the
-        # helper's shortened 1 s watchdog (was: 7 s vs production 5 s):
-        # the exit is 0 with full output only if the watchdog did not
-        # fire early.
+        # A real (non-dry-run) install prints one line per installed
+        # file, then the restart step. The 1.6 s sleeping backend must
+        # finish first with the helper's shortened 1 s watchdog (was:
+        # 7 s vs production 5 s): the exit is 0 with full output only
+        # if the watchdog did not fire early.
         _fast_env(monkeypatch, slow=True)
         start = time.monotonic()
         out, err, code = run_helper_limited(tmp_path, "slow_install", 10)
@@ -2679,6 +2668,9 @@ class TestSlowWorkCompletesBeforeDelivery:
         assert err == b""
         assert elapsed >= 1.5
         assert out.decode("utf-8") == (
+            "installed housesitter.describe.json\n"
+            "installed housesitter.doctor.json\n"
+            "installed housesitter.stdio_probe.probe.json\n"
             "restart with: sudo systemctl restart musegadget\n"
             "warning: restarting musegadget stops any command "
             "Muse is running right now\n"
@@ -2781,6 +2773,9 @@ class TestGuardDownProductionBound:
             b"continuing without it\n"
         )
         assert out.decode("utf-8") == (
+            "installed housesitter.describe.json\n"
+            "installed housesitter.doctor.json\n"
+            "installed housesitter.stdio_probe.probe.json\n"
             "restart with: sudo systemctl restart musegadget\n"
             "warning: restarting musegadget stops any command "
             "Muse is running right now\n"

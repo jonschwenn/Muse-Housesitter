@@ -2990,7 +2990,7 @@ def test_non_string_ap_mac_stays_a_wifi_client_with_null_join(tmp_path):
 
 def test_get_damaged_on_duplicate_no_ap_ids(tmp_path):
     # Deep review: collection never lists one MAC twice, so a saved
-    # duplicate is damage, not data (DASHBOARD §4.4 uniqueness).
+    # duplicate is damage, not data (the module spec's dedup rules).
     def mutate(saved):
         saved["data"]["no_ap_clients"][4]["id"] = (
             saved["data"]["no_ap_clients"][3]["id"])

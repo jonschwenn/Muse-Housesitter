@@ -86,7 +86,7 @@ class TestDescribe:
         assert command["optional"] == []
         names = [item["name"] for item in result.data["core_commands"]]
         assert names == [
-            "housesitter.describe", "housesitter.doctor", "housesitter.note"
+            "housesitter.describe", "housesitter.doctor"
         ]
         assert any("SKILL.md for demo_sensor is missing" in w for w in result.warnings)
 
@@ -217,13 +217,12 @@ class TestDoctor:
         assert [item["name"] for item in data["dropins"]["files"]] == [
             "housesitter.describe.json",
             "housesitter.doctor.json",
-            "housesitter.note.json",
         ]
         assert all(item["installed"] is False for item in data["dropins"]["files"])
         assert data["sudo"] == {"in_sudo_group": False}
         assert data["modules"] == []
-        # Only the three uninstalled drop-ins count.
-        assert data["problems"] == 3
+        # Only the two uninstalled drop-ins count.
+        assert data["problems"] == 2
 
     def test_clean_setup(self, tmp_path):
         config_path = tmp_path / ".config" / "housesitter" / "config.json"
@@ -271,7 +270,6 @@ class TestDoctor:
         by_name = {item["name"]: item for item in data["dropins"]["files"]}
         assert set(by_name) == {
             "housesitter.describe.json", "housesitter.doctor.json",
-            "housesitter.note.json",
         }
         assert by_name["housesitter.describe.json"]["matches"] is True
         assert by_name["housesitter.describe.json"]["problem"] == (
@@ -281,13 +279,8 @@ class TestDoctor:
         assert by_name["housesitter.doctor.json"]["problem"] == (
             "does not match the generated drop-in"
         )
-        # Written by the test user, so not root-owned: a third problem.
-        assert by_name["housesitter.note.json"]["matches"] is True
-        assert by_name["housesitter.note.json"]["problem"] == (
-            "installed but not root-owned with mode 644"
-        )
         assert data["sudo"] == {"in_sudo_group": True}
-        assert data["problems"] == 3
+        assert data["problems"] == 2
 
     def test_oversized_dropin_file_reported(self, tmp_path):
         commands_dir = tmp_path / "commands.d"
@@ -372,8 +365,8 @@ class TestDoctor:
         assert entry["problem"] is None
         assert entry["check"][:2] == ["first", "y" * 200]
         assert len(entry["check"]) == 20
-        # Fresh-home findings: only the four uninstalled drop-ins.
-        assert result.data["problems"] == 4
+        # Fresh-home findings: only the three uninstalled drop-ins.
+        assert result.data["problems"] == 3
 
     def test_module_check_failure_maps_code_only(self, tmp_path):
         from housesitter import sdk as sdk_mod
@@ -470,6 +463,47 @@ class TestDoctor:
         (entry,) = result.data["modules"]
         assert entry["problem"] is None
         assert entry["check"] == ["found-1"]
+
+
+class TestLegacyNotes:
+    def test_notes_saved_before_retirement_are_left_alone(self, tmp_path):
+        # The note command is retired, but notes already on disk stay:
+        # nothing deletes them, and doctor, retention pruning in other
+        # modules, and store listing all run past them.
+        from housesitter.core.store import FileStore, data_root
+
+        env = {"HOME": str(tmp_path)}
+        notes = FileStore("housesitter", env=env, retention=20)
+        bodies = {}
+        for index in range(3):
+            note_id = notes.save(
+                "note",
+                {
+                    "written_at": f"2026-11-0{index + 1}T12:00:00Z",
+                    "text": f"note {index}",
+                    "about": {"latest_id": None, "previous_id": None},
+                },
+            )
+            path = data_root(env) / "housesitter" / f"{note_id}.json"
+            bodies[path] = path.read_bytes()
+        result = doctor_run(tmp_path)
+        assert result.data["data_dir"]["ok"] is True
+        # Distinct seconds per save: same-second saves can legitimately
+        # leave retention + 1 files until the next save lands in order.
+        from datetime import datetime, timedelta, timezone
+
+        base = datetime(2026, 11, 1, 12, 0, 0, tzinfo=timezone.utc)
+        ticks = iter(range(10))
+        other = FileStore(
+            "demo_sensor", env=env, retention=2,
+            clock=lambda: base + timedelta(seconds=next(ticks)),
+        )
+        for index in range(4):
+            other.save("snapshot", {"n": index})
+        assert other.list("snapshot").total == 2
+        assert notes.list("note").total == 3
+        for path, body in bodies.items():
+            assert path.read_bytes() == body
 
 
 # -- doctor --check: role problems and presented certificates -----------------
