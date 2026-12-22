@@ -291,15 +291,16 @@ def test_hostile_names_never_shown_and_counted():
             hidden += 1
     assert parsed_names == []
     assert hidden == len(names)
+    table = test_results.render_job_summary(
+        {
+            "python": "3.9.25", "tests": len(names), "failures": len(names),
+            "errors": 0, "skipped": 0, "passed": 0,
+            "failed_names": [], "hidden": hidden,
+        }
+    )
     for name in names:
-        assert name not in test_results.render_comment_line(
-            [{"version": "3.9", "conclusion": "failure"}],
-            {"3.9": {
-                "python": "3.9.25", "tests": len(names), "failures": len(names),
-                "errors": 0, "skipped": 0, "passed": 0,
-                "failed_names": [], "hidden": hidden,
-            }},
-        )
+        assert name not in table
+    assert f"{hidden} failing name(s) not shown." in table
 
 
 def test_parse_counts_unlisted_names_as_hidden():
@@ -341,10 +342,6 @@ def test_parse_error_text_is_never_echoed():
     parsed = test_results.parse_junit(data)
     assert marker not in repr(parsed)
     assert marker not in test_results.render_job_summary(parsed)
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "failure"}], {"3.9": parsed}
-    )
-    assert marker not in line
 
 
 # Summary table ----------------------------------------------------------------
@@ -372,150 +369,6 @@ def test_render_job_summary_all_passing_has_no_names():
     table = test_results.render_job_summary(test_results.parse_junit(_wrap(_suite())))
     assert "3.9.25" in table
     assert "`" not in table
-
-
-# Comment line -----------------------------------------------------------------
-
-
-def _valid(version="3.9.25", **over):
-    base = {
-        "python": version, "tests": 527, "failures": 0, "errors": 0,
-        "skipped": 0, "passed": 527, "failed_names": [], "hidden": 0,
-    }
-    base.update(over)
-    return base
-
-
-def test_comment_line_all_passing():
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "success"}],
-        {"3.9": _valid()},
-    )
-    assert line == "**Tests:** 527 passed on 3.9.25."
-
-
-def test_comment_line_two_versions():
-    line = test_results.render_comment_line(
-        [
-            {"version": "3.9", "conclusion": "success"},
-            {"version": "3.x", "conclusion": "success"},
-        ],
-        {"3.9": _valid("3.9.25"), "3.x": _valid("3.14.1")},
-    )
-    assert line == "**Tests:** 527 passed on 3.9.25 and 3.14.1."
-
-
-def test_comment_line_different_counts_stay_separate():
-    line = test_results.render_comment_line(
-        [
-            {"version": "3.9", "conclusion": "success"},
-            {"version": "3.x", "conclusion": "success"},
-        ],
-        {"3.9": _valid("3.9.25", tests=10, passed=10),
-         "3.x": _valid("3.14.1", tests=9, passed=9)},
-    )
-    assert line == "**Tests:** 10 passed on 3.9.25; 9 passed on 3.14.1."
-
-
-def test_comment_line_failed_with_names():
-    line = test_results.render_comment_line(
-        [{"version": "3.14", "conclusion": "failure"}],
-        {"3.14": _valid("3.14.1", tests=527, failures=2, passed=525,
-                        failed_names=["tests/test_x.py::test_one",
-                                      "tests/test_y.py::test_two"])},
-    )
-    assert line.startswith("**Tests:** **failed** on 3.14.1")
-    assert "`tests/test_x.py::test_one`" in line
-    assert "`tests/test_y.py::test_two`" in line
-
-
-def test_comment_line_failed_without_results():
-    line = test_results.render_comment_line(
-        [{"version": "3.14", "conclusion": "failure"}], {}
-    )
-    assert "3.14" in line
-    assert "no valid results file" in line
-
-
-def test_comment_line_api_failure_beats_clean_xml():
-    line = test_results.render_comment_line(
-        [{"version": "3.14", "conclusion": "failure"}],
-        {"3.14": _valid("3.14.1")},
-    )
-    assert "**failed** on 3.14.1" in line
-
-
-def test_comment_line_passed_without_results_is_degraded():
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "success"}],
-        {"3.9": None},
-    )
-    assert "no valid results file" in line
-    assert "**failed**" not in line
-
-
-def test_comment_line_invalid_results_is_degraded():
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "success"}],
-        {"3.9": "invalid"},
-    )
-    assert "no valid results file" in line
-
-
-def test_comment_line_mismatched_version_is_degraded():
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "success"}],
-        {"3.9": _valid("3.14.1")},
-    )
-    assert "no valid results file" in line
-
-
-def test_comment_line_no_jobs_is_unavailable():
-    assert test_results.render_comment_line(None, {}) == (
-        "**Tests:** results unavailable."
-    )
-    assert test_results.render_comment_line([], {}) == (
-        "**Tests:** no test jobs found."
-    )
-
-
-def test_comment_line_ignores_unrelated_jobs():
-    line = test_results.render_comment_line(
-        [
-            {"version": "3.9", "conclusion": "success"},
-            {"version": "other", "conclusion": "failure"},
-        ],
-        {"3.9": _valid()},
-    )
-    assert "other" not in line
-
-
-def test_comment_line_caps_names_at_twenty():
-    names = [f"tests/test_many.py::test_case_{i:02d}" for i in range(25)]
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "failure"}],
-        {"3.9": _valid(tests=25, failures=25, passed=0, failed_names=names)},
-    )
-    assert line.count("`tests/test_many.py::test_case_") == 20
-    assert "and 5 more" in line
-
-
-def test_comment_line_names_use_code_spans():
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "failure"}],
-        {"3.9": _valid(tests=1, failures=1, passed=0,
-                       failed_names=["tests/test_x.py::test_one"])},
-    )
-    assert "`tests/test_x.py::test_one`" in line
-
-
-def test_comment_line_skipped_counts():
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "success"}],
-        {"3.9": _valid(skipped=3, passed=524)},
-    )
-    assert "524 passed" in line
-    assert "3 skipped" in line
 
 
 # CLI --------------------------------------------------------------------------
@@ -592,87 +445,37 @@ def test_parse_accepts_utf8_bom():
     assert parsed["passed"] == 3
 
 
-@pytest.mark.parametrize("order", [["success", "failure"], ["failure", "success"]])
-def test_comment_line_duplicate_version_failure_wins(order):
-    # A PR controls its own ci.yml, so a same-named job must never mask a
-    # failure, whichever order the jobs API lists them in.
-    jobs = [{"version": "3.9", "conclusion": conclusion} for conclusion in order]
-    line = test_results.render_comment_line(jobs, {"3.9": _valid()})
-    assert "**failed**" in line
-    assert "passed on" not in line
-
-
-@pytest.mark.parametrize(
-    "conclusion", ["cancelled", "skipped", "neutral", "action_required", "stale"]
-)
-def test_comment_line_non_failure_conclusions_are_not_bold_failed(conclusion):
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": conclusion}],
-        {"3.9": _valid(tests=10, failures=1, passed=9,
-                       failed_names=["tests/test_x.py::test_one"])},
-    )
-    assert "**failed**" not in line
-    assert f"job {conclusion}" in line
-
-
-@pytest.mark.parametrize("conclusion", ["failure", "timed_out"])
-def test_comment_line_failure_and_timed_out_stay_bold_failed(conclusion):
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": conclusion}],
-        {"3.9": _valid(tests=10, failures=1, passed=9,
-                       failed_names=["tests/test_x.py::test_one"])},
-    )
-    assert "**failed**" in line
-
-
-def test_comment_line_skips_malformed_job_entries():
-    line = test_results.render_comment_line(
-        [
-            {"version": 3.9, "conclusion": "success"},
-            {"version": "3.9"},
-            "not-a-dict",
-            {"version": "3.9", "conclusion": "success"},
-        ],
-        {"3.9": _valid()},
-    )
-    assert line == "**Tests:** 527 passed on 3.9.25."
-
-
-def test_comment_line_all_malformed_jobs_means_no_jobs():
-    line = test_results.render_comment_line(
-        [{"version": 3.9}, "not-a-dict"], {"3.9": _valid()}
-    )
-    assert line == "**Tests:** no test jobs found."
-
-
-@pytest.mark.parametrize("conclusion", ["success", "failure"])
-def test_comment_line_inconsistent_counts_are_degraded(conclusion):
-    # failures + errors + skipped exceeds tests: the counts are invalid, so
-    # the version degrades instead of reporting pass or fail from them.
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": conclusion}],
-        {"3.9": _valid(tests=10, failures=8, errors=3, skipped=0, passed=0)},
-    )
-    assert "no valid results file" in line
-
-
-def test_comment_line_non_string_failed_names_degrade():
-    line = test_results.render_comment_line(
-        [{"version": "3.9", "conclusion": "failure"}],
-        {"3.9": _valid(failures=1, passed=526, failed_names=[123])},
-    )
-    assert "no valid results file" in line
-
-
-def test_worst_conclusion_of_nothing_raises():
-    with pytest.raises(ValueError):
-        test_results.worst_conclusion([])
-
-
 def test_job_summary_still_renders_inconsistent_counts():
-    # The CI-side summary table is a convenience view: it renders what the
-    # file says, even when the counts don't add up (the comment line refuses).
+    # The summary table is a convenience view: it renders what the
+    # file says, even when the counts don't add up.
     parsed = test_results.parse_junit(_suite(tests=1, failures=1, skipped=1,
                                              failing=(("tests/test_alpha.py", "test_one"),)))
     table = test_results.render_job_summary(parsed)
     assert "3.9.25" in table
+
+
+# CI wiring ------------------------------------------------------------------
+#
+# Restored from the deleted publisher suite: the test job writes JUnit XML
+# and publishes this module's table to the step summary, always. A helper
+# over the workflow text, so a mutated copy proves it fails when removed.
+
+
+def _check_ci_test_job_publishes_results(workflow: str) -> None:
+    job = workflow[workflow.index("\n  test:\n"):workflow.index("\n  evidence:\n")]
+    for needle in (
+        "--junitxml=junit.xml",
+        "junit_suite_name=python-",
+        "scripts/test_results.py summary",
+        '"$GITHUB_STEP_SUMMARY"',
+    ):
+        assert needle in job, needle
+    step = job[job.index("- name: Test results summary"):]
+    step = step.split("\n      - ", 1)[0]
+    assert "if: always()" in step
+    assert "GITHUB_STEP_SUMMARY" in step
+
+
+def test_ci_test_job_writes_junit_and_publishes_the_summary():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    _check_ci_test_job_publishes_results(workflow)
