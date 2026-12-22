@@ -1213,7 +1213,8 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Status.** In effect from this PR. A two-way door. CI has stopped writing
   to the orphan `pr-evidence` branch. Old PR images still load from it.
   Deleting it awaits a separate decision from Jon.
-<<<<<<< HEAD
+- **Amended (2026-12-22, Jon):** the `pr-evidence` branch is deleted.
+  Screenshots in the comments of PRs #47, #72 and #74 no longer load.
 
 ### D49. Transparency page and run history (2026-12-21, Jon)
 - **Decision.** Add a plain read-only page at `/status`, served by
@@ -1237,9 +1238,6 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Hard rule 3.** Jon approved the new wording on 2026-12-21: the one
   long-running process is the read-only transparency page server.
 - **Status.** Design approved on 2026-12-21; built in step 2a.
-=======
-- **Amended (2026-12-22, Jon):** the `pr-evidence` branch is deleted.
-  Screenshots in the comments of PRs #47, #72 and #74 no longer load.
 
 ### D51. Reviews at set stages; ask before astra xhigh (2026-12-21, Jon)
 - **Decision.** Reviews run at the stages in [REVIEW.md, "When reviews
@@ -1260,4 +1258,3 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Rejected.** Keeping astra `xhigh` on every high-risk review round,
   which costs Jon his own access. Dropping cross-family review.
 - **Status.** In effect from this PR. A two-way door.
->>>>>>> origin/main
