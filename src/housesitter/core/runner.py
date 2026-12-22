@@ -104,6 +104,16 @@ def _fail(
     )
 
 
+def _doctor_problems(outcome: Outcome) -> dict:
+    """The extra finish keywords for a doctor-check ok entry: its count."""
+    try:
+        data = outcome.envelope.get("data")
+    except Exception:
+        data = None
+    problems = data.get("problems") if isinstance(data, dict) else None
+    return {"problems": problems}
+
+
 def parse_raw_params(raw: bytes | str | dict | None) -> dict:
     """Normalise raw input to a params dict; empty input means ``{}``."""
     if raw is None:
@@ -973,8 +983,10 @@ def run_command(
     """Run one command and return its outcome (envelope plus exit code).
 
     Collecting module commands (``Command.collects``) record a start and
-    a finish in the module's run history; core commands and plain reads
-    record nothing. History never fails a collection.
+    a finish in the module's run history, and ``housesitter.doctor``
+    with ``check`` records in the core history; every other core
+    command and plain read records nothing. History never fails a
+    collection.
 
     ``log_stream`` defaults to ``sys.stderr``. This module never imports
     the stdio guard, so the default cannot reach the guard's reserved
@@ -1055,11 +1067,12 @@ def run_command(
     def _execute(extra_leading: tuple = (), *, setup: tuple) -> Outcome:
         """Validate params, run the handler, project, fit, save, envelope.
 
-        One wrapper (``_run_collecting``) calls this for collecting
-        commands so history recording covers every return path below.
-        ``extra_leading`` warnings join the size budget before fitting,
-        and ``setup`` is the ``(retention, settings, instance)`` triple
-        the caller prepared (after the start, for collecting runs).
+        One wrapper (``_run_with_history``) calls this for collecting
+        commands and doctor checks so history recording covers every
+        return path below. ``extra_leading`` warnings join the size
+        budget before fitting, and ``setup`` is the ``(retention,
+        settings, instance)`` triple the caller prepared (after the
+        start, for collecting runs).
         """
         retention, settings, instance = setup
 
@@ -1360,28 +1373,37 @@ def run_command(
             exit_code=0, envelope=final, log_lines=lines,
             stray_bytes=stray_bytes,
         )
-    def _run_collecting() -> Outcome:
-        """Record one collecting run's start and finish around _execute.
+    def _history_now() -> datetime:
+        """Now for history stamps: the injected clock, else UTC wall time."""
+        try:
+            value = now() if now is not None else datetime.now(timezone.utc)
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError("history clock must be timezone-aware")
+            return value.astimezone(timezone.utc)
+        except Exception:
+            return datetime.now(timezone.utc)
 
-        The start is recorded now that the command resolved and its
-        module is enabled, before parameter validation and before
-        module setup; the finish carries this call's final outcome on
-        every path after that, including a failing instantiation.
-        History never fails a collection: a failed start only warns.
+    def _run_with_history(
+        *, setup_thunk: Callable[[], tuple], finish_extra=None
+    ) -> Outcome:
+        """Record one run's start and finish around _execute.
+
+        The start is recorded once the caller recognised this run (a
+        collecting command whose module is enabled, or a doctor run
+        whose params request a check); the finish carries this call's
+        final outcome on every path after that. ``setup_thunk`` builds
+        the ``_execute`` setup triple after the start, so a failing
+        module instantiation is a finished error too.
+        ``finish_extra`` maps a success outcome to extra
+        ``record_finish`` keywords (doctor's problems count; a
+        collection carries none). History never fails a run: a failed
+        start only warns, inside a success envelope or on the log
+        stream ahead of the CLI's error line.
         """
         try:
             history_dir = data_root(env_map) / module_id
         except Exception:
             history_dir = None
-
-        def _history_now() -> datetime:
-            try:
-                value = now() if now is not None else datetime.now(timezone.utc)
-                if value.tzinfo is None or value.utcoffset() is None:
-                    raise ValueError("history clock must be timezone-aware")
-                return value.astimezone(timezone.utc)
-            except Exception:
-                return datetime.now(timezone.utc)
 
         run_id = _activity.new_run_id()
         start_ok = False
@@ -1394,34 +1416,13 @@ def run_command(
                 timeout_ms=command.timeout_ms,
             )
         try:
-            setup = (
-                module_cfg.retention,
-                module_cfg.settings,
-                registry.get_module(module_id).cls(),
-            )
+            setup = setup_thunk()
         except Exception:
             outcome = _fail(module_id, "upstream_unexpected", _FAILED_REASON)
-            if history_dir is not None:
-                try:
-                    _activity.record_finish(
-                        history_dir,
-                        run_id=run_id,
-                        finished_at=_history_now(),
-                        outcome="error",
-                        error_code=outcome.error_code,
-                    )
-                except Exception:
-                    pass
-            if not start_ok:
-                try:
-                    stream.write(_HISTORY_WARNING + "\n")
-                    stream.flush()
-                except Exception:
-                    pass
-            return outcome
-        outcome = _execute(
-            () if start_ok else (_HISTORY_WARNING,), setup=setup
-        )
+        else:
+            outcome = _execute(
+                () if start_ok else (_HISTORY_WARNING,), setup=setup
+            )
         if history_dir is not None:
             try:
                 finished = _history_now()
@@ -1432,6 +1433,11 @@ def run_command(
                         )
                     except Exception:
                         size = None
+                    extra = (
+                        finish_extra(outcome)
+                        if finish_extra is not None
+                        else {}
+                    )
                     _activity.record_finish(
                         history_dir,
                         run_id=run_id,
@@ -1440,6 +1446,7 @@ def run_command(
                         saved=outcome.envelope.get("saved"),
                         returned_bytes=size,
                         truncated=outcome.envelope.get("truncated"),
+                        **extra,
                     )
                 else:
                     _activity.record_finish(
@@ -1462,8 +1469,73 @@ def run_command(
                 pass
         return outcome
 
+    def _run_collecting() -> Outcome:
+        """Record one collecting run's start and finish around _execute.
+
+        The start is recorded now that the command resolved and its
+        module is enabled, before parameter validation and before
+        module setup; the finish carries this call's final outcome on
+        every path after that, including a failing instantiation.
+        History never fails a collection: a failed start only warns.
+        """
+        return _run_with_history(
+            setup_thunk=lambda: (
+                module_cfg.retention,
+                module_cfg.settings,
+                registry.get_module(module_id).cls(),
+            ),
+        )
+
+    def _doctor_check_requested() -> bool:
+        """True when validated params ask doctor to contact upstream.
+
+        Decided BEFORE the start is recorded, so a rejected param is
+        simply not a doctor-check run and records nothing: unlike a
+        collecting run, whose bad params are a finished error entry, a
+        doctor run cannot be recognised as a check until its params
+        prove it. ``_execute`` validates the same raw params again;
+        both validations see the same input and decide the same way.
+        """
+        try:
+            params = validate_params(command, parse_raw_params(raw))
+        except Exception:
+            return False
+        return params.get("check") is True
+
+    def _run_doctor() -> Outcome:
+        """Record one doctor-check run's start and finish around _execute.
+
+        Mirrors ``_run_collecting`` in the core history directory (the
+        ``housesitter`` directory, shared with no module): the start is
+        recorded once the check was requested, the finish carries this
+        call's final outcome on every path after that, and a failed
+        start only warns. A finished ok entry carries the envelope's
+        problems count; errors carry none. The data root the start
+        creates on a fresh system is hidden from the data-dir finding:
+        the handler is told what the run found before the start, so the
+        envelope reads exactly as without history.
+        """
+        try:
+            root_existed = os.path.lexists(data_root(env_map))
+        except Exception:
+            root_existed = True
+        doctor_instance = _builtins.CoreCommands(
+            registry, config, env_map, commands_dir=commands_dir,
+            data_root_existed=root_existed,
+        )
+        return _run_with_history(
+            setup_thunk=lambda: (retention, settings, doctor_instance),
+            finish_extra=_doctor_problems,
+        )
+
     if not is_core and command.collects:
         return _run_collecting()
+    if (
+        is_core
+        and full_name == "housesitter.doctor"
+        and _doctor_check_requested()
+    ):
+        return _run_doctor()
     return _execute(setup=(retention, settings, instance))
 
 

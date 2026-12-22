@@ -322,8 +322,11 @@ module command declared with `collects=True`, the runner records a start in
 enabled, then the finish with the final outcome on every return path. A
 failed start write never fails the run: a success envelope carries "Run
 history could not be written." (counted in the budget before fitting), and
-an error prints that sentence on stderr before the error line. Core
-commands and non-collecting commands record nothing.
+an error prints that sentence on stderr before the error line.
+`doctor --check` and the equivalent `invoke housesitter.doctor` call
+record to `<data root>/housesitter/activity.json` once the parameters
+validate. They use the same warning if the start write fails. Other
+core commands and non-collecting module commands leave no run record.
 
 Unsafe data directories or disabled modules produce `config_invalid`.
 Unknown commands produce `not_found`; the name is echoed only if it
