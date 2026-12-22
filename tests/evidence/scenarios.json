@@ -128,6 +128,24 @@
         {"argv": ["invoke", "housesitter.unifi_wifi.snapshot"]},
         {"argv": ["invoke", "housesitter.unifi_wifi.get", "--params", "{\"id\": \"$saved_id(0)\"}"]}
       ]
+    },
+    {
+      "id": "invoke-home-assistant-snapshot",
+      "title": "Home Assistant snapshot with no config (config_invalid)",
+      "argv": ["invoke", "housesitter.home_assistant.snapshot"],
+      "expect_exit": 1
+    },
+    {
+      "id": "invoke-home-assistant-history",
+      "title": "Home Assistant history with no config (config_invalid)",
+      "argv": ["invoke", "housesitter.home_assistant.history", "--params", "{\"entity_ids\": [\"sensor.demo_room_temperature\"], \"hours\": 1}"],
+      "expect_exit": 1
+    },
+    {
+      "id": "invoke-home-assistant-get",
+      "title": "Home Assistant get with no config",
+      "argv": ["invoke", "housesitter.home_assistant.get", "--params", "{\"id\": \"snapshot_20261201T000000Z_abcd\"}"],
+      "expect_exit": 1
     }
   ]
 }
