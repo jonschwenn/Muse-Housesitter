@@ -11,7 +11,6 @@ and a new entry that supersedes it. Entries are never edited away.
 | D7 | **Proactive messages** (`musegadget send-user-msg`). | Not in v1: Muse decides when to collect and when to look (rule 3, D14), and pushing messages would reverse that. Revisit with a concrete need. |
 | D10 | **UniFi API-key auth** instead of a View Only password account (module item U4). | Password first, because its endpoint support is known. Add the key option once U4 is verified on a real console. |
 | D11 | **SDK run-as account with or without sudo.** Sudo is required to install. Whether Muse's run-as account keeps sudo afterwards is separate. With sudo, Muse can e.g. restart `musegadget` and install drop-ins itself. Without it, those steps stay with the owner. | Owner's choice, documented in `docs/INSTALL.md`. Housesitter needs no sudo at run time. `doctor` reports which mode is in effect. |
-| **D49** | **Replace the dashboard with a read-only transparency page.** | **Proposed, pending Jon.** Record recent collection attempts so an older success cannot hide a recorded failure. Keep one read-only server and retire the dashboard and note command after Jon tests the new page on the Pi. [Draft spec](TRANSPARENCY.md). |
 | D50 | **Home Assistant REST reader.** | Proposed, pending Jon. See the [draft module spec](modules/home_assistant.md). |
 
 ## Decided
