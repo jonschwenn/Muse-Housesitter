@@ -1,0 +1,468 @@
+{
+  "cases": [
+    {
+      "command": "snapshot",
+      "expect": "ok",
+      "fixture": "typical",
+      "name": "snapshot-typical",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "typical_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": "ok",
+      "fixture": "empty",
+      "name": "snapshot-empty",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "empty_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_auth"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-config-401",
+      "params": {},
+      "routes": [
+        {
+          "body": "{\"message\":\"PLANTED-SECRET-error-401\"}",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 401
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_auth"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-config-403",
+      "params": {},
+      "routes": [
+        {
+          "body": "{\"message\":\"PLANTED-SECRET-error-403\"}",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 403
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_auth"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-states-403",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body": "{\"message\":\"forbidden\"}",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 403
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-states-500",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body": "upstream failure PLANTED-SECRET-error-500",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-config-201",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 201
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-nonjson",
+      "params": {},
+      "routes": [
+        {
+          "body": "this is not json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-nonjson-states",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body": "{broken",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-wrong-root-config",
+      "params": {},
+      "routes": [
+        {
+          "body": "[]",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "typical_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "snapshot-error-wrong-root-states",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body": "{\"entities\":[]}",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": "truncated",
+      "fixture": "large",
+      "name": "snapshot-large",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "large_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "snapshot",
+      "expect": "truncated",
+      "fixture": "hostile",
+      "name": "snapshot-hostile",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "hostile_config.json",
+          "headers": {
+            "X-Request-Id": "PLANTED-SECRET-hostile-header"
+          },
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "hostile_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": "ok",
+      "fixture": "typical",
+      "name": "history-typical",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body_file": "typical_history.json",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": "ok",
+      "fixture": "empty",
+      "name": "history-empty",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body_file": "empty_history.json",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": {
+        "error": "upstream_auth"
+      },
+      "fixture": "error",
+      "name": "history-error-401",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body": "{\"message\":\"PLANTED-SECRET-history-401\"}",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 401
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "history-error-500",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body": "upstream failure PLANTED-SECRET-history-500",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "history-error-nonjson",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body": "this is not json",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "history-error-wrong-root",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body": "{}",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": "truncated",
+      "fixture": "large",
+      "name": "history-large",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body_file": "large_history.json",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "history",
+      "expect": "truncated",
+      "fixture": "hostile",
+      "name": "history-hostile",
+      "params": {
+        "end_time": "2026-12-01T01:00:00Z",
+        "entity_ids": [
+          "sensor.demo_room_temperature",
+          "binary_sensor.demo_door"
+        ],
+        "hours": 1
+      },
+      "routes": [
+        {
+          "body_file": "hostile_history.json",
+          "method": "GET",
+          "path": "/api/history/period/2026-12-01T00:00:00Z?filter_entity_id=sensor.demo_room_temperature,binary_sensor.demo_door&end_time=2026-12-01T01:00:00Z&minimal_response&no_attributes",
+          "status": 200
+        }
+      ]
+    }
+  ],
+  "config": {
+    "base_url": "https://192.0.2.1:{port}",
+    "request_timeout_s": 15,
+    "tls": {},
+    "token_secret": "ha_token"
+  },
+  "secrets": {
+    "ha_token": "PLANTED-SECRET-ha-token-1"
+  },
+  "spec": "docs/modules/home_assistant.md"
+}
