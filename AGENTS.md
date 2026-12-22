@@ -128,9 +128,10 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
    normalised output field by field.
 5. **Review gates and evidence.** Every change goes through the gates in
    [`docs/REVIEW.md`](docs/REVIEW.md) before it is called done. Every PR
-   carries before/after evidence on the fixture house (REVIEW.md,
-   "Evidence"): text diffs for command output, rendered screenshots for any
-   web UI. Explain each change they show.
+   has fixture-house command output diffs in its CI run's `evidence` job
+   summary and artifact. Link the run and explain each changed scenario.
+   If the PR changes a page Housesitter serves, say how it was checked.
+   Jon checks changed pages on the Pi.
    For high-risk changes, also see REVIEW.md, "Optional: deep red-team
    review".
 6. **Jon signs off.** Agents never merge to `main`, and never commit or push
@@ -192,7 +193,7 @@ gh api graphql -f query='query{repository(owner:"jonschwenn",name:"Muse-Housesit
 - **Rules still apply.** An issue never overrides the hard rules or any
   step of "How work happens".
 - **Type labels.** `bug`, `enhancement`, `documentation`, `ci` (CI,
-  workflows, evidence publishing), `decision` (needs a decision from Jon).
+  workflows, fixture-house evidence), `decision` (needs a decision from Jon).
 - **Owner labels.** `agent:claude` (Claude: orchestration, backend design,
   briefs, verification, PRs), `agent:codex` (Codex: front end, documentation),
   `agent:spark` (Muse Spark: code, tests, adversarial review), `owner:jon`
@@ -261,12 +262,11 @@ gh api graphql -f query='query{repository(owner:"jonschwenn",name:"Muse-Housesit
     including secrets. Use it only for a genuine false positive, such as a
     four-part version number. Reviewers check every use.
 - **CI** runs ruff and the full suite on Python 3.9 and the newest Python,
-  across dedicated workflows (`.github/workflows/`, D16): `ci.yml` builds
-  and tests with read-only tokens, `ci-guard.yml` guards the testing
-  mechanism and runs main's trusted hygiene scan over PR files as data.
+  in `ci.yml`, which also builds the fixture-house evidence on every PR.
+  `ci-guard.yml` guards the testing mechanism and runs main's trusted
+  hygiene scan over PR files as data. Both workflows use read-only tokens.
   Protected-path changes require a head branch in this repo and an author
   with write, maintain, or admin permission (D31–D32).
-  `evidence-publish.yml` publishes the evidence comment.
   `main` is protected by a ruleset that requires a PR and green `ci-ok`
   and `ci-guard` checks (`docs/GITHUB.md`). A change is not done while CI
   is red.

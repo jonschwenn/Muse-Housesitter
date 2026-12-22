@@ -4,10 +4,10 @@
 
 ## Before / after evidence
 
-<!-- CI posts one comment with before/after diffs of every scenario on the
-fixture house (docs/REVIEW.md, "Evidence"): text diffs for command output,
-screenshots for any web UI. Explain every changed scenario here.
-Never include output or screenshots from a real house. -->
+<!-- Link the CI run and explain every changed fixture-house scenario here.
+Find the report in the evidence job summary and the full texts in the
+evidence artifact. If this changes a page Housesitter serves, say how you
+checked it. Use fixture data only for output and screenshots. -->
 
 | Scenario | Changed? | Explanation |
 |----------|----------|-------------|

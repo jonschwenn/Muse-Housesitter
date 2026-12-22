@@ -1,4 +1,4 @@
-# CI: lint, test, and evidence (docs/DECISIONS.md D12, D16). The `main`
+# CI: lint, test, and evidence (docs/DECISIONS.md D12, D16, D48). The `main`
 # ruleset requires `ci-ok` and `ci-guard` (applied 2026-11-07;
 # docs/GITHUB.md step 3).
 #
@@ -9,20 +9,15 @@
 #   file's jobs too. The guarantees below hold only for the workflow as it
 #   exists on `main`, so review any `ci.yml` change line by line — and the
 #   `ci-guard` check blocks untrusted edits to it from merging (D16).
-# - This workflow never pushes, never comments, and never runs with a write
-#   token: every job has `permissions: contents: read` only. Posting the
-#   evidence comment and pushing screenshots is the job of
-#   `.github/workflows/evidence-publish.yml`, which runs on `workflow_run`
-#   from `main`'s code, not the PR's. A malicious `ci.yml` can therefore
-#   break or fake the evidence in its own run, but it cannot get a green
-#   `ci-ok`/`ci-guard` pair onto `main` through the guard, and it cannot
-#   publish a fake comment: the publisher validates the artifact with
-#   `main`'s validator before it pushes or posts anything.
-# - The evidence job runs PR code (the capture and the comment builders)
-#   with a read-only token. UI check failures fail this workflow: a console
-#   error or warning, a page error, a CSP or Trusted Types violation, a
-#   dialog, overflow, clipping, a wrong-size e-ink shot, or a page taller
-#   than the height cap. See docs/REVIEW.md, "Evidence".
+# - This workflow never pushes and never comments: every job has
+#   `permissions: contents: read` only. The fixture-house evidence report
+#   is built by the PR's own code in its own run, so it is author-attested,
+#   not trusted fact (D48). A malicious `ci.yml` can therefore break or
+#   fake the evidence in its own run, but it cannot get a green
+#   `ci-ok`/`ci-guard` pair onto `main` through the guard.
+# - The evidence job runs PR code (the report builder) with a read-only
+#   token. A report build failure fails `evidence` and `ci-ok`. See
+#   docs/REVIEW.md, "Evidence".
 # - Checkouts don't persist credentials.
 name: CI
 
@@ -83,13 +78,6 @@ jobs:
         # step exits 0, so the summary still appears when tests fail.
         if: always()
         run: python scripts/test_results.py summary --junit junit.xml >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: test-results-${{ matrix.python }}
-          path: junit.xml
-          retention-days: 7
-          if-no-files-found: ignore
       - name: Protected suites, fresh process (honest-mistake check)
         if: always()
         # The full run above imports every test module in one process, so a
@@ -105,21 +93,19 @@ jobs:
           set -euo pipefail
           suites=()
           for path in tests/test_hygiene.py tests/conformance \
-                      tests/test_pr_evidence.py tests/test_ui_evidence.py \
-                      tests/test_publish_evidence.py tests/test_ci_guard.py \
-                      tests/test_test_results.py tests/test_evidence_checks.py; do
+                      tests/test_pr_evidence.py tests/test_ci_guard.py \
+                      tests/test_test_results.py; do
             if [ -e "$path" ]; then suites+=("$path"); fi
           done
           test -e tests/test_hygiene.py
           pytest -p no:cacheprovider "${suites[@]}"
 
   evidence:
-    # Runs PR code (the capture and the comment builders) with a read-only
-    # token. It never pushes or comments; evidence-publish.yml does that
-    # from main's code after this workflow completes.
+    # Runs PR code (the report builder) with a read-only token. It never
+    # pushes or comments; the report it builds is author-attested (D48).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -146,118 +132,34 @@ jobs:
           set -euo pipefail
           git -C head fetch --depth 1 --no-tags origin "$BASE_SHA" "$HEAD_SHA"
           git -C head worktree add "$GITHUB_WORKSPACE/base" "$BASE_SHA"
-      # Screenshots use the Google Chrome that GitHub's runner image ships
-      # (updated weekly, like real users' Chrome), not a Playwright-bundled
-      # browser, so the job doesn't depend on Playwright supporting the
-      # runner's Ubuntu release. Base and head are captured in this one job
-      # with the same Chrome, so the before/after comparison stays fair.
-      - name: Install the UI capture dependencies
-        run: |
-          python -m pip install -e "./head[ui]"
-          google-chrome --version
-      # Decision 6: when no capture-affecting path differs between the
-      # base and head commits, the base captures are skipped (the head is
-      # still captured and every UI check still runs on it). The
-      # comparison diffs the two commits above, never file contents or PR
-      # claims; the publisher re-verifies the claim with main's safe list.
-      - name: Decide whether base captures can be skipped
+      # The report builder is stdlib only and runs each tree's CLI with
+      # PYTHONPATH, so the job installs nothing.
+      - name: Build the evidence report
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REPO: ${{ github.repository }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          # Fork PRs always capture both sides: main's publisher cannot
-          # authenticate which base a run compared, so it accepts a skip
-          # only from a same-repository head (writers are trusted, D16).
-          if [ "${HEAD_REPO,,}" != "${REPO,,}" ]; then
-            echo "fork PR: capturing both sides"
-            echo "SKIP_BASE=false" >> "$GITHUB_ENV"
-          elif python head/scripts/evidence_checks.py inputs-identical \
-            --git-dir head --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"; then
-            echo "SKIP_BASE=true" >> "$GITHUB_ENV"
-          else
-            echo "SKIP_BASE=false" >> "$GITHUB_ENV"
-          fi
-      - name: Capture the web UI
-        env:
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          ui_exit=0
-          skip_args=()
-          if [ "${SKIP_BASE:-false}" = "true" ]; then skip_args+=(--skip-base); fi
-          python head/scripts/ui_evidence.py \
-            --base-tree base --head-tree head --out-dir ui_out \
-            --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" \
-            --base-sha "$BASE_SHA" \
-            --browser-channel chrome "${skip_args[@]}" || ui_exit=$?
-          echo "UI_EXIT=$ui_exit" >> "$GITHUB_ENV"
-      # Text plus structured results: the privileged publisher
-      # (evidence-publish.yml, running from main) rebuilds both the text
-      # section (from results.json) and the Web UI section (from the
-      # validated manifest) with main's renderers, so PR-built markup never
-      # reaches the comment. evidence.md is still produced alongside, so
-      # the old publisher (which reads it) keeps publishing this PR's
-      # evidence until the new publisher merges.
-      - name: Build the evidence comment
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # A missing openssl fails instead of skipping, so a stripped
+          # runner can never show up as green (docs/REVIEW.md, "Evidence").
+          HOUSESITTER_REQUIRE_TEST_TOOLS: "1"
         run: >
           python head/scripts/pr_evidence.py
           --base-tree base --head-tree head --out evidence.md
-          --results-out results.json --head-sha "$HEAD_SHA"
+          --results-out results.json
+          --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
       - name: Show it in the job summary
         run: cat evidence.md >> "$GITHUB_STEP_SUMMARY"
-      # Fail the job when the privileged publisher would refuse this
-      # artifact, turning ci-ok red before anything uploads. This runs the
-      # PR's own copy of the checks, so it catches honest mistakes only;
-      # the publisher's fixed notice (evidence-publish.yml, running main's
-      # code) covers hostile ones. The gate stages exactly the file set the
-      # upload below would carry: ui_evidence also leaves .md debugging
-      # copies beside the PNGs, which the publisher never sees, so checking
-      # the raw directory would false-refuse every honest run.
-      - name: Validate the evidence artifact
-        env:
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          set -euo pipefail
-          rm -rf staged && mkdir -p staged
-          cp evidence.md results.json staged/
-          if [ -d ui_out ]; then
-            mkdir -p staged/ui_out
-            if [ -f ui_out/ui_manifest.json ]; then
-              cp ui_out/ui_manifest.json staged/ui_out/
-            fi
-            shopt -s nullglob
-            pngs=(ui_out/*.png)
-            if (( ${#pngs[@]} > 0 )); then cp "${pngs[@]}" staged/ui_out/; fi
-          fi
-          # A base skip claim is re-verified here against the local git
-          # objects, so an honest mistake fails the job before upload.
-          python head/scripts/evidence_checks.py check \
-            --artifact-dir staged --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" \
-            --base-sha "$BASE_SHA" --git-dir head --head-repo "$HEAD_REPO"
+      # Always runs: when the report itself cannot fit its budget, the
+      # build step fails but results.json still uploads (docs/REVIEW.md,
+      # "Evidence").
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: evidence
           path: |
             evidence.md
             results.json
-            ui_out/*.png
-            ui_out/ui_manifest.json
           retention-days: 30
-          if-no-files-found: warn
-      - name: Fail on UI check failures
-        if: env.UI_EXIT != '0'
-        run: |
-          echo "UI checks failed; see the ui_evidence output above"; exit 1
+          if-no-files-found: error
 
   ci-ok:
     # One of the two checks the ruleset requires. Passes only if every job

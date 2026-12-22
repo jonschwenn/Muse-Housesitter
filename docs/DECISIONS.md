@@ -110,6 +110,10 @@ handoff's "license not chosen; don't publish."
   when no capture-affecting path differs, with an explicit notice and
   independent verification bound to the compared base and head commits
   by main's publisher. See D38.
+- **Amended (2026-12-21, Jon):** D48 replaces the comment and automatic
+  screenshots with fixture-house CLI diffs in the CI run. Every PR still
+  gets before/after output evidence from invented fixtures. For a change
+  to a served page, the PR describes the checks and Jon checks it on the Pi.
 
 ### D12. Minimal GitHub-only CI, with `main` locked by a ruleset (2026-11-04, Jon)
 - **CI:** one workflow, `.github/workflows/ci.yml`, with three jobs
@@ -186,6 +190,11 @@ handoff's "license not chosen; don't publish."
   branch's history (e.g. a fresh orphan commit with only recent PRs,
   force-pushed by hand), which breaks the images in older PR comments. That
   is the trade-off pruning accepts.
+- **Amended (2026-12-21, Jon):** D48 moves evidence to the CI run and
+  removes the publisher and its write permissions. The pinned GitHub
+  actions and the ruleset requiring `ci-ok` and `ci-guard` stay. CI stops
+  writing to `pr-evidence`. Old PR images still load from that branch,
+  and deleting it awaits Jon's decision.
 
 ### D14. A read-only dashboard; Muse decides when to collect (2026-11-06, Jon)
 - **Decision:** Housesitter serves a read-only web dashboard on the Pi
@@ -363,6 +372,16 @@ handoff's "license not chosen; don't publish."
   validation is structural, not just a file signature check. Freshness
   checks and ordered comment writes protect current evidence. Permissions
   are unchanged. See D33–D35 and REVIEW.md, "Evidence."
+- **Amended (2026-12-21, Jon):** D48 removes the publisher, artifact
+  refusal checks and automated UI checks. Both remaining workflows use
+  read-only tokens. The path guard, trusted hygiene scan, protected-suite
+  re-run and both required checks stay. Building the text report still
+  gates `ci-ok`. The protected list drops `scripts/publish_evidence.py`,
+  `scripts/ui_evidence.py`, `scripts/evidence_checks.py`,
+  `tests/test_publish_evidence.py`, `tests/test_ui_evidence.py` and
+  `tests/test_evidence_checks.py`. All other entries stay, including
+  `scripts/pr_evidence.py`, `scripts/test_results.py`, `scripts/ci_guard.py`,
+  `scripts/hygiene_scan.py`, their tests and `tests/evidence/**`.
 
 ### D17. Dashboard design bakeoff outcome (2026-11-07, Jon)
 - **Decision:** use C's overall design, A's per-radio and per-client detail,
@@ -451,6 +470,9 @@ handoff's "license not chosen; don't publish."
   CI and the publisher share one fitting function and a 60,000-byte budget
   for the final comment, including its hidden marker and final image links,
   so evidence accepted by CI fits when posted. See REVIEW.md, "Evidence."
+- **Amended (2026-12-21, Jon):** D48 removes the JUnit XML artifact
+  upload and the comment's Tests line. Each test job still uses its
+  local JUnit XML to write its results table on the job summary page.
 
 ### D22. Optional deep red-team review on a different model family (2026-11-08, Jon)
 - **Decision:** explicitly consider an optional deep review on a different
@@ -717,6 +739,9 @@ handoff's "license not chosen; don't publish."
 - **Rejected:** option B, escaping mentions and links in PR-built markdown:
   a forged sentence still reads as the bot's own words.
 - **Status:** in effect from PR #57.
+- **Amended (2026-12-21, Jon):** D48 ends bot publishing and the rebuild
+  from validated JSON. The CI report still labels the output as
+  author-attested and shows command output in code blocks.
 
 ### D34. Fail CI on refused evidence and post a notice (2026-11-11, Jon)
 - **Decision:** both options of evidence Decision 4. The evidence job runs
@@ -740,6 +765,9 @@ handoff's "license not chosen; don't publish."
   stale run, leaving the previous comment and its head SHA visible until
   the publisher is re-run.
 - **Status:** in effect from PR #57.
+- **Amended (2026-12-21, Jon):** D48 removes publisher refusal checks,
+  notices and comment ordering. A report build failure still fails
+  `evidence` and `ci-ok`.
 
 ### D35. Crop oversized screenshot sets to fit (2026-11-11, Jon)
 - **Decision:** evidence Decision 5: over the 40 MB push cap, shorten
@@ -753,6 +781,8 @@ handoff's "license not chosen; don't publish."
 - **Rejected:** raising the cap (the `pr-evidence` branch grows forever);
   posting no images over the cap (the PR most needing pictures gets none).
 - **Status:** in effect from PR #57.
+- **Amended (2026-12-21, Jon):** D48 ends CI screenshots, including crop
+  steps and the push size cap. Older screenshots stay on `pr-evidence`.
 
 ### D36. Shorter watchdog waits in stdio tests (2026-11-11, Jon)
 - **Decision:** most stdio-guard tests (D26) run the helper with a test-only
@@ -827,6 +857,9 @@ handoff's "license not chosen; don't publish."
   would allow it. Update the branch before merging; the next run evidences
   the new base. The safe list depends on the capture setup described in
   REVIEW.md and must be reviewed when that setup changes.
+- **Amended (2026-12-21, Jon):** D48 removes base screenshot skips and
+  their verification. CI still fetches the event's exact base and head SHAs
+  at depth 1 and uses the PR merge checkout for the head tree.
 
 ### D39. Refuse paging calls that replay themselves (2026-11-15, Jon)
 - **Decision:** when `Result.save` is unset, the runner refuses a truncated
@@ -1094,6 +1127,11 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   - Raising the budget. GitHub caps comments at 65,536 bytes.
   - Always omitting copies. Readers would lose the full outputs even when
     they fit.
+- **Amended (2026-12-21, Jon):** D48 replaces the comment budget and
+  the Tests and screenshot tiers. The diff rules and the order of text
+  cuts stay. Under the 1,000,000-byte report cap, full copies go first,
+  largest section first, and whole trailing sections go last. The
+  omission notice points to `results.json` in the CI artifact.
 
 ### D47. Ember coding trial and how it graduates (2026-12-21, Jon)
 - **Decision.** Trial Ember 1.1 at high effort in stages. Jon uses the
@@ -1151,6 +1189,29 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 | 2026-12-21 | Home Assistant timestamp normaliser (`normalise_timestamp`, spec §4.0) | 1 | 67 of 67 on first hand-in | 7 of 7 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception to never raise; could hide a future bug) / none dismissed | 0 | Yes: only the two files asked for | **Pass** (stage 1: 1 of 3) |
 | 2026-12-21 | Home Assistant `domains` setting parser (`parse_domains`, spec §5) | 1 | 49 of 49 on first hand-in | 8 of 8 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception) / none dismissed | 0 | Yes: only the two files asked for | **Pass** (stage 1: 2 of 3) |
 | 2026-12-21 | Home Assistant `entity_ids` validator (`validate_entity_ids`, spec §3) | 1 | 49 of 49 on first hand-in | 9 of 9 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception) / none dismissed | 0 | Yes: only the two files asked for | **Pass** (stage 1: 3 of 3; promotion is Jon's call) |
+
+### D48. Keep text evidence in required CI (2026-12-21, Jon)
+- **Decision.** Keep the fixture-house CLI scenarios and text diffs in the
+  required CI run. The `evidence` job fetches the event's exact base and
+  head SHAs at depth 1 and shows both SHAs in its report. The report says
+  it is author-attested, produced by the PR's own code in its own CI run.
+  It appears on the job summary page and as `evidence.md` in the
+  `evidence` artifact, along with `results.json` containing each
+  scenario's full rendered before and after text. The artifact lasts 30
+  days. To fit GitHub's 1 MiB step summary limit, the report uses a
+  1,000,000-byte cap. It drops full before and after copies from the
+  largest sections first and keeps their diffs. It drops whole trailing
+  sections only if needed, with a notice pointing to `results.json`.
+  Building the report still gates `ci-ok`. Retire the publishing workflow,
+  bot comment and CI screenshots. Keep the `test` job summaries and drop
+  the JUnit XML artifact upload. Both CI workflows use read-only tokens.
+- **Why.** Jon can review changes in command output without maintaining
+  a screenshot pipeline or a workflow with a write token.
+- **Rejected.** Keep the bot comment and drop screenshots alone. That
+  retains the publisher and its write token.
+- **Status.** In effect from this PR. A two-way door. CI has stopped writing
+  to the orphan `pr-evidence` branch. Old PR images still load from it.
+  Deleting it awaits a separate decision from Jon.
 
 ### D51. Reviews at set stages; ask before astra xhigh (2026-12-21, Jon)
 - **Decision.** Reviews run at the stages in [REVIEW.md, "When reviews
