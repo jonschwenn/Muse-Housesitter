@@ -33,6 +33,7 @@ packages = [
   "housesitter",
   "housesitter.core",
   "housesitter.modules",
+  "housesitter.modules.home_assistant",
   "housesitter.modules.unifi_wifi",
   "housesitter.web",
 ]
@@ -42,6 +43,7 @@ packages = [
 # build; a missing file (dev checkouts, CI) builds fine without it.
 "housesitter" = ["_build.json"]
 "housesitter.web" = ["status.css"]
+"housesitter.modules.home_assistant" = ["SKILL.md"]
 "housesitter.modules.unifi_wifi" = ["SKILL.md"]
 
 [tool.pytest.ini_options]

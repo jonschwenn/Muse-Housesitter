@@ -1,8 +1,9 @@
-"""DEV/TEST ONLY fake UniFi OS controller. Never packaged, never deployed.
+"""DEV/TEST ONLY fake UniFi OS controller / Home Assistant. Never packaged, never deployed.
 
 A stdlib HTTPS server that plays a UniFi OS controller from the invented
-fixtures in ``tests/fixtures/unifi_wifi/``. It exists so the README guide
-can be tested end to end in a container:
+fixtures in ``tests/fixtures/unifi_wifi/``, or (``--module home_assistant``)
+a Home Assistant instance from ``tests/fixtures/home_assistant/``. It exists
+so the README guide can be tested end to end in a container:
 
 1. Make a throwaway self-signed certificate (the caller generates it;
    it never leaves /tmp)::
@@ -15,9 +16,11 @@ can be tested end to end in a container:
 
      python3 scripts/fake_unifi.py \\
        --cert /tmp/fake-cert.pem --key /tmp/fake-key.pem
-       # Options: --fixture-set typical|empty|large (default typical),
-       # --reject-login (every login gets 401), --port 0 for an
-       # OS-assigned port on 127.0.0.1.
+       # Options: --module unifi_wifi|home_assistant (default unifi_wifi),
+       # --fixture-set typical|empty|large (default typical),
+       # --reject-login (every UniFi login gets 401),
+       # --reject-token (every Home Assistant read gets 401),
+       # --port 0 for an OS-assigned port on 127.0.0.1.
 
 3. Point ``install/config.example.json`` at ``https://127.0.0.1:8443``
    with the printed ``fingerprint_sha256``, start ``housesitter serve``
@@ -37,6 +40,11 @@ Behaviour notes:
 * ``GET /proxy/network/api/s/<site>/self`` answers the account's own
   record (``self_view_only.json``, or ``self_admin.json`` with
   ``--admin-role``), which ``doctor --check`` reads for the role line.
+* With ``--module home_assistant`` only the HA reads are served
+  (``GET /api/config``, ``GET /api/states`` and
+  ``GET /api/history/period/<start>`` with any query). A read answers
+  401 unless it carries a non-empty bearer token, or always with
+  ``--reject-token``; anything else is 404, like the UniFi unknown paths.
 """
 
 from __future__ import annotations
@@ -58,11 +66,22 @@ FIXTURE_DIR = (
     / "fixtures"
     / "unifi_wifi"
 )
+HA_FIXTURE_DIR = (
+    Path(__file__).resolve().parent.parent
+    / "tests"
+    / "fixtures"
+    / "home_assistant"
+)
+
+MODULES = ("unifi_wifi", "home_assistant")
 
 _SITE_STAT_RE = re.compile(
     r"^/proxy/network/api/s/([A-Za-z0-9_-]{1,64})/stat/(sysinfo|device|sta)$"
 )
 _SITE_SELF_RE = re.compile(r"^/proxy/network/api/s/([A-Za-z0-9_-]{1,64})/self$")
+# The window start is one path segment; the history query is accepted but
+# ignored, so every window serves the same invented fixture.
+_HA_HISTORY_RE = re.compile(r"^/api/history/period/[^/?\s]+(\?.*)?$")
 # Which invented fixture file answers each stat endpoint. "typical" is the
 # small house in unifi_os_*.json; "empty" answers no APs and no clients;
 # "large" replays the bulk-client sta fixture. Every set reuses the existing
@@ -85,6 +104,25 @@ _FIXTURE_SETS = {
         "sta": "large_sta.json",
     },
 }
+# Which invented fixture file answers each Home Assistant read. Every set
+# reuses the one config fixture because no empty/large config exists.
+_HA_FIXTURE_SETS = {
+    "typical": {
+        "config": "typical_config.json",
+        "states": "typical_states.json",
+        "history": "typical_history.json",
+    },
+    "empty": {
+        "config": "typical_config.json",
+        "states": "empty_states.json",
+        "history": "empty_history.json",
+    },
+    "large": {
+        "config": "typical_config.json",
+        "states": "large_states.json",
+        "history": "large_history.json",
+    },
+}
 
 MAX_BODY_BYTES = 1024 * 1024
 
@@ -93,6 +131,22 @@ def _fixture(name):
     # type: (str) -> bytes
     with open(FIXTURE_DIR / name, "rb") as handle:
         return handle.read()
+
+
+def _ha_fixture(name):
+    # type: (str) -> bytes
+    with open(HA_FIXTURE_DIR / name, "rb") as handle:
+        return handle.read()
+
+
+def _has_bearer(value):
+    # type: (object) -> bool
+    """True when the Authorization header carries a non-empty bearer token."""
+    return (
+        isinstance(value, str)
+        and value.startswith("Bearer ")
+        and bool(value[7:].strip())
+    )
 
 
 def leaf_fingerprint(cert_path):
@@ -136,6 +190,9 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def do_GET(self):
+        if self.server.module == "home_assistant":
+            self._do_ha_get()
+            return
         if self.path == "/":
             self._send_json({})
             return
@@ -150,7 +207,29 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send_json({"error": "not found"}, status=404)
 
+    def _do_ha_get(self):
+        path = self.path or ""
+        if path == "/api/config":
+            key = "config"
+        elif path == "/api/states":
+            key = "states"
+        elif _HA_HISTORY_RE.match(path) is not None:
+            key = "history"
+        else:
+            self._send_json({"error": "not found"}, status=404)
+            return
+        if self.server.reject_token or not _has_bearer(
+            self.headers.get("Authorization")
+        ):
+            self._send_json({"message": "Unauthorized"}, status=401)
+            return
+        name = self.server.fixture_files[key]
+        self._send_json(json.loads(_ha_fixture(name).decode("utf-8")))
+
     def do_POST(self):
+        if self.server.module == "home_assistant":
+            self._send_json({"error": "not found"}, status=404)
+            return
         if self.path == "/api/auth/login":
             if self.server.reject_login:
                 self._send_json({"meta": {"rc": "error"}}, status=401)
@@ -195,17 +274,22 @@ class Handler(BaseHTTPRequestHandler):
 
 def build_server(
     cert_path, key_path, bind, port, fixture_set="typical", reject_login=False,
-    admin_role=False,
+    admin_role=False, module="unifi_wifi", reject_token=False,
 ):
-    # type: (str, str, str, int, str, bool, bool) -> ThreadingHTTPServer
+    # type: (str, str, str, int, str, bool, bool, str, bool) -> ThreadingHTTPServer
     # Test data only, and login accepts any secret: never reachable off-host.
     if not ipaddress.ip_address(bind).is_loopback:
         raise SystemExit("fake_unifi: --bind must be a loopback address")
-    if fixture_set not in _FIXTURE_SETS:
+    if module not in MODULES:
+        raise SystemExit(f"fake_unifi: unknown --module {module!r}")
+    sets = _HA_FIXTURE_SETS if module == "home_assistant" else _FIXTURE_SETS
+    if fixture_set not in sets:
         raise SystemExit(f"fake_unifi: unknown --fixture-set {fixture_set!r}")
     server = ThreadingHTTPServer((bind, port), Handler)
-    server.fixture_files = _FIXTURE_SETS[fixture_set]
+    server.module = module
+    server.fixture_files = sets[fixture_set]
     server.reject_login = reject_login
+    server.reject_token = reject_token
     server.admin_role = admin_role
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert_path, key_path)
@@ -220,6 +304,12 @@ def main(argv=None):
     parser.add_argument("--bind", default="127.0.0.1", help="Loopback address only.")
     parser.add_argument("--port", type=int, default=8443)
     parser.add_argument(
+        "--module",
+        default="unifi_wifi",
+        choices=sorted(MODULES),
+        help="which upstream to play: a UniFi OS controller or Home Assistant.",
+    )
+    parser.add_argument(
         "--fixture-set",
         default="typical",
         choices=sorted(_FIXTURE_SETS),
@@ -231,6 +321,11 @@ def main(argv=None):
         help="answer every login with 401 (bad-password evidence).",
     )
     parser.add_argument(
+        "--reject-token",
+        action="store_true",
+        help="answer every Home Assistant read with 401 (bad-token evidence).",
+    )
+    parser.add_argument(
         "--admin-role",
         action="store_true",
         help="answer the self record as an admin (role-problem evidence).",
@@ -238,17 +333,24 @@ def main(argv=None):
     args = parser.parse_args(argv)
     server = build_server(
         args.cert, args.key, args.bind, args.port, args.fixture_set, args.reject_login,
-        args.admin_role,
+        args.admin_role, args.module, args.reject_token,
     )
     host, port = server.socket.getsockname()[:2]
     print(f"fake_unifi: listening on https://{host}:{port}", flush=True)
     print(f"fake_unifi: fingerprint_sha256: {leaf_fingerprint(args.cert)}", flush=True)
     print(
-        f"fake_unifi: fixture_set: {args.fixture_set}"
-        f" reject_login: {'on' if args.reject_login else 'off'}",
+        f"fake_unifi: module: {args.module}"
+        f" fixture_set: {args.fixture_set}"
+        f" reject_login: {'on' if args.reject_login else 'off'}"
+        f" reject_token: {'on' if args.reject_token else 'off'}",
         flush=True,
     )
-    print("fake_unifi: DEV ONLY: test data from tests/fixtures/unifi_wifi/", flush=True)
+    fixture_path = (
+        "tests/fixtures/home_assistant/"
+        if args.module == "home_assistant"
+        else "tests/fixtures/unifi_wifi/"
+    )
+    print(f"fake_unifi: DEV ONLY: test data from {fixture_path}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

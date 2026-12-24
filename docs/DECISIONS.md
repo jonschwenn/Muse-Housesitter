@@ -1185,9 +1185,8 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Rejected.** Making Ember the default now, given the limited
   evidence. Judging by impression alone. Dropping cross-family review
   after graduation.
-- **Status.** In effect from this PR. A two-way door. Stage 1, 0 of 3.
-  Updated 2026-12-21: stage 1, 3 of 3 (see the scorecard). Moving to
-  stage 2 waits for Jon.
+- **Status.** Updated 2026-12-22: Jon approved stage 2. Stage 2, 0 of 5
+  after misses on tasks 4 and 5 (see the scorecard).
 
 **Scorecard**
 
@@ -1196,6 +1195,11 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 | 2026-12-21 | Home Assistant timestamp normaliser (`normalise_timestamp`, spec §4.0) | 1 | 67 of 67 on first hand-in | 7 of 7 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception to never raise; could hide a future bug) / none dismissed | 0 | Yes: only the two files asked for | **Pass** (stage 1: 1 of 3) |
 | 2026-12-21 | Home Assistant `domains` setting parser (`parse_domains`, spec §5) | 1 | 49 of 49 on first hand-in | 8 of 8 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception) / none dismissed | 0 | Yes: only the two files asked for | **Pass** (stage 1: 2 of 3) |
 | 2026-12-21 | Home Assistant `entity_ids` validator (`validate_entity_ids`, spec §3) | 1 | 49 of 49 on first hand-in | 9 of 9 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception) / none dismissed | 0 | Yes: only the two files asked for | **Pass** (stage 1: 3 of 3; promotion is Jon's call) |
+| 2026-12-22 | Snapshot normaliser (`normalise_states`, `normalise_source`, spec §4.1, §4.5) | 2 | 105 of 105 | 10 of 10 | 0 blockers, 0 should-fix, 2 nits accepted (catches every exception, and an empty token turns off the token check, so the module refuses an empty token) / none dismissed | 0 | Yes, only the two files asked for | **Pass** (stage 2: 1 of 5) |
+| 2026-12-22 | History request and normaliser (`history_request`, `normalise_history`, spec §3, §4.2) | 2 | 105 of 105 | 11 of 11 | 0 blockers, 0 should-fix, 1 nit accepted (catches every exception) / none dismissed | 0 | Yes, only the two files asked for | **Pass** (stage 2: 2 of 5) |
+| 2026-12-22 | Module wiring (config, `snapshot`, `get` for snapshots, doctor check, conformance fixtures) | 2 | 136 of 136 | 14 of 14 | 0 blockers, 0 should-fix, 2 nits accepted (catch-all exception handling when revalidating saves, and an unused cap argument after the runner took over capping, removed by Claude) / none dismissed | 0 | Yes | **Pass** (stage 2: 3 of 5) |
+| 2026-12-22 | `history` command | 2 | 70 of 70 | 11 of 12 (missed a version accepting any 2xx status because the tests sent those statuses only with a wrong-shaped body) | 0 blockers, 0 should-fix / none dismissed | 0 | Yes | **Miss** (stage 2: 0 of 5) |
+| 2026-12-22 | `get` for saved history | 2 | 54 of 54 | 11 of 12 (missed a version accepting any ID starting with "history" because the tests tried look-alike prefixes only with no file behind them. The brief's wording "another kind name" was open to Ember's reading. Jon may revisit.) | 0 blockers, 0 should-fix, 1 nit accepted (the missing-result message said "snapshot" for history IDs, fixed by Claude) / none dismissed | 0 | Yes | **Miss** (stage 2: 0 of 5) |
 
 ### D48. Keep text evidence in required CI (2026-12-21, Jon)
 - **Decision.** Keep the fixture-house CLI scenarios and text diffs in the

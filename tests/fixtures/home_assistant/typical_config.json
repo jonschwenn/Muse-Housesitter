@@ -1,0 +1,15 @@
+{
+  "version": "2026.1.0",
+  "time_zone": "Europe/Example_City",
+  "location_name": "Example Home",
+  "latitude": 51.5,
+  "longitude": -0.125,
+  "elevation": 25,
+  "unit_system": {
+    "length": "km",
+    "mass": "kg"
+  },
+  "currency": "EUR",
+  "country": "XX",
+  "name": "Example Home"
+}

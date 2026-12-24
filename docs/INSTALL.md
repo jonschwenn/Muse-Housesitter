@@ -3,7 +3,9 @@
 ## Guided install with Muse
 
 Muse runs commands as the SDK's run-as account, without a sudo password.
-Housesitter is read-only: Muse must not change anything in UniFi.
+Housesitter is read-only. Muse must not change anything in UniFi or Home
+Assistant. For Home Assistant, follow [its setup steps](#set-up-home-assistant)
+after installing Housesitter.
 
 **Who does what.** Muse does everything that needs no sudo. The owner
 runs the one sudo install command and the steps only a person can do.
@@ -178,8 +180,8 @@ if missing.
 You also need git, openssl, Python's venv support, and sudo on your own
 account. During install and upgrade, the Pi needs internet access to GitHub
 for the clone and to PyPI, where pip downloads setuptools to build the
-package. After installation, Housesitter needs only access to the UniFi
-console's HTTPS port.
+package. After installation, Housesitter needs access to the HTTPS ports
+of the systems you enable, such as UniFi or Home Assistant.
 Know which account the SDK runs commands as: it is the account chosen at SDK
 installation, or the account supplied to its `--run-as` option. Use that
 same account for Housesitter; below, replace `RUN_AS_USER` with its name.
@@ -396,6 +398,64 @@ command returns a report successfully. Each entry in `data.modules` has a
 `upstream_auth` identifies a failed check, and `check_problem` means the
 check ran but found a problem it reports in a `problem:` line. A successful check's `logout ok`
 message means logout was attempted, not confirmed.
+
+#### Set up Home Assistant
+
+In Home Assistant, create a dedicated non-admin account for Housesitter.
+Use the **Read only** group where available. Sign in as that account and
+create a long-lived access token in its profile. The token acts with that
+account's permissions.
+
+As the SDK's run-as account, save the token in
+`~/.config/housesitter/secrets/ha_token` with mode 600. Enter it privately
+at the hidden prompt below. Keep the token out of config, shell commands,
+logs and messages, including messages to Muse.
+
+```sh
+set +x
+umask 077
+mkdir -p ~/.config/housesitter/secrets
+chmod 700 ~/.config/housesitter/secrets
+read -r -s -p 'Home Assistant token: ' ha_value
+printf '\n'
+touch ~/.config/housesitter/secrets/ha_token
+chmod 600 ~/.config/housesitter/secrets/ha_token
+printf '%s' "$ha_value" > ~/.config/housesitter/secrets/ha_token
+unset ha_value
+```
+
+Add a `home_assistant` entry under `modules` in
+`~/.config/housesitter/config.json`. Keep any other entries you use. If
+you won't use UniFi, set its `enabled` to `false`. Replace the example
+address with your Home Assistant HTTPS origin, including the port if
+needed. Put only the filename in `token_secret`.
+
+```json
+{
+  "modules": {
+    "home_assistant": {
+      "enabled": true,
+      "base_url": "https://192.0.2.10:8123",
+      "token_secret": "ha_token",
+      "tls": {}
+    }
+  }
+}
+```
+
+Housesitter requires verified HTTPS for Home Assistant. Use `tls: {}`
+for system trust, set `tls.ca_file` for a private CA (with
+`tls.server_hostname` if you connect by IP and the certificate names a
+host), or set `tls.fingerprint_sha256` to pin the leaf certificate. Verify
+a pin through a trusted independent source before saving it.
+`tls.insecure: true` is refused.
+
+Run `housesitter doctor --check` in the run-as shell. Look for
+“Home Assistant answered and accepted the token” in the Home Assistant
+entry. Confirm separately in Home Assistant that the account is not an
+administrator. Doctor checks token acceptance by reading `/api/config`.
+See the [Home Assistant module spec](modules/home_assistant.md) for the
+other settings.
 
 ### 7. Make the commands available to Muse
 

@@ -18,14 +18,15 @@ comparisons, scores, or advice.
 ## Run history
 
 The collector records attempts for issue #40. `sdk.Command` has `collects: bool = False`. A module command sets it to `True` if it
-contacts upstream or saves a result. The first is `unifi_wifi.snapshot`
-(`housesitter.unifi_wifi.snapshot` at the CLI). Conformance fails a command
-that makes HTTP calls or saves without declaring it, including saves made
-directly through `Context` and saves requested in a `Result`.
+contacts upstream or saves a result. Built-in collecting commands are
+`unifi_wifi.snapshot`, `home_assistant.snapshot` and `home_assistant.history`.
+Conformance fails a command that makes HTTP calls or saves without
+declaring it, including saves made directly through `Context` and saves
+requested in a `Result`.
 
 History records collecting module commands, `housesitter doctor --check`,
 and `invoke housesitter.doctor` with `check` set to true (D49). Doctor
-checks sign in to the systems they check. Plain `doctor`, doctor with
+checks use each enabled module's credentials. Plain `doctor`, doctor with
 `check` set to false, `describe`, `list`, `get`, and `config-check` use
 local information and leave no run record.
 
@@ -130,18 +131,22 @@ records at each request. A browser reload never checks the controller.
    in the checks this page makes.” An unreadable config or history makes
    the affected status unknown. It does not establish a successful run.
 2. **Systems.** Show each enabled module's title, version, and configured
-   host and effective port. For UniFi, read the host and port from `base_url`
-   and use port 443 when omitted. Show no username, secret name, or URL
-   userinfo. Show the full declared HTTP allow-list as method and path
-   pattern, with sign-in and sign-out marked, including sign-out by GET.
+   host and effective port. For UniFi and Home Assistant, read the host and
+   port from `base_url` and use port 443 when omitted. Show no username,
+   secret name, or URL userinfo. Show the full declared HTTP allow-list
+   as method and path pattern, with sign-in and sign-out marked, including
+   sign-out by GET.
    Explain the site placeholder, if used, and label rules used only by
    `doctor --check`. Say “Housesitter refuses any other request.” Reads and
    sign-in/sign-out are the only permitted actions. An allow-list entry can
    still be refused by the HTTP client's path checks. Today that happens for
-   UniFi's declared `GET /` rule. The page cannot verify the UniFi account's
-   role. `housesitter doctor --check` attempts to verify View Only access and
-   reports when it cannot. Disabled modules appear here by name as disabled,
-   with no details, history or saved-result links.
+   UniFi's declared `GET /` rule. The page cannot verify the upstream
+   account's role, and says that `housesitter doctor --check` reports what it
+   can check about the account and what it cannot. For UniFi, doctor attempts
+   to verify View Only access. For Home Assistant, doctor checks token
+   acceptance and asks the owner to confirm the account is non-admin.
+   Disabled modules appear here by name as disabled, with no details,
+   history or saved-result links.
 3. **Recent runs.** Per enabled module, show newest start first. Each row
    gives the start time, command, outcome, error code with its fixed sentence
    if any, return size in bytes for a success, and whether only a first part was returned. Link the saved id if

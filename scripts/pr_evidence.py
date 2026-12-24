@@ -59,8 +59,10 @@ class ReportTooLarge(Exception):
 # head run see the SAME fake, so the diff shows only code changes. The base
 # tree's fake and fixtures are never used.
 #
-#   "fake": {"fixture_set": "typical",              # typical|empty|large
-#            "reject_login": false,                 # 401 on every login
+#   "fake": {"module": "unifi_wifi",                # or "home_assistant"
+#            "fixture_set": "typical",              # typical|empty|large
+#            "reject_login": false,                 # 401 on every login (UniFi)
+#            "reject_token": false,                 # 401 on every HA read
 #            "bad_fingerprint": false,              # pin a wrong fingerprint
 #            "admin_role": false},                  # self record is an admin
 #   "steps": [{"argv": [...]}, ...]                 # sharing one HOME
@@ -78,13 +80,16 @@ class ReportTooLarge(Exception):
 # outside "data" (truncated, more, warnings, source, schema) in full, so
 # summary counts and paging behaviour still diff; the step header says so.
 # Every planted secret value in the repo contains this marker: the evidence
-# password below, the UniFi hostile fixtures, and any future planted token.
-# Any appearance in published output is treated as a leak (see _refuse_leak).
+# password and Home Assistant token below, the UniFi hostile fixtures, and
+# any future planted token. Any appearance in published output is treated as
+# a leak (see _refuse_leak).
 LEAK_MARKER = "PLANTED-SECRET"
 EVIDENCE_PASSWORD = LEAK_MARKER + "-evidence-unifi-wifi-01"
+EVIDENCE_HA_TOKEN = LEAK_MARKER + "-evidence-home-assistant-01"
 FAKE_SCRIPT = Path("scripts/fake_unifi.py")
 FAKE_BOOT_TIMEOUT_S = 30
 FIXTURE_SETS = ("typical", "empty", "large")
+FAKE_MODULES = ("unifi_wifi", "home_assistant")
 
 
 class FakeError(Exception):
@@ -587,10 +592,19 @@ def validate_fake_spec(spec: object, scenario_id: str) -> dict:
     """Check a scenario's "fake" block; authoring bugs fail loudly."""
     if not isinstance(spec, dict):
         raise ValueError(f"scenario {scenario_id!r}: 'fake' must be an object")
-    unknown = set(spec) - {"fixture_set", "reject_login", "bad_fingerprint", "admin_role"}
+    unknown = set(spec) - {
+        "module", "fixture_set", "reject_login", "reject_token",
+        "bad_fingerprint", "admin_role",
+    }
     if unknown:
         raise ValueError(
             f"scenario {scenario_id!r}: unknown 'fake' keys: {sorted(unknown)}"
+        )
+    module = spec.get("module", "unifi_wifi")
+    if module not in FAKE_MODULES:
+        raise ValueError(
+            f"scenario {scenario_id!r}: 'module' must be one of "
+            f"{list(FAKE_MODULES)}, got {module!r}"
         )
     fixture_set = spec.get("fixture_set", "typical")
     if fixture_set not in FIXTURE_SETS:
@@ -598,12 +612,26 @@ def validate_fake_spec(spec: object, scenario_id: str) -> dict:
             f"scenario {scenario_id!r}: 'fixture_set' must be one of "
             f"{list(FIXTURE_SETS)}, got {fixture_set!r}"
         )
-    for key in ("reject_login", "bad_fingerprint", "admin_role"):
+    for key in ("reject_login", "reject_token", "bad_fingerprint", "admin_role"):
         if key in spec and type(spec[key]) is not bool:
             raise ValueError(f"scenario {scenario_id!r}: {key!r} must be a bool")
+    # A reject flag for the other module would silently do nothing: the fake
+    # only reads its own module's flags, so setting the wrong one is loud.
+    if module == "home_assistant":
+        for key in ("reject_login", "admin_role"):
+            if spec.get(key, False):
+                raise ValueError(
+                    f"scenario {scenario_id!r}: {key!r} is only for 'unifi_wifi'"
+                )
+    elif spec.get("reject_token", False):
+        raise ValueError(
+            f"scenario {scenario_id!r}: 'reject_token' is only for 'home_assistant'"
+        )
     return {
+        "module": module,
         "fixture_set": fixture_set,
         "reject_login": bool(spec.get("reject_login", False)),
+        "reject_token": bool(spec.get("reject_token", False)),
         "bad_fingerprint": bool(spec.get("bad_fingerprint", False)),
         "admin_role": bool(spec.get("admin_role", False)),
     }
@@ -767,10 +795,13 @@ def run_fake(head_tree: Path, spec: dict, cert_path: str, key_path: str):
         "--key", key_path,
         "--bind", "127.0.0.1",
         "--port", "0",
+        "--module", spec.get("module", "unifi_wifi"),
         "--fixture-set", spec["fixture_set"],
     ]
     if spec["reject_login"]:
         argv.append("--reject-login")
+    if spec.get("reject_token"):
+        argv.append("--reject-token")
     if spec.get("admin_role"):
         argv.append("--admin-role")
     try:
@@ -822,6 +853,26 @@ def write_fake_home(home: str, fake: FakeInfo, spec: dict) -> None:
     if spec["bad_fingerprint"]:
         first = "0" if not fingerprint.startswith("0") else "1"
         fingerprint = first + fingerprint[1:]
+    if spec.get("module", "unifi_wifi") == "home_assistant":
+        config = {
+            "housesitter": {"identifiers": "full", "retention": 500},
+            "modules": {
+                "home_assistant": {
+                    "enabled": True,
+                    "base_url": f"https://127.0.0.1:{fake.port}",
+                    "token_secret": "ha_token",
+                    "tls": {"fingerprint_sha256": fingerprint},
+                    "request_timeout_s": 15,
+                }
+            },
+        }
+        (cfg_dir / "config.json").write_text(
+            json.dumps(config, indent=2, sort_keys=True)
+        )
+        secret_path = secrets_dir / "ha_token"
+        secret_path.write_text(EVIDENCE_HA_TOKEN)
+        os.chmod(secret_path, 0o600)
+        return
     config = {
         "housesitter": {"identifiers": "full", "retention": 500},
         "modules": {

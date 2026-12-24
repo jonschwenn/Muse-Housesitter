@@ -1,0 +1,8 @@
+{
+  "version": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv",
+  "time_zone": "Zone\u202eName\u200bExample",
+  "location_name": "Home of PLANTED-SECRET-ha-token-1",
+  "latitude": 51.5,
+  "internal_url": "https://example.invalid/?auth=PLANTED-SECRET-ha-token-1",
+  "version_token_echo": "PLANTED-SECRET-ha-token-1"
+}

@@ -19,10 +19,11 @@ recommendations, and you decide what to change.
 
 > **Status: early.** The core runs commands: runner, store, drop-ins, and
 > CLI (`invoke`, `list`, `describe`, `doctor`, `dropins`, `install-commands`,
-> `config-check`, `serve`). The built-in `unifi_wifi` module collects and
-> saves WiFi snapshots; the status page serves saved results. The conformance
-> suite covers the built-in module. See [the architecture](docs/ARCHITECTURE.md) and
-> [the first module's spec](docs/modules/unifi_wifi.md).
+> `config-check`, `serve`). The built-in modules collect and save UniFi WiFi
+> snapshots and Home Assistant states and history. The status page serves
+> saved results. The conformance suite covers both modules. See the
+> [architecture](docs/ARCHITECTURE.md), [UniFi spec](docs/modules/unifi_wifi.md)
+> and [Home Assistant spec](docs/modules/home_assistant.md).
 
 `housesitter describe` lists modules and commands; each command's required
 and optional parameters are lists sorted by name, with a name, type, and
@@ -39,7 +40,9 @@ other findings remain available in the same report.
 - A Raspberry Pi (or other Linux box) already running the Muse Linux gadget
   SDK, updated to a build that loads drop-in commands (after 2026-10-29).
 - Python 3.9+ with venv, git, and openssl.
-- A UniFi console where you can create a local View Only account.
+- For UniFi, a console where you can create a local View Only account.
+  For Home Assistant, an HTTPS endpoint and a dedicated non-admin account
+  with a long-lived token.
 - Your own sudo-capable account on the Pi.
 - Internet access to GitHub and PyPI during install.
 
@@ -50,9 +53,9 @@ Tell Muse:
 > Install Housesitter from https://github.com/jonschwenn/Muse-Housesitter on this Raspberry Pi.
 
 Muse follows [the install guide](docs/INSTALL.md) and will ask you to do the
-few steps it can't: create the View Only UniFi account, run one install
-command with sudo, save the password file yourself, and restart the Muse
-service.
+few steps that need you. Set up the account and save the credential for
+each module you enable, run one install command with sudo, and restart
+the Muse service.
 
 Prefer to do it by hand, or upgrading/uninstalling? See
 [docs/INSTALL.md](docs/INSTALL.md).
@@ -62,6 +65,7 @@ Prefer to do it by hand, or upgrading/uninstalling? See
 | Module | Gathers | Status |
 |--------|---------|--------|
 | `unifi_wifi` | WiFi radio metrics from a local UniFi controller: APs, channels, channel load, client signal, negotiated rates, and retries. | Implemented |
+| `home_assistant` | Current entity states and recorded states for selected entities over a time window. | Implemented |
 
 New data sources are added as modules. See [`docs/MODULES.md`](docs/MODULES.md).
 

@@ -128,6 +128,93 @@
         {"argv": ["invoke", "housesitter.unifi_wifi.snapshot"]},
         {"argv": ["invoke", "housesitter.unifi_wifi.get", "--params", "{\"id\": \"$saved_id(0)\"}"]}
       ]
+    },
+    {
+      "id": "invoke-home-assistant-snapshot",
+      "title": "Home Assistant snapshot with no config (config_invalid)",
+      "argv": ["invoke", "housesitter.home_assistant.snapshot"],
+      "expect_exit": 1
+    },
+    {
+      "id": "invoke-home-assistant-history",
+      "title": "Home Assistant history with no config (config_invalid)",
+      "argv": ["invoke", "housesitter.home_assistant.history", "--params", "{\"entity_ids\": [\"sensor.demo_room_temperature\"], \"hours\": 1}"],
+      "expect_exit": 1
+    },
+    {
+      "id": "invoke-home-assistant-get",
+      "title": "Home Assistant get with no config",
+      "argv": ["invoke", "housesitter.home_assistant.get", "--params", "{\"id\": \"snapshot_20261201T000000Z_abcd\"}"],
+      "expect_exit": 1
+    },
+    {
+      "id": "home-assistant-snapshot-typical",
+      "title": "Home Assistant snapshot from the fake (typical house)",
+      "argv": ["invoke", "housesitter.home_assistant.snapshot"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical"}
+    },
+    {
+      "id": "home-assistant-snapshot-empty",
+      "title": "Home Assistant snapshot from the fake (empty house)",
+      "argv": ["invoke", "housesitter.home_assistant.snapshot"],
+      "fake": {"module": "home_assistant", "fixture_set": "empty"}
+    },
+    {
+      "id": "home-assistant-snapshot-auth-rejected",
+      "title": "Home Assistant snapshot with the token rejected (upstream_auth)",
+      "argv": ["invoke", "housesitter.home_assistant.snapshot"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical", "reject_token": true},
+      "expect_exit": 1
+    },
+    {
+      "id": "home-assistant-snapshot-tls-mismatch",
+      "title": "Home Assistant snapshot with a wrong certificate fingerprint (upstream_tls)",
+      "argv": ["invoke", "housesitter.home_assistant.snapshot"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical", "bad_fingerprint": true},
+      "expect_exit": 1
+    },
+    {
+      "id": "home-assistant-history-typical",
+      "title": "Home Assistant history from the fake (typical house)",
+      "argv": ["invoke", "housesitter.home_assistant.history", "--params", "{\"entity_ids\": [\"sensor.demo_room_temperature\", \"binary_sensor.demo_door\"], \"hours\": 1, \"end_time\": \"2026-12-01T01:00:00Z\"}"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical"}
+    },
+    {
+      "id": "home-assistant-snapshot-large",
+      "title": "Home Assistant snapshot from the large fixture, truncated, plus its first follow-up page",
+      "argv": ["invoke", "housesitter.home_assistant.snapshot"],
+      "fake": {"module": "home_assistant", "fixture_set": "large"},
+      "render": "data-counts",
+      "steps": [
+        {"argv": ["invoke", "housesitter.home_assistant.snapshot"]},
+        {"argv": ["invoke", "$more_command(0)", "--params", "$more_params(0)"]}
+      ]
+    },
+    {
+      "id": "home-assistant-get-snapshot",
+      "title": "Home Assistant get of the snapshot just taken",
+      "argv": ["invoke", "housesitter.home_assistant.get", "--params", "{\"id\": \"$saved_id(0)\"}"],
+      "fake": {"module": "home_assistant", "fixture_set": "empty"},
+      "steps": [
+        {"argv": ["invoke", "housesitter.home_assistant.snapshot"]},
+        {"argv": ["invoke", "housesitter.home_assistant.get", "--params", "{\"id\": \"$saved_id(0)\"}"]}
+      ]
+    },
+    {
+      "id": "home-assistant-get-history",
+      "title": "Home Assistant get of the history just taken",
+      "argv": ["invoke", "housesitter.home_assistant.get", "--params", "{\"id\": \"$saved_id(0)\"}"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical"},
+      "steps": [
+        {"argv": ["invoke", "housesitter.home_assistant.history", "--params", "{\"entity_ids\": [\"sensor.demo_room_temperature\", \"binary_sensor.demo_door\"], \"hours\": 1, \"end_time\": \"2026-12-01T01:00:00Z\"}"]},
+        {"argv": ["invoke", "housesitter.home_assistant.get", "--params", "{\"id\": \"$saved_id(0)\"}"]}
+      ]
+    },
+    {
+      "id": "home-assistant-doctor-check",
+      "title": "Home Assistant doctor check against the fake",
+      "argv": ["doctor", "--check"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical"}
     }
   ]
 }

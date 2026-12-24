@@ -2,10 +2,11 @@
 
 Status: the core API, registry, config, Context, HTTP client, secrets,
 store, runner, envelopes, drop-ins, CLI, and read-only status server are
-implemented, along with the built-in `unifi_wifi` data module. The conformance
-suite is implemented in `tests/conformance/`. The `housesitter conformance` CLI command is
-**Planned**. The UniFi module exposes the snapshot and saved-result commands described
-in its module spec.
+implemented, along with the built-in `unifi_wifi` and `home_assistant`
+modules. Both modules collect current readings and read saved results.
+Home Assistant also collects recorded states over a requested window.
+The conformance suite is implemented in `tests/conformance/`. The
+`housesitter conformance` CLI command is **Planned**.
 
 ## 1. The kernel of purpose
 
