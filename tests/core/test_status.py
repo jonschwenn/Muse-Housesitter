@@ -333,6 +333,10 @@ class TestOverview:
         assert "refused by the HTTP client&#x27;s path checks" in text
         assert "cannot verify the upstream account" in text
         assert "housesitter doctor --check" in text
+        # Module-neutral: Home Assistant's doctor check cannot verify a
+        # View Only role, so the page must not promise one.
+        assert "reports what it can check about the account" in text
+        assert "View Only" not in text
 
     def test_default_port_443_when_omitted(self, tmp_path):
         home, registry = _configure(

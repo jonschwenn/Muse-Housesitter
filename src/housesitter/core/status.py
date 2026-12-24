@@ -814,8 +814,8 @@ def _systems_html(registry: Any, config: Any) -> str:
         lines.append(f"      <p>{_t(_PATH_CHECKS)}</p>")
         lines.append(
             "      <p>The page cannot verify the upstream account’s role. "
-            "<code>housesitter doctor --check</code> attempts to verify "
-            "View Only access and reports when it cannot.</p>"
+            "<code>housesitter doctor --check</code> reports what it can "
+            "check about the account and says what it cannot.</p>"
         )
     lines.append("    </section>")
     return "\n".join(lines)

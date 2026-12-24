@@ -1,8 +1,8 @@
 # Module spec: `home_assistant` — Home Assistant states and history
 
-Draft for Jon's review. **Planned**. No code exists. Code waits for Jon's
-spec approval and Ember to pass stage 1, with Spark at max as the fallback.
-[Minimum-core plan](../proposals/minimum-core.md#tracks)
+Status: implemented in version 0.1.0. The module collects current states
+and recorded history, and reads both kinds of saved results. Live checks
+against a Home Assistant instance are still open (§7).
 
 ## 1. Purpose
 
@@ -17,7 +17,8 @@ readings and bounded history.
 
 ### What it cannot see
 
-V1 covers states and recorded history. Area and device names, Spook repairs,
+The module covers states and recorded history for entities in configured
+domains that the account can read. Area and device records, Spook repairs,
 images, calendars and logs are out of scope. Muse handles comparisons.
 
 ## 2. Upstream
@@ -31,10 +32,13 @@ in the user's profile. It acts as that user without separate scopes.
 · [HA permissions](https://developers.home-assistant.io/docs/auth_permissions/)
 
 `token_secret` names a mode-600 file in `secrets/` beside the active
-config. Read it through `ctx.secret` for Context log redaction. Send it
-only in the Authorization header as a bearer token to the configured
-origin, over verified HTTPS only. Keep it out of arguments,
-config values, output, logs, saves and errors. The core refuses redirects.
+config. The module reads it through `ctx.secret` for Context log redaction.
+After the secret reader removes one optional trailing line ending, the
+token must be nonempty and contain only printable ASCII characters
+U+0021 through U+007E. The module sends it as a bearer token in the
+Authorization header only to the configured origin over verified HTTPS.
+Keep it out of arguments, config values, output, logs, saves and errors.
+The core refuses redirects.
 
 ### 2.2 API
 
@@ -70,33 +74,30 @@ and logbook can expose personal data. See the [design](../proposals/home-assista
 
 ### 2.4 TLS
 
-Require verified HTTPS (Jon, 2026-12-21; HA-6). Use system trust, a
+Require verified HTTPS (Jon, 2026-12-21, HA-6). Use system trust, a
 trusted `tls.ca_file` with `tls.server_hostname` when needed, or a leaf
-pin in `tls.fingerprint_sha256`. The module rejects HTTP and
-`tls.insecure: true` before sending a request. Failed verification sends
-no token. HA defaults to HTTP, so the owner sets up TLS first. A
-plain-HTTP setting was rejected: it would send the token readable on the
-LAN.
+certificate pin in `tls.fingerprint_sha256`. An HTTP URL fails config
+validation. The module refuses `tls.insecure: true` with `config_invalid`
+before opening a connection. The client sends the token only after TLS
+verification. Set up HTTPS on the endpoint before configuring the module.
 
 ## 3. Commands
 
-Command prefix: `housesitter.home_assistant.`. Envelope schemas use
+Every command name starts with `housesitter.home_assistant.`. Envelope schemas use
 `housesitter.home_assistant.<command>/1`. Params with `?` are optional.
 
 | Command | Timeout | Parameters and behaviour |
 |---------|---------|--------------------------|
-| `snapshot` | 60 s | `label?: string`, at most 200 characters. Reads config and states with at most two requests. Saves as kind `snapshot`. |
+| `snapshot` | 60 s | `label?: string`, at most 200 characters. Reads `GET /api/config`, then `GET /api/states`. Saves as kind `snapshot`. |
 | `history` | 60 s | `entity_ids: array`, `hours: integer`, `end_time?: string`, `label?: string` (at most 200 characters). One history request. Saves as kind `history`. |
 | `get` | 10 s | `id: string` (saved result ID), `section?: string` (`entities` or `samples`), `offset?: integer` (default 0, min 0). Reads a complete saved result or one list from its offset. |
 
-**Planned.** If [D49](../proposals/minimum-core.md#proposed-entry-b-d49-replace-the-dashboard-and-retire-notes)
-is approved, `snapshot` and `history` are collecting commands and will
-be recorded in run history.
+Run history records attempts to run the two collecting commands,
+`snapshot` and `history`. See [D49](../DECISIONS.md#d49-transparency-page-and-run-history-2026-12-21-jon).
 
-The SDK supports string, integer, number, boolean and object settings
-and params. Only params also support arrays. Declare the label length
-and the section enum in the params. The runner checks the
-array type, and the handler checks its elements.
+The runner validates declared parameter types, bounds, the label length
+and the section choices before calling the handler. The history handler
+checks the array elements.
 
 History takes 1–20 distinct entity IDs, all in configured domains, and
 `hours` from 1 through 168. Each ID is at most 128 characters and matches
@@ -104,22 +105,39 @@ History takes 1–20 distinct entity IDs, all in configured domains, and
 out-of-range windows give `bad_params` without a request. `end_time` is a
 valid UTC calendar timestamp in exact form `YYYY-MM-DDTHH:MM:SSZ`. It
 defaults to `ctx.now()` rounded down to the second. Subtract `hours` to
-form the start. Reject a window whose start cannot be represented.
+form the start. A window whose start cannot be represented gives
+`bad_params`.
+
+Before opening a connection, the module checks the following in order.
+
+1. Refuse `tls.insecure: true` with `config_invalid`.
+2. Refuse an invalid `domains` setting with `config_invalid`.
+3. Refuse an unreadable, empty or incorrectly formatted token with
+   `secret_unreadable`.
+4. For collection, refuse a label containing the token with `bad_params`.
+5. For history, refuse invalid entity IDs or an ID containing the token
+   with `bad_params`, then refuse an invalid time window with `bad_params`.
 
 From invocation start the runner gives collection 57 s and saved reads
 7 s. The HTTP client caps each socket wait at the smaller of
 `request_timeout_s` and the time left. A watchdog enforces the remaining
 handler deadline across the request.
-Successful reads require HTTP 200 and a JSON body of the expected root
-shape. Oversized bodies (over 8 MiB), unreadable JSON or a wrong root shape
-give `upstream_unexpected`. Fail the command and save no partial result.
-Output paging applies only after the full response has been read.
+Successful reads require HTTP 200 and a JSON object for config or a JSON
+array for states or history. HTTP 401 and 403 give `upstream_auth`.
+The client refuses redirects. A different status, including another 2xx,
+gives `upstream_unexpected`. So does unreadable JSON, a wrong root type
+or a body over 8 MiB.
+A failed read saves nothing. Output paging starts after the full response
+has been read.
 
-`get` gives `not_found` for an invalid, missing or unreadable save.
-`section` must fit the saved kind: `entities` for a snapshot, `samples` for
-a history. The wrong one, or a positive offset without a section, gives
-`bad_params`. Past the list's end the page is empty. Domain settings apply
-at collection.
+`get` uses the local store without contacting HA or reading the token.
+It first refuses a positive offset without a section with `bad_params`.
+It uses the ID prefix to select the kind (`snapshot_` or `history_`).
+Other prefixes, invalid IDs and missing, unreadable or damaged saves give
+`not_found` with “That saved result was not found.” Once the save passes
+validation (§4.4), a section that does not fit its kind gives `bad_params`.
+Use `entities` for a snapshot or `samples` for a history. An offset past
+the list's end returns an empty list. Domain settings apply at collection.
 
 ## 4. Output schema
 
@@ -128,27 +146,32 @@ at collection.
 **I** marks identifiers, **U** untrusted text and **—** neither. A type
 with `?` allows null. Counts are nonnegative. Empty arrays are valid.
 
-Mark identifiers and untrusted text in `Field` declarations for collection
-and saved reads. With `housesitter.identifiers: "none"`, declaring `data.entities[].entity_id`
-and `data.samples[].entity_id` as identifiers omits those keys from output,
-including `get` pages. The runner strips control, formatting and surrogate
-characters, collapses whitespace and caps declared untrusted strings.
-Validate IDs before shaping. Keep text in field values, away from keys,
-instructions, descriptions, warnings and paging params.
+The `Field` declarations mark identifiers and untrusted text for
+collection and saved reads. With `housesitter.identifiers: "none"`, the
+runner omits `data.entities[].entity_id` and `data.samples[].entity_id`
+from output, including `get` pages. The module cleans upstream text by collapsing
+whitespace, removing control, format and surrogate characters, and
+trimming the ends. The runner applies the length caps from the declared
+`max_len` values in the tables below. Entity IDs must pass format and
+length validation before shaping. Text stays in field values, away from
+keys, instructions, descriptions, warnings and paging params.
 
-Build fresh objects from the declared fields at collection and on saved
-reads. The runner saves full normalised data and source before applying
-output projection. Discard all other attributes and all `context`, including
-`context.user_id`.
+The module builds fresh objects from the declared fields at collection and
+on saved reads. The runner saves the full normalised data and source,
+including entity IDs, regardless of the output identifier setting. The
+module discards other attributes and all `context`, including `context.user_id`.
 
-Look for the token as an exact, case-sensitive substring of each upstream
-string, first as received and again after shaping. Where it is found, set a
-nullable field to null and drop the row if the field is `entity_id`, the
-only required upstream text. Reject a label or entity ID argument that
-contains it as `bad_params`. Use fixed text for errors and counted warnings.
+For upstream text fields, the module checks for the token as an exact,
+case-sensitive substring in the original value and again after cleaning.
+Both checks precede the length cap so the cap cannot leave part of a
+detected token in the result. A match in a nullable text field makes it
+null. A match in an entity ID drops the corresponding row or history
+series. IDs that pass validation already have a clean form. Timestamps
+are parsed and rebuilt as described below. The module checks label and
+entity ID arguments for the same exact match before collection. Errors
+and collection warnings use fixed text.
 
-Fields of `data` by command. A key not listed for a command is absent, not
-null or empty.
+Each command includes the listed fields in `data`.
 
 `data`
 
@@ -176,8 +199,12 @@ unusable. Upstream timestamp text is never passed through.
 `snapshot` includes `entities` and `summary`. HA returns the entities the
 user may read. Select configured domains locally before saving or returning
 data. Skip rows with invalid IDs or unreadable objects. For a repeated ID
-keep the first valid row in the order HA sent them. Warn with the counts of invalid and duplicate
-rows. Excluded domains are expected and need no warning.
+keep the first valid row in the order HA sent them. Valid IDs outside
+the configured domains are skipped without a warning. Each count above
+zero adds its warning, in this order.
+
+- `invalid state rows skipped: N`
+- `repeated state rows skipped: N`
 
 `data.entities[]`
 
@@ -192,25 +219,30 @@ rows. Excluded domains are expected and need no warning.
 | `last_changed` | string? | `last_changed` | Time HA last changed state. | — |
 | `last_updated` | string? | `last_updated` | Time HA last updated the record. | — |
 
-Wrong-type or missing text and unusable timestamps become null. Keep the
-state as HA's text, in its stated unit, with no conversion. If `unit` is
-null the unit is unspecified. There is no separate domain or numeric
-field: the domain is the part of `entity_id` before the dot, and Muse can
-interpret numeric state text. This follows D45's preference for keeping
-measurements and omitting redundant derived fields.
+Wrong-type, missing or blank optional text and unusable timestamps become
+null. The module keeps HA's state text in its stated unit without conversion.
+A null `unit` means the unit is unspecified. The domain is the part of
+`entity_id` before the dot. Muse interprets numeric state text. This
+follows D45's preference for keeping measurements and omitting redundant
+derived fields.
 
 ### 4.2 History
 
 `history` includes `samples`, `summary`, `start_time` and `end_time`. The
-window times are UTC in exact form `YYYY-MM-DDTHH:MM:SSZ`. The proposed
-mapping reads rows by series. The first row names the entity, and a later
-row in that series may omit the ID when HA sends a minimal response.
-Skip a series whose first ID is missing, invalid or unrequested. Skip a
-row that carries a different ID, is not an object or has no usable time.
-Report malformed rows and series with fixed, counted warnings. Ignore
-attributes and discard any entities the caller did not request. Keep any
-initial boundary record HA returns. The minimal-response shape and
-boundary behaviour still need a test-instance check (HA-7).
+window times are UTC in exact form `YYYY-MM-DDTHH:MM:SSZ`. The first row
+in each series names the entity. Later rows can omit the ID in a minimal
+response. Non-array series, series without a valid ID in the first row
+and repeated series for a requested ID count as invalid series. Empty
+series and series with valid, unrequested IDs are skipped silently.
+In a retained series, a non-object row, a row with a different or invalid
+ID, or one with no usable time counts as an invalid row. The module
+ignores attributes and keeps any usable initial boundary record HA
+returns. The minimal-response shape and boundary behaviour still need a
+test-instance check (HA-7). Each count above zero adds its warning, in
+this order.
+
+- `invalid history rows skipped: N`
+- `invalid history series skipped: N`
 
 `data.samples[]`
 
@@ -223,9 +255,9 @@ boundary behaviour still need a test-instance check (HA-7).
 Prefer a usable `last_changed` and fall back to a usable `last_updated`.
 The fallback can reflect an update time. The history response alone
 cannot establish how often a sensor reported the same value.
-Use the timestamp and state text rules in §4.1. History returns raw state
-text with its time and ID. V1 fetches no extra metadata to infer a sample's
-unit, convert its state or join it to a current reading.
+The timestamp and state text rules are in §4.0 and §4.1. Each sample
+has the cleaned state text, time and ID. The command leaves the state
+in HA's text form and includes no unit with the sample.
 
 ### 4.3 Summary
 
@@ -246,26 +278,37 @@ Sort current states by entity ID. Sort history by timestamp, then entity
 ID, preserving upstream order for exact ties. Compare IDs by code point and
 timestamps as instants.
 
-Page `entities` or `samples` within the core's 88 KiB SDK output measure.
-Keep the summary and window on the whole result. Section-only `get`
-returns the list with the original source and collection metadata.
-Revalidate saved fields and repeat only recognised, fixed collection
-warnings. Replay `more.command` and `more.params` with the saved ID,
-section and offset. For section reads, pass that offset as the paging
-start. `get` never saves again.
+Large `entities` and `samples` lists page within the core's 88 KiB SDK
+output measure. Whole results include the summary and, for history, the
+window. Section reads include only the requested list in `data`, with
+the original collection time and label in the envelope. Snapshot reads
+include the saved source fields. History reads have an empty source.
+Follow `more.command` and `more.params` for the next page. The params
+include the saved ID, section and offset. `get` never saves again.
+
+`get` validates the full save before returning any rows. It requires
+objects for `data`, `summary` and `source`, and validates that rows have
+the declared types, text is already clean and within its length cap, and
+timestamps are in their normalised form. Snapshot IDs must be valid and
+unique. History IDs must be valid and the saved window must start before
+it ends. The saved `collected_at` must be a valid UTC timestamp at second
+precision. A label may be absent, null or a string of at most 200 characters.
+Damage to any of these fields fails the entire read with `not_found`.
+The module rebuilds the result from known fields. Missing nullable row
+or source fields become null. The module recomputes totals and repeats
+only the recognised warnings for that kind with duplicates removed.
 
 The runner saves the sanitised full result once with mode 600. The store
-caps loads and listing metadata reads at 32 MiB. Writes have no matching
-cap. An 8 MiB response, shaped to the fields above, stays well under that,
-but the handler checks: `json.dumps` of data and source with
-`ensure_ascii=False` and compact separators must be at most 31 MiB in UTF-8,
-or the command fails with `upstream_unexpected` and saves nothing.
+caps loads and listing metadata reads at 32 MiB. Before the runner
+applies the field caps, the handler encodes `[data, source]` as compact
+UTF-8 JSON with `ensure_ascii=False`. If that exceeds 31 MiB, the command
+fails with `upstream_unexpected` and saves nothing.
 
 ### 4.5 Source
 
-Fill the envelope's `source` for snapshots and their `get` reads. History
-leaves it empty. Omit the HA host and other config fields,
-including location name, latitude, longitude and elevation.
+The envelope's `source` contains two fields for snapshots and their `get`
+reads. History leaves it empty. The module omits the HA host and other
+config fields, including location name, latitude, longitude and elevation.
 
 `source`
 
@@ -274,7 +317,8 @@ including location name, latitude, longitude and elevation.
 | `ha_version` | string? | `version` | HA version, max 64 chars. | U |
 | `time_zone` | string? | `time_zone` | HA time-zone name, max 64 chars. | U |
 
-Each entity carries its own unit, so HA's default units are left out.
+Snapshot entities carry their own units when supplied. The module omits
+HA's default units.
 
 ## 5. Config
 
@@ -282,11 +326,12 @@ Within `modules.home_assistant`, require string settings `base_url` and
 `token_secret` (e.g. `ha_token`). Supply an origin such as
 `https://192.0.2.1:8123`, with only an optional slash after the authority
 and no userinfo. Use the shared `tls` object under the policy
-in §2.4. The proposed `request_timeout_s` number defaults to 15 seconds
-and accepts 1–60.
+in §2.4. The `request_timeout_s` number defaults to 15 seconds and
+accepts 1–60.
 
 The string setting `domains` defaults to `sensor,binary_sensor`. Accept up
-to 32 comma-separated names matching `[a-z][a-z0-9_]{0,63}` after trimming.
+to 32 comma-separated names matching `[a-z][a-z0-9_]{0,63}` after trimming
+spaces and tabs from each name.
 Reject empty, repeated or invalid names before making a request.
 
 Core `enabled` and `retention` apply. Retention counts both kinds together
@@ -321,14 +366,15 @@ fixture-only CLI evidence.
 
 ## 7. Open items for this module
 
-- **HA-1.** Verify unencoded `Z` timestamps in history path and query.
+- **HA-1.** Verify unencoded `Z` timestamps in the history path and query
+  against a real Home Assistant instance.
 - **HA-2.** Verify whether the UI lets the owner assign Read only.
 - **HA-3 (dropped).** HEAD error-log probe needs test evidence to revisit.
 - **HA-4.** Measure a large states response against the 8 MiB cap.
 - **HA-5.** **Planned**: WebSocket transport for area and device names
   needs Jon's hard-rule amendment and a separate decision entry.
 - **HA-6.** Decided: verified HTTPS only (Jon, 2026-12-21).
-- **HA-7.** Confirm history mapping on a test instance.
-  Review the proposed schemas and bounds before implementation.
+- **HA-7.** Confirm the implemented history mapping on a test instance,
+  including the minimal-response shape and initial boundary record.
 - **HA-8.** V1 has no command to list saved results, like `unifi_wifi`
   today. Decide one shape for both modules later (UniFi Q1 and Q2).

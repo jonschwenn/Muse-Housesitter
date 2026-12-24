@@ -1,0 +1,37 @@
+[
+  [
+    {
+      "entity_id": "sensor.demo_room_temperature",
+      "state": "21.5",
+      "attributes": {"friendly_name": "Demo Room Temperature", "unit_of_measurement": "°C"},
+      "last_changed": "2026-12-01T00:05:00Z",
+      "last_updated": "2026-12-01T00:05:00Z",
+      "context": {"id": "ctx-example-1", "user_id": "user-example-1"}
+    },
+    {
+      "state": "21.6",
+      "last_changed": "2026-12-01T00:25:00Z",
+      "last_updated": "2026-12-01T00:25:00Z"
+    },
+    {
+      "state": "21.4",
+      "last_changed": "2026-12-01T01:45:00+01:00",
+      "last_updated": "2026-12-01T01:45:00+01:00"
+    }
+  ],
+  [
+    {
+      "entity_id": "binary_sensor.demo_door",
+      "state": "off",
+      "attributes": {"friendly_name": "Demo Front Door"},
+      "last_changed": "2026-12-01T00:10:00Z",
+      "last_updated": "2026-12-01T00:10:00Z",
+      "context": {"id": "ctx-example-2", "user_id": "user-example-1"}
+    },
+    {
+      "state": "on",
+      "last_changed": "2026-12-01T00:40:00Z",
+      "last_updated": "2026-12-01T00:40:00Z"
+    }
+  ]
+]
