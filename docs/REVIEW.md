@@ -49,7 +49,19 @@ first, keeping their diffs. If needed, it then drops whole scenario
 sections from the end. The omission notice points to `results.json` in the
 artifact.
 If the header and summary table alone exceed the cap, the job fails without
-a report and still uploads `results.json`.
+a report and still uploads `results.json` after that file passes the scan below.
+
+Before writing either file, the builder scans the structured results
+(rendered before and after text, skip reasons, IDs, titles, commands and
+metadata) and the rendered report for an exact, case-sensitive match of
+`PLANTED-SECRET`, which every planted test value contains, including the
+invented password and hostile fixture values.
+A match from either tree makes the builder exit with status 2 without
+writing `evidence.md` or `results.json`, and the job fails.
+The error lists every match location (scenario, side and field) while
+keeping the matched values out of the message.
+This catches leaks from older base code when it runs the head's scenarios,
+and a clean scan leaves the output unchanged.
 
 ### The fixture house
 

@@ -2603,3 +2603,265 @@ def _check_ci_never_pushes_comments_or_writes(workflow: str) -> None:
 
 def test_ci_never_pushes_comments_or_writes():
     _check_ci_never_pushes_comments_or_writes(_ci_yml())
+
+
+# Planted-secret leak refusal -------------------------------------------------
+#
+# results.json and evidence.md are published as a CI artifact and job summary.
+# If either side's code prints a planted secret (for example a scenario new to
+# this PR run against older base code), the secret would be published. main()
+# therefore scans the results and the rendered report for the marker every
+# planted value contains, and refuses to write either file when it appears.
+#
+# The scan is an exact, case-sensitive substring match: every planted value in
+# the repo carries the uppercase marker, and only an exact match keeps the
+# diagnostic free of the value it reports. A truncated or lowercased lookalike
+# is not a leak (pinned below). A marker split across lines, or carried as
+# literal \u escapes in malformed output, is likewise not the marker's bytes;
+# well-formed JSON output is decoded by the normaliser before it reaches the
+# results, so its escapes cannot hide a real value either.
+
+
+HOSTILE_STYLE_LEAK = "PLANTED-SECRET-hostile-passphrase-7"
+SKIP_LEAK = "PLANTED-SECRET-evidence-test-skip-3"
+REPORT_LEAK = "PLANTED-SECRET-evidence-test-report-4"
+STDERR_LEAK = "PLANTED-SECRET-evidence-test-stderr-5"
+LONG_JSON_LEAK = "PLANTED-SECRET-evidence-test-long-6"
+LONG_RAW_LEAK = "PLANTED-SECRET-evidence-test-raw-7"
+
+
+def _main_args(base: Path, head: Path, out: Path, results_out: Path) -> list:
+    return [
+        "--base-tree", str(base),
+        "--head-tree", str(head),
+        "--out", str(out),
+        "--results-out", str(results_out),
+        "--base-sha", "a" * 40,
+        "--head-sha", "b" * 40,
+    ]
+
+
+def test_json_escaping_cannot_hide_the_leak_marker():
+    # The scanner checks decoded values and the serialized form; this pins the
+    # analysis behind it: json.dumps emits every marker byte literally, so the
+    # two scans always agree and no escaped form slips through.
+    assert pr_evidence.LEAK_MARKER == "PLANTED-SECRET"
+    assert pr_evidence.EVIDENCE_PASSWORD == "PLANTED-SECRET-evidence-unifi-wifi-01"
+    for char in pr_evidence.LEAK_MARKER:
+        assert json.dumps(char) == f'"{char}"'
+        assert json.dumps(char, ensure_ascii=False) == f'"{char}"'
+    assert pr_evidence.LEAK_MARKER in json.dumps({"t": "xx " + pr_evidence.LEAK_MARKER})
+
+
+def test_main_refuses_when_base_output_leaks_the_evidence_password(tmp_path, capsys):
+    probe = [{"id": "probe", "argv": ["--version"]}]
+    base = make_tree(tmp_path, "base", "1.0.0", probe)
+    head = make_tree(tmp_path, "head", "1.0.0", probe)
+    (base / "src" / "housesitter" / "__main__.py").write_text(
+        f"print({pr_evidence.EVIDENCE_PASSWORD!r})\n"
+    )
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 2
+    assert not out.exists()
+    assert not results_out.exists()
+    err = capsys.readouterr().err
+    assert "refused" in err
+    assert "probe" in err
+    assert "before" in err
+    assert "Traceback" not in err
+    assert "PLANTED-SECRET" not in err
+    assert pr_evidence.EVIDENCE_PASSWORD not in err
+
+
+def test_main_refuses_when_head_output_leaks_a_hostile_style_value(tmp_path, capsys):
+    probe = [{"id": "probe", "argv": ["--version"]}]
+    base = make_tree(tmp_path, "base", "1.0.0", probe)
+    head = make_tree(tmp_path, "head", "1.0.0", probe)
+    (head / "src" / "housesitter" / "__main__.py").write_text(
+        f"print({HOSTILE_STYLE_LEAK!r})\n"
+    )
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 2
+    assert not out.exists()
+    assert not results_out.exists()
+    err = capsys.readouterr().err
+    assert "refused" in err
+    assert "probe" in err
+    assert "after" in err
+    assert "Traceback" not in err
+    assert "PLANTED-SECRET" not in err
+    assert HOSTILE_STYLE_LEAK not in err
+
+
+def test_main_refuses_when_step_stderr_leaks(tmp_path, capsys):
+    probe = [{"id": "probe", "argv": ["--version"]}]
+    base = make_tree(tmp_path, "base", "1.0.0", probe)
+    head = make_tree(tmp_path, "head", "1.0.0", probe)
+    (head / "src" / "housesitter" / "__main__.py").write_text(
+        "import sys\nprint('ok')\n"
+        f"sys.stderr.write('boom {STDERR_LEAK}\\n')\n"
+    )
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 2
+    assert not out.exists()
+    assert not results_out.exists()
+    err = capsys.readouterr().err
+    assert "probe" in err
+    assert "after" in err
+    assert "PLANTED-SECRET" not in err
+    assert STDERR_LEAK not in err
+
+
+def test_main_refuses_when_a_skip_reason_leaks(tmp_path, monkeypatch, capsys):
+    # CI requires tools (skips become failures); this test pins the skip mode.
+    monkeypatch.delenv("HOUSESITTER_REQUIRE_TEST_TOOLS", raising=False)
+    scenario = {
+        "id": "leakskip",
+        "argv": ["invoke", "whatever"],
+        "fake": {"fixture_set": "typical"},
+    }
+    base = make_tree(tmp_path, "base", "1.0.0", [scenario])
+    head = make_tree(tmp_path, "head", "1.0.0", [scenario])
+
+    def _mint_boom(directory):
+        raise pr_evidence._SkipScenario(
+            f"openssl could not mint an evidence cert: {SKIP_LEAK}"
+        )
+
+    monkeypatch.setattr(pr_evidence, "make_cert", _mint_boom)
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 2
+    assert not out.exists()
+    assert not results_out.exists()
+    err = capsys.readouterr().err
+    assert "leakskip" in err
+    assert "skip reason" in err
+    assert "PLANTED-SECRET" not in err
+    assert SKIP_LEAK not in err
+
+
+def test_main_refuses_when_only_the_report_leaks(tmp_path, monkeypatch, capsys):
+    # Unreachable through real trees (the report embeds results strings plus
+    # fixed text plus validated hex SHAs), so the render is wrapped to carry
+    # a marker the results lack; main() is still driven end to end.
+    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
+    head = make_tree(tmp_path, "head", "1.1.0", VERSION)
+    real_render = pr_evidence.render_text_from_results
+
+    def _render_with_leak(results, head_sha=None, base_sha=None):
+        return real_render(results, head_sha, base_sha) + f"\n<!-- {REPORT_LEAK} -->\n"
+
+    monkeypatch.setattr(pr_evidence, "render_text_from_results", _render_with_leak)
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 2
+    assert not out.exists()
+    assert not results_out.exists()
+    err = capsys.readouterr().err
+    assert "refused" in err
+    assert "report" in err
+    assert "PLANTED-SECRET" not in err
+    assert REPORT_LEAK not in err
+
+
+@pytest.mark.parametrize(
+    "near_miss",
+    [
+        "PLANTED-SECRE",  # truncated: missing the final T
+        "planted-secret-evidence-test-lower-8",  # the match is case-sensitive
+        "PLANTED_SECRET_X",  # underscore, not hyphen
+    ],
+)
+def test_main_writes_normally_when_the_marker_only_almost_appears(tmp_path, near_miss):
+    probe = [{"id": "probe", "argv": ["--version"]}]
+    base = make_tree(tmp_path, "base", "1.0.0", probe)
+    head = make_tree(tmp_path, "head", "1.0.0", probe)
+    (head / "src" / "housesitter" / "__main__.py").write_text(f"print({near_miss!r})\n")
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 0
+    # The run really carried the lookalike: this is a pass, not a vacuous run.
+    assert near_miss in results_out.read_text()
+    assert near_miss in out.read_text()
+
+
+def test_main_refusal_leaves_pre_existing_output_files_untouched(tmp_path, capsys):
+    probe = [{"id": "probe", "argv": ["--version"]}]
+    base = make_tree(tmp_path, "base", "1.0.0", probe)
+    head = make_tree(tmp_path, "head", "1.0.0", probe)
+    (base / "src" / "housesitter" / "__main__.py").write_text(
+        f"print({pr_evidence.EVIDENCE_PASSWORD!r})\n"
+    )
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    out.write_text("old report sentinel\n")
+    results_out.write_text("old results sentinel\n")
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 2
+    assert out.read_text() == "old report sentinel\n"
+    assert results_out.read_text() == "old results sentinel\n"
+
+
+def test_main_writes_exactly_what_the_pure_functions_produce(tmp_path):
+    # The no-leak path stays byte-identical: main() writes the serialized
+    # results and the rendered report with no extra shaping.
+    base = make_tree(tmp_path, "base", "1.0.0", VERSION)
+    head = make_tree(tmp_path, "head", "1.1.0", VERSION)
+    base_sha, head_sha = "a" * 40, "b" * 40
+    results = pr_evidence.build_results(base, head, head_sha)
+    expected_json = json.dumps(results, indent=1) + "\n"
+    expected_report = pr_evidence.render_text_from_results(results, head_sha, base_sha)
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 0
+    assert results_out.read_text() == expected_json
+    assert out.read_text() == expected_report
+
+
+def test_main_refuses_a_leak_in_long_and_hostile_output(tmp_path, capsys):
+    scenarios = [
+        {"id": "leakjson", "argv": ["--leak", "json"]},
+        {"id": "leakraw", "argv": ["--leak", "raw"]},
+    ]
+    base = make_tree(tmp_path, "base", "1.0.0", scenarios)
+    head = make_tree(tmp_path, "head", "1.0.0", scenarios)
+    program = [
+        "import json, sys",
+        f"json_leak = {LONG_JSON_LEAK!r}",
+        f"raw_leak = {LONG_RAW_LEAK!r}",
+        "if sys.argv[-1] == 'json':",
+        # Valid JSON: the normaliser re-dumps it, so the marker sits beside
+        # \u escapes for the non-ASCII name in the rendered text.
+        "    doc = {'name': 'café ☃ <b> & \\U0001f600', 'pad': 'x' * 100000,",
+        "           'oops': json_leak}",
+        "    print(json.dumps(doc))",
+        "else:",
+        # Not JSON: the raw fallback keeps long output, controls, and
+        # non-ASCII around the marker verbatim.
+        "    sys.stdout.write('y' * 100000 + '\\x00\\x1b[31m' + raw_leak + 'café\\n')",
+    ]
+    (head / "src" / "housesitter" / "__main__.py").write_text("\n".join(program) + "\n")
+    out = tmp_path / "evidence.md"
+    results_out = tmp_path / "results.json"
+    rc = pr_evidence.main(_main_args(base, head, out, results_out))
+    assert rc == 2
+    assert not out.exists()
+    assert not results_out.exists()
+    err = capsys.readouterr().err
+    assert "leakjson" in err
+    assert "leakraw" in err
+    assert "after" in err
+    assert "PLANTED-SECRET" not in err
+    assert LONG_JSON_LEAK not in err
+    assert LONG_RAW_LEAK not in err
