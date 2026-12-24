@@ -10,7 +10,11 @@ text; the report's omission notices point at it.
 Safety: each run gets a fresh, empty HOME and a minimal environment (the same
 variables the Muse SDK gives drop-in commands), so no real config, secret, or
 saved snapshot can be read. The script refuses to start if it looks like it
-is running on a machine with a real Housesitter setup.
+is running on a machine with a real Housesitter setup. Before writing
+anything, it scans the results and the rendered report for the planted-secret
+marker that every planted test value contains. If the marker appears anywhere,
+it writes neither file and exits 2, so a bug that prints a planted secret can
+never publish it.
 
 Usage:
     python scripts/pr_evidence.py --base-tree BASE --head-tree HEAD \
@@ -73,7 +77,11 @@ class ReportTooLarge(Exception):
 # produced which output. "data-counts" keeps scalars, dicts, and everything
 # outside "data" (truncated, more, warnings, source, schema) in full, so
 # summary counts and paging behaviour still diff; the step header says so.
-EVIDENCE_PASSWORD = "PLANTED-SECRET-evidence-unifi-wifi-01"
+# Every planted secret value in the repo contains this marker: the evidence
+# password below, the UniFi hostile fixtures, and any future planted token.
+# Any appearance in published output is treated as a leak (see _refuse_leak).
+LEAK_MARKER = "PLANTED-SECRET"
+EVIDENCE_PASSWORD = LEAK_MARKER + "-evidence-unifi-wifi-01"
 FAKE_SCRIPT = Path("scripts/fake_unifi.py")
 FAKE_BOOT_TIMEOUT_S = 30
 FIXTURE_SETS = ("typical", "empty", "large")
@@ -1405,6 +1413,75 @@ def _validate_sha(parser: argparse.ArgumentParser, value: str | None, flag: str)
         parser.error(f"{flag} must be 40 lowercase hex, got {value!r}")
 
 
+def _leak_label(value: object) -> str:
+    """A scenario-supplied value for the leak diagnostic: one short escaped
+    line that never carries the marker itself (a scenario id may contain it,
+    and the diagnostic must not leak what it reports)."""
+    return _preview(value).replace(LEAK_MARKER, "<planted-marker>")
+
+
+def _results_leak_hits(results: dict) -> list[str]:
+    """Where the leak marker appears in the results document.
+
+    Scans every string the version-1 results carry: each scenario's rendered
+    before/after text (the only place stdout, stderr, and skip or failure
+    reasons reach the document) plus ids, titles, commands, metadata, and
+    removed ids. The match is an exact, case-sensitive substring: every
+    planted value carries the uppercase marker. Each hit names the scenario
+    and the field; values are never included.
+    """
+    hits: list[str] = []
+
+    def check_side(ident: object, side: str, text: object) -> None:
+        if not isinstance(text, str) or LEAK_MARKER not in text:
+            return
+        # A skipped run's text is only its "(skipped...)" line, so naming
+        # the skip reason attributes the hit exactly.
+        where = "skip reason" if "(skipped" in text else f"rendered {side} text"
+        hits.append(f"scenario {_leak_label(ident)}, side {side}, {where}")
+
+    for entry in results.get("scenarios", []):
+        if not isinstance(entry, dict):
+            continue
+        ident = entry.get("id")
+        check_side(ident, "before", entry.get("before"))
+        check_side(ident, "after", entry.get("after"))
+        if isinstance(entry.get("id"), str) and LEAK_MARKER in entry["id"]:
+            hits.append(f"scenario {_leak_label(ident)}, scenario id")
+        if isinstance(entry.get("title"), str) and LEAK_MARKER in entry["title"]:
+            hits.append(f"scenario {_leak_label(ident)}, scenario title")
+        command = entry.get("command")
+        if isinstance(command, list) and any(
+            isinstance(arg, str) and LEAK_MARKER in arg for arg in command
+        ):
+            hits.append(f"scenario {_leak_label(ident)}, scenario command")
+    metadata = results.get("metadata")
+    if isinstance(metadata, dict) and any(
+        isinstance(value, str) and LEAK_MARKER in value for value in metadata.values()
+    ):
+        hits.append("results metadata")
+    removed = results.get("removed")
+    if isinstance(removed, list):
+        for ident in removed:
+            if isinstance(ident, str) and LEAK_MARKER in ident:
+                hits.append(
+                    f"removed scenario {_leak_label(ident)}, removed scenario list"
+                )
+    return hits
+
+
+def _refuse_leak(out: Path, results_out: Path, hits: list[str]) -> int:
+    """Refuse to publish: name every hit without echoing any value."""
+    detail = "; ".join(hits)
+    print(
+        f"pr_evidence: refused: planted-secret marker found in the evidence "
+        f"output ({len(hits)} place(s)); writing neither {out} nor "
+        f"{results_out}: {detail}",
+        file=sys.stderr,
+    )
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base-tree", type=Path, required=True)
@@ -1439,18 +1516,35 @@ def main(argv: list[str] | None = None) -> int:
     except ScenariosError as exc:
         print(f"pr_evidence: bad scenarios file: {exc}", file=sys.stderr)
         return 2
-    # results.json first: it is written even when the report itself cannot
-    # fit its budget, so the full texts are never lost with a failing run.
-    args.results_out.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")
+    # The exact bytes results.json would carry. Both it and the decoded
+    # values above are scanned: json.dumps emits every marker byte (letters
+    # and a hyphen) literally, so the two always agree and an escaped form
+    # cannot hide the marker in either. Both scans run before any write, so a
+    # leak never leaves a half-written pair behind.
+    serialized = json.dumps(results, indent=1) + "\n"
+    hits = _results_leak_hits(results)
+    if LEAK_MARKER in serialized and not hits:
+        # Unreachable while the scan above covers every results string (the
+        # version-1 schema is frozen): a backstop, not a diagnosis.
+        hits.append("serialized results.json")
+    if hits:
+        return _refuse_leak(args.out, args.results_out, hits)
     try:
         report = render_text_from_results(results, args.head_sha, args.base_sha)
     except ReportTooLarge as exc:
+        # results.json first: it is written even when the report itself
+        # cannot fit its budget, so the full texts are never lost with a
+        # failing run. The results were scanned clean above.
+        args.results_out.write_text(serialized, encoding="utf-8")
         print(
             f"pr_evidence: cannot write the report: {exc}; "
             f"results.json was still written to {args.results_out}",
             file=sys.stderr,
         )
         return 2
+    if LEAK_MARKER in report:
+        return _refuse_leak(args.out, args.results_out, ["side report, report text"])
+    args.results_out.write_text(serialized, encoding="utf-8")
     args.out.write_text(report, encoding="utf-8")
     return 0
 
