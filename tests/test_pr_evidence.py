@@ -871,6 +871,76 @@ def test_fake_scenarios_are_deterministic(tmp_path, scenario):
             assert '"problem": "check_problem"' in first_text
     else:
         assert "upstream_auth" in first_text or "upstream_tls" in first_text
+    # Home Assistant scenarios: pin what each one shows, so pointing a
+    # scenario at the wrong fixture or swapping two error cases fails here.
+    for needle in HA_SCENARIO_EXPECT.get(scenario["id"], ()):
+        assert first_text.count(needle[0]) == needle[1], (scenario["id"], needle)
+
+
+# (substring, exact count in the rendered text) per Home Assistant scenario.
+# Numbers end with the newline or comma that follows them in the pretty
+# JSON, so an expected 5 cannot match 50.
+HA_SCENARIO_EXPECT = {
+    "home-assistant-snapshot-typical": (
+        ('"entities_total": 3\n', 1),
+        ('"entity_id": "binary_sensor.demo_front_door"', 1),
+        ('"entity_id": "sensor.demo_humidity"', 1),
+        ('"entity_id": "sensor.demo_room_temperature"', 1),
+        ("light.demo_lamp", 0),
+        ('"truncated": false', 1),
+        ('"ok": true', 1),
+    ),
+    "home-assistant-snapshot-empty": (
+        ('"entities": []', 1),
+        ('"entities_total": 0\n', 1),
+        ('"ok": true', 1),
+    ),
+    "home-assistant-snapshot-auth-rejected": (
+        ('"code": "upstream_auth"', 1),
+        ("upstream_tls", 0),
+        ('"ok": false', 1),
+    ),
+    "home-assistant-snapshot-tls-mismatch": (
+        ('"code": "upstream_tls"', 1),
+        ("upstream_auth", 0),
+        ('"ok": false', 1),
+    ),
+    "home-assistant-history-typical": (
+        ('"samples_total": 5\n', 1),
+        ('"schema": "housesitter.home_assistant.history/1"', 1),
+        ('"ok": true', 1),
+    ),
+    "home-assistant-snapshot-large": (
+        ('"entities_total": 800\n', 1),
+        ('"truncated": true', 2),
+        ('"offset": 294,', 2),
+        ('"entities": 506\n', 1),
+        ('"offset": 588,', 1),
+        ('"schema": "housesitter.home_assistant.get/1"', 1),
+        ('"ok": true', 2),
+    ),
+    "home-assistant-get-snapshot": (
+        ('"schema": "housesitter.home_assistant.snapshot/1"', 1),
+        ('"schema": "housesitter.home_assistant.get/1"', 1),
+        ('"entities_total": 0\n', 2),
+        ('"ok": true', 2),
+    ),
+    "home-assistant-get-history": (
+        ('"schema": "housesitter.home_assistant.history/1"', 1),
+        ('"schema": "housesitter.home_assistant.get/1"', 1),
+        ('"samples_total": 5\n', 2),
+        ('"ok": true', 2),
+    ),
+}
+
+
+def test_every_ha_fake_scenario_has_pinned_output():
+    ha_fakes = {
+        s["id"]
+        for s in REPO_FAKES
+        if s["id"].startswith("home-assistant-") and s["id"] != "home-assistant-doctor-check"
+    }
+    assert ha_fakes == set(HA_SCENARIO_EXPECT)
 
 
 def test_volatile_shaped_client_name_is_preserved(monkeypatch):
