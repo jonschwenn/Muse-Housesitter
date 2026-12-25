@@ -10,7 +10,6 @@ and a new entry that supersedes it. Entries are never edited away.
 |---|----------|----------|
 | D7 | **Proactive messages** (`musegadget send-user-msg`). | Not in v1: Muse decides when to collect and when to look (rule 3, D14), and pushing messages would reverse that. Revisit with a concrete need. |
 | D10 | **UniFi API-key auth** instead of a View Only password account (module item U4). | Password first, because its endpoint support is known. Add the key option once U4 is verified on a real console. |
-| D11 | **SDK run-as account with or without sudo.** Sudo is required to install. Whether Muse's run-as account keeps sudo afterwards is separate. With sudo, Muse can e.g. restart `musegadget` and install drop-ins itself. Without it, those steps stay with the owner. | Owner's choice, documented in `docs/INSTALL.md`. Housesitter needs no sudo at run time. `doctor` reports which mode is in effect. |
 | D50 | **Home Assistant REST reader.** | Proposed, pending Jon. See the [draft module spec](modules/home_assistant.md). |
 
 ## Decided
@@ -1283,4 +1282,13 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Rejected.** Bumping the version on every merge. Reading Git at run
   time, which would require the checkout on the Pi and Git in the
   service sandbox.
+- **Status.** In effect from this PR. A two-way door.
+
+### D53. One short install path; the owner types sudo (2026-12-25, Jon)
+- **Decision.** Use one guide for someone new to Housesitter. The owner
+  runs install and upgrade and handles sudo for both. Muse never uses sudo.
+  This settles D11. Housesitter allows one account and leaves that
+  account's sudo access up to the owner.
+- **Why.** Others must be able to repeat the install.
+- **Rejected.** Separate guided and manual guides. Requiring a second account.
 - **Status.** In effect from this PR. A two-way door.
