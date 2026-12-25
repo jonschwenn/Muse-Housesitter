@@ -21,6 +21,12 @@
         "fingerprint_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
       },
       "request_timeout_s": 15
+    },
+    "home_assistant": {
+      "enabled": false,
+      "base_url": "https://192.0.2.10:8123",
+      "token_secret": "ha_token",
+      "tls": {}
     }
   }
 }
