@@ -86,15 +86,19 @@ Enter the token at this hidden prompt in Bash on the Pi.
 The example config includes a disabled `home_assistant` section. If yours
 is missing it, copy the section from `install/config.example.json` into
 `modules`. Set `modules.home_assistant.enabled` to `true` and
-`base_url` in that section to your Home Assistant HTTPS address. Leave
+`base_url` in that section to your Home Assistant address. Leave
 `token_secret` set to `ha_token`. If you're skipping UniFi, set
 `modules.unifi_wifi.enabled` to `false`.
 
-Use the HTTPS address you already have, including the port if needed.
-Plain HTTP such as `http://192.0.2.10:8123` is refused.
-Leave `"tls": {}` for a trusted certificate. For a self-signed
-certificate, follow the fingerprint check in step 3 using the Home
-Assistant page and set `tls.fingerprint_sha256` in the Home Assistant section.
+Prefer HTTPS and include the port if needed. Leave `"tls": {}` for a trusted
+certificate. For a self-signed certificate, follow the fingerprint check
+in step 3 using the Home Assistant page and set `tls.fingerprint_sha256`
+in the Home Assistant section.
+
+To use plain HTTP, set `base_url` to the HTTP address (for example,
+`http://192.0.2.10:8123`), set `allow_http` to `true` and leave `"tls": {}`.
+Anyone who captures traffic between the Pi and Home Assistant can read the
+token and act as that account, including controlling devices it has access to.
 
 ## 5. Check the connection
 
@@ -169,11 +173,11 @@ Delete the UniFi account and revoke the Home Assistant token you created.
 
 | What you see | What to check |
 | --- | --- |
-| `config_invalid` | Check the named config field, JSON syntax, and HTTPS URL. For UniFi, check the flavor. |
+| `config_invalid` | Check the named config field, JSON syntax, and address. For UniFi, check the flavor. |
 | `secret_unreadable` | Check the file path, run-as ownership, and mode 600. Use `ls -l` to check permissions. |
 | `upstream_tls` | Check the certificate. Verify a changed fingerprint as in step 3 before saving it. |
 | `upstream_auth` | Check the UniFi username, password, and account access, or the Home Assistant token. |
-| `timeout` | Check that the Pi can reach the system on the configured HTTPS port. |
+| `timeout` | Check that the Pi can reach the system on the configured port. |
 | Muse can't see the commands | Run `sudo journalctl -u musegadget \| grep commands`. Look for `housesitter.describe`. If the SDK is too old, update it. |
 | Install failed partway | Fix the reported error, run `bash ~/Muse-Housesitter/install/install.sh uninstall`, then repeat the install command in step 2. |
 

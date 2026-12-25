@@ -36,7 +36,10 @@ config. The module reads it through `ctx.secret` for Context log redaction.
 After the secret reader removes one optional trailing line ending, the
 token must be nonempty and contain only printable ASCII characters
 U+0021 through U+007E. The module sends it as a bearer token in the
-Authorization header only to the configured origin over verified HTTPS.
+Authorization header only to the configured origin. HTTPS is the default.
+With plain HTTP, anyone who can capture traffic between the Pi and Home
+Assistant can read the token and use the account's permissions, which can
+include controlling devices. Housesitter itself only sends reads.
 Keep it out of arguments, config values, output, logs, saves and errors.
 The core refuses redirects.
 
@@ -72,14 +75,14 @@ listings. Admin POSTs, write routes, WebSocket and MCP are outside the
 allow-list. Error logs can contain secrets, and camera images, calendars
 and logbook can expose personal data. See the [design](../proposals/home-assistant.md).
 
-### 2.4 TLS
+### 2.4 HTTPS and plain HTTP
 
-Require verified HTTPS (Jon, 2026-12-21, HA-6). Use system trust, a
+Use verified HTTPS by default (HA-6). Use system trust, a
 trusted `tls.ca_file` with `tls.server_hostname` when needed, or a leaf
-certificate pin in `tls.fingerprint_sha256`. An HTTP URL fails config
-validation. The module refuses `tls.insecure: true` with `config_invalid`
-before opening a connection. The client sends the token only after TLS
-verification. Set up HTTPS on the endpoint before configuring the module.
+certificate pin in `tls.fingerprint_sha256`. Over HTTPS the client sends
+the token only after TLS verification. To use a plain HTTP address, set
+`allow_http` to `true` and leave `tls` empty. The module refuses
+`tls.insecure: true` for both schemes.
 
 ## 3. Commands
 
@@ -108,14 +111,19 @@ defaults to `ctx.now()` rounded down to the second. Subtract `hours` to
 form the start. A window whose start cannot be represented gives
 `bad_params`.
 
-Before opening a connection, the module checks the following in order.
+Before opening a connection for `snapshot`, `history` or `doctor --check`,
+the module checks the following in order.
 
 1. Refuse `tls.insecure: true` with `config_invalid`.
-2. Refuse an invalid `domains` setting with `config_invalid`.
-3. Refuse an unreadable, empty or incorrectly formatted token with
+2. Refuse an HTTP URL when `allow_http` is `false` with `config_invalid`
+   and “Plain HTTP is off. Use an HTTPS address, or set allow_http to true to accept the risk.”
+3. Refuse an HTTP URL with `tls.ca_file`, `tls.server_hostname` or
+   `tls.fingerprint_sha256` set with `config_invalid` and “TLS settings need an HTTPS address.”
+4. Refuse an invalid `domains` setting with `config_invalid`.
+5. Refuse an unreadable, empty or incorrectly formatted token with
    `secret_unreadable`.
-4. For collection, refuse a label containing the token with `bad_params`.
-5. For history, refuse invalid entity IDs or an ID containing the token
+6. For collection, refuse a label containing the token with `bad_params`.
+7. For history, refuse invalid entity IDs or an ID containing the token
    with `bad_params`, then refuse an invalid time window with `bad_params`.
 
 From invocation start the runner gives collection 57 s and saved reads
@@ -170,6 +178,10 @@ series. IDs that pass validation already have a clean form. Timestamps
 are parsed and rebuilt as described below. The module checks label and
 entity ID arguments for the same exact match before collection. Errors
 and collection warnings use fixed text.
+
+Every successful snapshot or history collected over HTTP starts its
+`warnings` list with `plain HTTP: the Home Assistant token and data cross the network unencrypted`.
+HTTPS collection omits this warning.
 
 Each command includes the listed fields in `data`.
 
@@ -296,7 +308,8 @@ precision. A label may be absent, null or a string of at most 200 characters.
 Damage to any of these fields fails the entire read with `not_found`.
 The module rebuilds the result from known fields. Missing nullable row
 or source fields become null. The module recomputes totals and repeats
-only the recognised warnings for that kind with duplicates removed.
+only the recognised warnings for that kind with duplicates removed,
+including the plain HTTP warning when it was saved with the result.
 
 The runner saves the sanitised full result once with mode 600. The store
 caps loads and listing metadata reads at 32 MiB. Before the runner
@@ -323,11 +336,11 @@ HA's default units.
 ## 5. Config
 
 Within `modules.home_assistant`, require string settings `base_url` and
-`token_secret` (e.g. `ha_token`). Supply an origin such as
-`https://192.0.2.1:8123`, with only an optional slash after the authority
-and no userinfo. Use the shared `tls` object under the policy
-in §2.4. The `request_timeout_s` number defaults to 15 seconds and
-accepts 1–60.
+`token_secret` (e.g. `ha_token`). Supply an `https://` or `http://` origin
+with only an optional slash after the authority and no userinfo. For
+example, use `https://192.0.2.1:8123`. The boolean `allow_http` defaults to
+`false`. Use the shared `tls` object under the policy in §2.4. The
+`request_timeout_s` number defaults to 15 seconds and accepts 1–60.
 
 The string setting `domains` defaults to `sensor,binary_sensor`. Accept up
 to 32 comma-separated names matching `[a-z][a-z0-9_]{0,63}` after trimming
@@ -340,10 +353,14 @@ all files. A save that lands out of order can briefly leave one extra file.
 Saved states retain identifiers and can reveal routines.
 
 With `doctor --check`, read `GET /api/config` under doctor's shared deadline.
-The core maps 401 and 403 to `upstream_auth`. On success return exactly:
+The core maps 401 and 403 to `upstream_auth`. A successful check returns
+these lines in order.
 
 - `Home Assistant answered and accepted the token`
 - `confirm in Home Assistant that this account is not an administrator; doctor cannot check it`
+
+Over HTTP only, doctor adds the plain HTTP warning from §4.0 as the last
+check line. The warning does not count as a problem.
 
 ## 6. Tests
 
@@ -353,6 +370,10 @@ missing attributes and odd timestamps. Pin every normalised field,
 including ordering, counts, sources, units, nulls and initial history
 records. Test unexpected history IDs, a minimal series, window limits,
 and absence of a request after invalid params.
+
+Check transport refusals before token reads or requests. Check the warning
+and its order in HTTP snapshots, histories, saved reads and doctor, and
+its absence over HTTPS.
 
 Include long, injection-style strings, controls, bidi, zero-width and
 surrogate characters, huge numbers and non-finite values. Plant secrets
@@ -373,7 +394,8 @@ fixture-only CLI evidence.
 - **HA-4.** Measure a large states response against the 8 MiB cap.
 - **HA-5.** **Planned**: WebSocket transport for area and device names
   needs Jon's hard-rule amendment and a separate decision entry.
-- **HA-6.** Decided: verified HTTPS only (Jon, 2026-12-21).
+- **HA-6.** Jon approved verified HTTPS by default and opt-in plain HTTP
+  on 2026-12-25. See [D54](../DECISIONS.md#d54-opt-in-plain-http-for-home-assistant-2026-12-25-jon).
 - **HA-7.** Confirm the implemented history mapping on a test instance,
   including the minimal-response shape and initial boundary record.
 - **HA-8.** V1 has no command to list saved results, like `unifi_wifi`
