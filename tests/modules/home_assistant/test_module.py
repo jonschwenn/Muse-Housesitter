@@ -990,14 +990,11 @@ def test_http_preparation_order(tmp_path):
     assert info["requests"] == [] and info["factory_calls"] == []
 
 
-@pytest.mark.parametrize("tls", [
-    {"server_hostname": "ha.example.invalid"},
-])
-def test_http_opt_in_with_tls_settings_refused(tmp_path, tls):
+def test_http_opt_in_with_tls_settings_refused(tmp_path):
     outcome, info = run_case(
         tmp_path, _routes(states_obj=[_row()]),
         config={"base_url": "http://192.0.2.1:8123",
-                "allow_http": True, "tls": tls})
+                "allow_http": True, "tls": {"ca_file": "/tmp/example-ca.pem"}})
     assert_error(outcome, "config_invalid")
     assert outcome.envelope["error"]["message"] == TLS_NEEDS_HTTPS_MESSAGE
     assert info["requests"] == []
@@ -1147,7 +1144,7 @@ def test_snapshot_real_http_round_trip_to_loopback(tmp_path):
 def test_label_containing_token_refused_before_any_request(tmp_path):
     outcome, info = run_case(
         tmp_path, _routes(states_obj=[_row()]),
-        params={"label": TOKEN})
+        params={"label": "note " + TOKEN + " end"})
     assert_error(outcome, "bad_params")
     assert info["requests"] == []
     assert info["factory_calls"] == []
@@ -1437,6 +1434,7 @@ def _damage_cases():
         "text_padded": lambda s: first_entity(s).update(name=" Demo"),
         "text_control": lambda s: first_entity(s).update(name="De\x00mo"),
         "name_over_cap": lambda s: first_entity(s).update(name="n" * 65),
+        "unit_over_cap": lambda s: first_entity(s).update(unit="u" * 33),
         "source_missing": del_path("source"),
         "source_not_dict": set_path("source", value="x"),
         "source_version_int": lambda s: s["source"].update(ha_version=42),

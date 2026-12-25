@@ -486,6 +486,7 @@ def _damage_cases():
             "data", "start_time", value="2026-12-01T00:00:00+00:00"),
         "start_unreal": set_path(
             "data", "start_time", value="2026-02-30T00:00:00Z"),
+        "start_equals_end": set_path("data", "start_time", value=END),
         "start_after_end": set_path(
             "data", "start_time", value="2026-12-01T02:00:00Z"),
         "end_missing": del_path("data", "end_time"),
@@ -754,7 +755,7 @@ def test_identifiers_none_on_history_get_and_pages(tmp_path):
 
 
 def _replay_more(home, first_outcome):
-    """Follow ``more`` from a first page; return (samples, pages)."""
+    """Follow ``more`` from a first page; return (samples, pages, offsets)."""
     seen = list(first_outcome.envelope["data"]["samples"])
     pages = [first_outcome]
     params = dict(first_outcome.envelope["more"]["params"])
@@ -799,19 +800,9 @@ def test_history_large_truncates_and_more_replays_every_sample(tmp_path):
         assert seen == saved["data"]["samples"]
         assert len(pages) >= 2
         # Section continuation offsets advance by each page's length.
-        cumulative = first_len
-        for page in pages[1:-1]:
-            cumulative += len(page.envelope["data"]["samples"])
-        expected_offsets = [first_len]
-        running = first_len
-        for page in pages[1:]:
-            if page.envelope["more"] is not None:
-                expected_offsets.append(
-                    page.envelope["more"]["params"]["offset"])
-                running = page.envelope["more"]["params"]["offset"]
-        assert offsets[1:] == expected_offsets[1:]
-        assert running + len(pages[-1].envelope["data"]["samples"]) == 3000
-        assert cumulative == 3000 - len(pages[-1].envelope["data"]["samples"])
+        lengths = [len(p.envelope["data"]["samples"]) for p in pages]
+        assert offsets == [sum(lengths[:i]) for i in range(1, len(pages))]
+        assert sum(lengths) == 3000
         # Every follow-up carries the saved id and the samples section.
         for page in pages[1:]:
             assert page.envelope["source"] == {}

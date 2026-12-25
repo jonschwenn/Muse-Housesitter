@@ -361,8 +361,15 @@ def test_later_row_missing_or_matching_entity_id_kept():
          "last_changed": "2026-01-15T11:00:00Z"},
     ]
     result = normalise([series])
-    assert len(result["samples"]) == 3
-    assert result["invalid_rows"] == 0
+    assert result == {
+        "samples": [
+            sample(),
+            sample(at="2026-01-15T10:30:00Z", state="minimal"),
+            sample(at="2026-01-15T11:00:00Z", state="full"),
+        ],
+        "invalid_rows": 0,
+        "invalid_series": 0,
+    }
 
 
 def test_last_changed_preferred_last_updated_fallback():
@@ -528,17 +535,17 @@ def test_fraction_sorts_after_whole_second_at_same_second():
 
 def test_equal_instants_from_offsets_tie_break_by_entity_id():
     series_b = full_series(ID2, "b-state", "2026-01-15T10:00:00Z")
-    series_a = full_series(ID1, "a-state", "2026-01-15T12:00:00+02:00")
-    result = normalise([series_b, series_a])
-    assert result["samples"] == [
+    series_a = full_series(ID1, "z-first", "2026-01-15T12:00:00+02:00")
+    # Same entity, same instant: upstream order is kept, not sorted by state.
+    series_a.append(
+        {"state": "a-second", "last_changed": "2026-01-15T10:00:00Z"})
+    expected = [
         sample(entity_id=ID2, state="b-state"),
-        sample(entity_id=ID1, state="a-state"),
+        sample(entity_id=ID1, state="z-first"),
+        sample(entity_id=ID1, state="a-second"),
     ]
-    result = normalise([series_a, series_b])
-    assert result["samples"] == [
-        sample(entity_id=ID2, state="b-state"),
-        sample(entity_id=ID1, state="a-state"),
-    ]
+    assert normalise([series_b, series_a])["samples"] == expected
+    assert normalise([series_a, series_b])["samples"] == expected
 
 
 def test_input_unmodified_and_output_fresh():

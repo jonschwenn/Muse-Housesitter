@@ -28,14 +28,6 @@ RECORD_KEYS = [
     "last_updated",
 ]
 
-TEXT_FIELDS = [
-    ("name", "friendly_name"),
-    ("state", "state"),
-    ("unit", "unit_of_measurement"),
-    ("device_class", "device_class"),
-    ("state_class", "state_class"),
-]
-
 
 def make_row(
     entity_id="sensor.example_room",
@@ -82,7 +74,7 @@ def one_entity(payload, domains=DOMAINS, token=TOKEN):
     return result
 
 
-def row_with_text_field(record_field, attr_key, value):
+def row_with_text_field(attr_key, value):
     row = make_row()
     if attr_key == "state":
         row["state"] = value
@@ -229,15 +221,16 @@ def test_wrong_type_text_values_become_none():
 
 
 def test_huge_and_nonfinite_text_become_none():
-    for value in [10**10000, float("nan"), float("inf")]:
-        row = row_with_text_field("state", "state", value)
-        record = one_entity([row])["entities"][0]
-        assert record["state"] is None
+    row = make_row(state=10**10000)
+    row["attributes"].update(friendly_name=float("nan"),
+                             unit_of_measurement=float("inf"))
+    assert one_entity([row])["entities"] == [
+        expected_record(state=None, name=None, unit=None)]
 
 
 def test_text_is_not_capped_by_helper():
     value = "a" * 129
-    row = row_with_text_field("state", "state", value)
+    row = row_with_text_field("state", value)
     record = one_entity([row])["entities"][0]
     assert record["state"] == value
 
@@ -254,14 +247,14 @@ def test_text_is_not_capped_by_helper():
     ],
 )
 def test_text_cleaning(value, expected):
-    row = row_with_text_field("name", "friendly_name", value)
+    row = row_with_text_field("friendly_name", value)
     record = one_entity([row])["entities"][0]
     assert record["name"] == expected
 
 
 @pytest.mark.parametrize("value", ["", "\x00\x01"])
 def test_blank_after_cleaning_becomes_none(value):
-    row = row_with_text_field("state", "state", value)
+    row = row_with_text_field("state", value)
     record = one_entity([row])["entities"][0]
     assert record["state"] is None
 
@@ -403,20 +396,20 @@ def test_token_raw_in_text_fields():
 def test_token_hidden_by_removed_character():
     value = TOKEN[:10] + "\u200b" + TOKEN[10:]
     assert TOKEN not in value
-    row = row_with_text_field("state", "state", value)
+    row = row_with_text_field("state", value)
     record = one_entity([row])["entities"][0]
     assert record["state"] is None
 
 
 def test_token_beyond_cap_still_blanks_field():
-    row = row_with_text_field("state", "state", "x" * 200 + TOKEN)
+    row = row_with_text_field("state", "x" * 200 + TOKEN)
     record = one_entity([row])["entities"][0]
     assert record["state"] is None
 
 
 def test_token_revealed_by_whitespace_collapse():
     row = row_with_text_field(
-        "name", "friendly_name", "PLANTED-SECRET\n\ntoken \t value"
+        "friendly_name", "PLANTED-SECRET\n\ntoken \t value"
     )
     record = one_entity([row], token="PLANTED-SECRET token value")["entities"][0]
     assert record["name"] is None
@@ -424,16 +417,16 @@ def test_token_revealed_by_whitespace_collapse():
 
 def test_token_containing_removed_char_raw_check():
     zw_token = "PLANTED-SECRET\u200bvalue"
-    row = row_with_text_field("name", "friendly_name", f"pre {zw_token} post")
+    row = row_with_text_field("friendly_name", f"pre {zw_token} post")
     record = one_entity([row], token=zw_token)["entities"][0]
     assert record["name"] is None
 
 
 def test_token_match_is_case_sensitive_and_partial_kept():
-    row = row_with_text_field("state", "state", TOKEN.lower())
+    row = row_with_text_field("state", TOKEN.lower())
     record = one_entity([row])["entities"][0]
     assert record["state"] == TOKEN.lower()
-    row = row_with_text_field("state", "state", TOKEN[:-1])
+    row = row_with_text_field("state", TOKEN[:-1])
     record = one_entity([row])["entities"][0]
     assert record["state"] == TOKEN[:-1]
 

@@ -670,7 +670,7 @@ def test_history_id_containing_lowercase_token_refused(tmp_path):
     planted = "plantedlowertokenpart"
     outcome, info = run_case(
         tmp_path, hist_routes([]), token=planted,
-        params=_hist_params(entity_ids=["sensor." + planted]))
+        params=_hist_params(entity_ids=["sensor.x" + planted + "y"]))
     assert_refused(outcome, info, "bad_params")
     assert planted not in envelope.serialize(outcome.envelope)
     # The same shape without the token is accepted.
