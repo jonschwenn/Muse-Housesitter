@@ -221,11 +221,16 @@ def test_wrong_type_text_values_become_none():
 
 
 def test_huge_and_nonfinite_text_become_none():
-    row = make_row(state=10**10000)
-    row["attributes"].update(friendly_name=float("nan"),
-                             unit_of_measurement=float("inf"))
-    assert one_entity([row])["entities"] == [
-        expected_record(state=None, name=None, unit=None)]
+    rows = [
+        make_row(entity_id="sensor.a_huge", state=10**10000),
+        make_row(entity_id="sensor.b_nan", state=float("nan")),
+        make_row(entity_id="sensor.c_inf", state=float("inf")),
+    ]
+    assert one_entity(rows)["entities"] == [
+        expected_record(entity_id="sensor.a_huge", state=None),
+        expected_record(entity_id="sensor.b_nan", state=None),
+        expected_record(entity_id="sensor.c_inf", state=None),
+    ]
 
 
 def test_text_is_not_capped_by_helper():
