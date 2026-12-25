@@ -125,8 +125,12 @@ def _routes(config_obj=None, states_obj=None, config_status=200,
 
 def run_case(tmp_path, routes, config=None, params=None, full_name=None,
              identifiers="full", token=TOKEN, secret_text=None,
-             write_secret=True, server_port=None):
-    """Run one command; return ``(outcome, info)`` with fresh HOME."""
+             write_secret=True, server_port=None, real_http=False):
+    """Run one command; return ``(outcome, info)`` with fresh HOME.
+
+    ``real_http`` skips the redirecting factory and talks real plain
+    HTTP to the loopback server, pinning the core client path.
+    """
     from housesitter.core import http as http_core
 
     routes_dict, server = _shared_server()
@@ -150,6 +154,9 @@ def run_case(tmp_path, routes, config=None, params=None, full_name=None,
         "tls": {},
         "request_timeout_s": 15,
     }
+    if real_http:
+        base_config["base_url"] = f"http://127.0.0.1:{server.port}"
+        base_config["allow_http"] = True
     if config:
         base_config.update(config)
     secrets_dir = Path(home) / ".config" / "housesitter" / "secrets"
@@ -190,7 +197,7 @@ def run_case(tmp_path, routes, config=None, params=None, full_name=None,
             params or {},
             registry=Registry.from_classes([HomeAssistant]),
             env={"HOME": home},
-            client_factory=factory,
+            client_factory=None if real_http else factory,
             log_stream=stream,
         )
     finally:
@@ -273,11 +280,15 @@ def test_module_identity_and_config():
     assert HomeAssistant.version == "0.1.0"
     config = HomeAssistant.config
     assert set(config) == {
-        "base_url", "token_secret", "tls", "request_timeout_s", "domains"}
+        "base_url", "token_secret", "allow_http", "tls",
+        "request_timeout_s", "domains"}
     assert config["base_url"].required is True
     assert config["base_url"].type == "string"
     assert config["token_secret"].required is True
     assert config["token_secret"].type == "string"
+    allow_http = config["allow_http"]
+    assert (allow_http.type, allow_http.default, allow_http.required) == (
+        "boolean", False, False)
     assert config["tls"] is sdk.TLS_SETTING
     timeout = config["request_timeout_s"]
     assert (timeout.type, timeout.default, timeout.minimum,
@@ -880,7 +891,6 @@ def test_missing_token_secret_file_is_secret_unreadable(tmp_path):
 
 
 @pytest.mark.parametrize("base_url", [
-    "http://192.0.2.1:8123", "http://192.0.2.1",
     "https://192.0.2.1:0", "https://192.0.2.1:65536",
     "https://192.0.2.1:99999", "https://192.0.2.1:abc",
     "https://user@192.0.2.1:8123",
@@ -889,6 +899,13 @@ def test_missing_token_secret_file_is_secret_unreadable(tmp_path):
     "ftp://192.0.2.1", "https://", "192.0.2.1:8123",
     "https://192.0.2.1:08123", "https://192.0.2.1:-1",
     "https://192.0.2.1:8123 ", " https://192.0.2.1:8123",
+    # Plain http takes the same host/port/slash rules, lower case only.
+    "HTTP://192.0.2.1:8123", "http:/192.0.2.1",
+    "http://user@192.0.2.1", "http://192.0.2.1:8123/api",
+    "http://192.0.2.1:8123?x=1", "http://192.0.2.1:8123#frag",
+    "http://192.0.2.1:8123//", "http://192.0.2.1:0",
+    "http://192.0.2.1:65536", "http://192.0.2.1:08123",
+    "http://192.0.2.1:8123 ", " http://192.0.2.1:8123",
 ])
 def test_invalid_base_urls_fail_config_validation(tmp_path, base_url):
     outcome, info = run_case(
@@ -928,6 +945,332 @@ def test_request_timeout_bounds_accepted(tmp_path, timeout):
         tmp_path, _routes(states_obj=[_row()]),
         config={"request_timeout_s": timeout})
     assert outcome.exit_code == 0, outcome.envelope
+
+
+# --- plain HTTP opt-in ---------------------------------------------------------
+
+HTTP_WARNING = (
+    "plain HTTP: the Home Assistant token and data cross the network "
+    "unencrypted"
+)
+HTTP_OFF_MESSAGE = (
+    "Plain HTTP is off. Use an HTTPS address, or set allow_http to true "
+    "to accept the risk."
+)
+TLS_NEEDS_HTTPS_MESSAGE = "TLS settings need an HTTPS address."
+
+
+@pytest.mark.parametrize("base_url", [
+    "http://192.0.2.1:8123", "http://192.0.2.1",
+])
+@pytest.mark.parametrize("extra", [{}, {"allow_http": False}],
+                         ids=["default", "explicit-false"])
+def test_http_without_opt_in_refused_before_any_request(
+        tmp_path, base_url, extra):
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]),
+        config={"base_url": base_url, **extra})
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == HTTP_OFF_MESSAGE
+    assert info["requests"] == []
+    assert info["factory_calls"] == []
+    assert saved_files(info) == []
+    assert_no_token(outcome, info)
+
+
+def test_http_preparation_order(tmp_path):
+    # Insecure TLS still wins over everything, for both schemes.
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]),
+        config={"base_url": "http://192.0.2.1:8123",
+                "tls": {"insecure": True}, "domains": "!!bad"})
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == (
+        "TLS verification must not be disabled.")
+    assert info["requests"] == [] and info["factory_calls"] == []
+    # Plain-http-off wins over bad domains and a malformed token.
+    malformed = "bad token with spaces"
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]),
+        config={"base_url": "http://192.0.2.1:8123",
+                "domains": "!!bad"},
+        token=malformed)
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == HTTP_OFF_MESSAGE
+    assert info["requests"] == [] and info["factory_calls"] == []
+    # TLS-settings-need-https wins over bad domains too.
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]),
+        config={"base_url": "http://192.0.2.1:8123",
+                "allow_http": True,
+                "tls": {"fingerprint_sha256": "ab" * 32},
+                "domains": "!!bad"})
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == TLS_NEEDS_HTTPS_MESSAGE
+    assert info["requests"] == [] and info["factory_calls"] == []
+
+
+@pytest.mark.parametrize("tls", [
+    {"ca_file": "/etc/ssl/certs/ca-certificates.crt"},
+    {"server_hostname": "ha.example.invalid"},
+    {"fingerprint_sha256": "ab" * 32},
+])
+def test_http_opt_in_with_tls_settings_refused(tmp_path, tls):
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]),
+        config={"base_url": "http://192.0.2.1:8123",
+                "allow_http": True, "tls": tls})
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == TLS_NEEDS_HTTPS_MESSAGE
+    assert info["requests"] == []
+    assert info["factory_calls"] == []
+    assert saved_files(info) == []
+
+
+@pytest.mark.parametrize("extra, message", [
+    ({}, HTTP_OFF_MESSAGE),
+    ({"allow_http": True, "tls": {"ca_file": ""}}, TLS_NEEDS_HTTPS_MESSAGE),
+    ({"allow_http": True, "tls": {"server_hostname": ""}},
+     TLS_NEEDS_HTTPS_MESSAGE),
+    ({"allow_http": True, "tls": {"fingerprint_sha256": ""}},
+     TLS_NEEDS_HTTPS_MESSAGE),
+])
+def test_http_refusals_come_before_the_token_is_read(
+        tmp_path, extra, message):
+    # No token file exists: reading it first would give secret_unreadable.
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]), write_secret=False,
+        config=dict({"base_url": "http://192.0.2.1:8123"}, **extra))
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == message
+    assert info["factory_calls"] == []
+
+
+def test_prepare_http_with_missing_optional_keys():
+    from housesitter.modules import home_assistant as ha_module
+
+    class Ctx:
+        def __init__(self, config):
+            self.config = config
+
+        def secret(self, name):
+            assert name == "ha_token"
+            return TOKEN
+
+    # No allow_http key behaves as false.
+    with pytest.raises(sdk.CommandError) as caught:
+        ha_module._prepare(Ctx({
+            "base_url": "http://192.0.2.1:8123",
+            "token_secret": "ha_token",
+            "tls": {},
+            "domains": "sensor,binary_sensor",
+        }))
+    assert caught.value.code == "config_invalid"
+    assert caught.value.reason == HTTP_OFF_MESSAGE
+    # No tls key at all is fine with the opt-in.
+    token, domains = ha_module._prepare(Ctx({
+        "base_url": "http://192.0.2.1:8123",
+        "token_secret": "ha_token",
+        "allow_http": True,
+        "domains": "sensor,binary_sensor",
+    }))
+    assert token == TOKEN
+    assert domains == ("sensor", "binary_sensor")
+
+
+@pytest.mark.parametrize("allow_http", [
+    "true", "false", 1, 0, [], {},
+])
+def test_allow_http_non_boolean_refused_by_config_validation(
+        tmp_path, allow_http):
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]),
+        config={"allow_http": allow_http})
+    assert_error(outcome, "config_invalid")
+    assert info["requests"] == []
+    assert info["factory_calls"] == []
+
+
+@pytest.mark.parametrize("base_url", [
+    "http://192.0.2.1", "http://192.0.2.1/", "http://192.0.2.1:8123",
+    "http://192.0.2.1:8123/", "http://192.0.2.1:1",
+    "http://192.0.2.1:65535", "http://ha.example.invalid:8123",
+    "http://[2001:db8::1]:8123",
+])
+def test_valid_http_base_urls_reach_the_server_with_opt_in(
+        tmp_path, base_url):
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]),
+        config={"base_url": base_url, "allow_http": True})
+    assert outcome.exit_code == 0, outcome.envelope
+    assert len(info["requests"]) == 2
+    assert info["factory_calls"][0]["scheme"] == "http"
+    assert outcome.envelope["warnings"] == [HTTP_WARNING]
+
+
+def test_snapshot_over_http_warns_first_saves_and_sends_bearer(tmp_path):
+    rows = [_row("sensor.demo_ok", "21.5"), _row("Bad.Id", "x")]
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=rows),
+        config={"base_url": "http://192.0.2.1:8123",
+                "allow_http": True})
+    assert outcome.exit_code == 0, outcome.envelope
+    assert outcome.envelope["warnings"] == [
+        HTTP_WARNING, "invalid state rows skipped: 1"]
+    assert info["factory_calls"] == [
+        {"scheme": "http", "host": "192.0.2.1", "port": 8123}]
+    for request in info["requests"]:
+        assert request.headers["authorization"] == "Bearer " + TOKEN
+    assert info["saved_obj"]["warnings"] == outcome.envelope["warnings"]
+    assert_no_token(outcome, info)
+
+
+def test_get_repeats_plain_http_warning_and_drops_near_miss(tmp_path):
+    home = SavedHome(tmp_path, _routes(states_obj=[_row()]))
+    try:
+        home.rewrite_config(
+            base_url=f"http://192.0.2.1:{home.server.port}",
+            allow_http=True)
+        snap = home.run("housesitter.home_assistant.snapshot", {})
+        assert snap.exit_code == 0, snap.envelope
+        assert snap.envelope["warnings"] == [HTTP_WARNING]
+        saved_id = snap.envelope["saved"]
+        saved, path = home.load_saved(saved_id)
+        assert saved["warnings"] == [HTTP_WARNING]
+        for params in ({"id": saved_id},
+                       {"id": saved_id, "section": "entities",
+                        "offset": 0}):
+            out = home.run("housesitter.home_assistant.get", params)
+            assert out.exit_code == 0, out.envelope
+            assert out.envelope["warnings"] == [HTTP_WARNING]
+        # Near-misses are dropped, exact duplicates collapse to one.
+        saved["warnings"] = [
+            HTTP_WARNING,
+            HTTP_WARNING + " ",
+            " " + HTTP_WARNING,
+            HTTP_WARNING.upper(),
+            "plain HTTP: the token crosses unencrypted",
+            "invalid state rows skipped: 1",
+            HTTP_WARNING,
+            "invalid state rows skipped: 1",
+        ]
+        path.write_text(json.dumps(saved), encoding="utf-8")
+        for params in ({"id": saved_id},
+                       {"id": saved_id, "section": "entities",
+                        "offset": 0}):
+            out = home.run("housesitter.home_assistant.get", params)
+            assert out.exit_code == 0, out.envelope
+            assert out.envelope["warnings"] == [
+                HTTP_WARNING, "invalid state rows skipped: 1"]
+    finally:
+        home.close()
+
+
+def test_https_ignores_allow_http_opt_in(tmp_path):
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row("Bad.Id", "x")]),
+        config={"allow_http": True})
+    assert outcome.exit_code == 0, outcome.envelope
+    assert outcome.envelope["warnings"] == [
+        "invalid state rows skipped: 1"]
+    assert info["factory_calls"][0]["scheme"] == "https"
+
+
+def test_http_302_to_another_origin_is_not_followed(tmp_path):
+    routes = _routes()
+    routes[("GET", "/api/config")] = Canned(
+        status=302, body=b"",
+        headers={"Location": "http://198.51.100.9/elsewhere"})
+    outcome, info = run_case(
+        tmp_path, routes,
+        config={"base_url": "http://192.0.2.1:8123",
+                "allow_http": True})
+    assert_error(outcome, "upstream_unexpected")
+    assert request_targets(info) == [("GET", "/api/config")]
+    assert info["requests"][0].headers["authorization"] == "Bearer " + TOKEN
+    assert saved_files(info) == []
+    assert_no_token(outcome, info)
+
+
+def test_snapshot_token_echoed_in_state_over_http_is_redacted(tmp_path):
+    rows = [_row("sensor.demo_echo", TOKEN),
+            _row("sensor.demo_clean", "ok")]
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=rows),
+        config={"base_url": "http://192.0.2.1:8123",
+                "allow_http": True})
+    assert outcome.exit_code == 0, outcome.envelope
+    by_id = {e["entity_id"]: e
+             for e in outcome.envelope["data"]["entities"]}
+    assert by_id["sensor.demo_echo"]["state"] is None
+    assert by_id["sensor.demo_clean"]["state"] == "ok"
+    assert outcome.envelope["warnings"] == [HTTP_WARNING]
+    assert_no_token(outcome, info)
+
+
+def test_snapshot_clears_cookies_between_reads_over_http():
+    events = []
+
+    class FakeResponse:
+        status = 200
+
+        def __init__(self, payload):
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    class FakeSession:
+        def get(self, path, headers=None):
+            events.append(("get", path))
+            assert headers == {"Authorization": "Bearer " + TOKEN}
+            if path == "/api/config":
+                return FakeResponse(_config_body())
+            return FakeResponse([_row()])
+
+        def clear_auth(self):
+            events.append(("clear_auth",))
+
+        def close(self):
+            events.append(("close",))
+
+    class FakeCtx:
+        config = {
+            "base_url": "http://192.0.2.1:8123",
+            "token_secret": "ha_token",
+            "allow_http": True,
+            "tls": {},
+            "request_timeout_s": 15,
+            "domains": "sensor,binary_sensor",
+        }
+
+        def secret(self, name):
+            assert name == "ha_token"
+            return TOKEN
+
+        def http(self, base_url, tls=None, timeout_s=None):
+            assert base_url == "http://192.0.2.1:8123"
+            return FakeSession()
+
+    result = HomeAssistant().snapshot(FakeCtx(), {})
+    assert events == [
+        ("get", "/api/config"), ("clear_auth",),
+        ("get", "/api/states"), ("clear_auth",), ("close",),
+    ]
+    assert list(result.warnings) == [HTTP_WARNING]
+
+
+def test_snapshot_real_http_round_trip_to_loopback(tmp_path):
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]), real_http=True)
+    assert outcome.exit_code == 0, outcome.envelope
+    assert outcome.envelope["warnings"] == [HTTP_WARNING]
+    assert request_targets(info) == [
+        ("GET", "/api/config"), ("GET", "/api/states")]
+    for request in info["requests"]:
+        assert request.headers["authorization"] == "Bearer " + TOKEN
+    assert info["factory_calls"] == []
+    assert_no_token(outcome, info)
 
 
 def test_label_containing_token_refused_before_any_request(tmp_path):
@@ -1508,6 +1851,10 @@ def _doctor_entry(outcome):
     ({"tls": {"insecure": True}}, TOKEN, "config_invalid"),
     ({"domains": "!!bad"}, TOKEN, "config_invalid"),
     ({}, "bad token", "secret_unreadable"),
+    ({"base_url": "http://192.0.2.1:8123"}, TOKEN, "config_invalid"),
+    ({"base_url": "http://192.0.2.1:8123", "allow_http": True,
+      "tls": {"fingerprint_sha256": "ab" * 32}}, TOKEN,
+     "config_invalid"),
 ])
 def test_doctor_refusals_before_any_request(tmp_path, config, token, code):
     outcome, info = run_case(
@@ -1588,6 +1935,32 @@ def test_doctor_via_factory_returns_exact_lines(tmp_path):
     assert [(r.method, r.target) for r in requests] == [
         ("GET", "/api/config")]
     assert requests[0].headers["authorization"] == "Bearer " + TOKEN
+
+
+def test_doctor_over_http_appends_warning_last(tmp_path):
+    result, requests = _check_direct(
+        tmp_path, _routes(states_obj=[_row()]),
+        config_overrides={"base_url": "http://192.0.2.10:8123",
+                          "allow_http": True})
+    assert result == [
+        "Home Assistant answered and accepted the token",
+        "confirm in Home Assistant that this account is not an "
+        "administrator; doctor cannot check it",
+        HTTP_WARNING,
+    ]
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config")]
+    assert requests[0].headers["authorization"] == "Bearer " + TOKEN
+    assert TOKEN not in str(result)
+
+
+def test_doctor_over_http_without_opt_in_refused(tmp_path):
+    result, requests = _check_direct(
+        tmp_path, _routes(states_obj=[_row()]),
+        config_overrides={"base_url": "http://192.0.2.10:8123"})
+    assert getattr(result, "code", None) == "config_invalid"
+    assert getattr(result, "reason", "") == HTTP_OFF_MESSAGE
+    assert requests == []
 
 
 def _doctor_over_tls(tmp_path, tls_mode, routes=None, identifiers=None):

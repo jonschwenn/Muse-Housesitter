@@ -1292,3 +1292,13 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Why.** Others must be able to repeat the install.
 - **Rejected.** Separate guided and manual guides. Requiring a second account.
 - **Status.** In effect from this PR. A two-way door.
+
+### D54. Opt-in plain HTTP for Home Assistant (2026-12-25, Jon)
+- **Decision.** Keep verified HTTPS as the default. Allow plain HTTP only
+  with `modules.home_assistant.allow_http` set to `true`. Warn that the token
+  and data cross the network unencrypted.
+- **Why.** Home Assistant defaults to HTTP, and setting up HTTPS stops
+  many people from getting connected.
+- **Rejected.** HTTPS only (HA-6, 2026-12-21). Allowing HTTP without an opt-in
+  setting or warning.
+- **Status.** In effect from this PR. A two-way door.

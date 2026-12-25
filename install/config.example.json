@@ -26,6 +26,7 @@
       "enabled": false,
       "base_url": "https://192.0.2.10:8123",
       "token_secret": "ha_token",
+      "allow_http": false,
       "tls": {}
     }
   }

@@ -741,6 +741,36 @@ def test_history_get_warning_filtering(tmp_path):
         home.close()
 
 
+def test_history_get_repeats_plain_http_warning_and_drops_near_miss(
+        tmp_path):
+    http_warning = (
+        "plain HTTP: the Home Assistant token and data cross the network "
+        "unencrypted"
+    )
+    home, hist = _typical_home(tmp_path)
+    try:
+        saved_id = hist.envelope["saved"]
+        saved, path = home.load_saved(saved_id)
+        saved["warnings"] = [
+            http_warning,
+            http_warning + " ",
+            http_warning.upper(),
+            "bogus warning",
+            "invalid history rows skipped: 2",
+            http_warning,
+        ]
+        path.write_text(json.dumps(saved), encoding="utf-8")
+        for params in ({"id": saved_id},
+                       {"id": saved_id, "section": "samples",
+                        "offset": 0}):
+            out = home.run("housesitter.home_assistant.get", params)
+            assert out.exit_code == 0, out.envelope
+            assert out.envelope["warnings"] == [
+                http_warning, "invalid history rows skipped: 2"]
+    finally:
+        home.close()
+
+
 def test_snapshot_get_warning_filter_unchanged(tmp_path):
     home = HistHome(tmp_path)
     try:

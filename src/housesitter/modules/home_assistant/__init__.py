@@ -25,7 +25,7 @@ _PORT_PATTERN = (
     r"[1-5][0-9]{4}|[1-9][0-9]{0,3})"
 )
 _BASE_URL_PATTERN = (
-    r"https://([^/\s?#@:\[]+|\[[^\]/\s?#@]+\])(:" + _PORT_PATTERN + r")?/?"
+    r"https?://([^/\s?#@:\[]+|\[[^\]/\s?#@]+\])(:" + _PORT_PATTERN + r")?/?"
 )
 
 _HISTORY_PATH_PATTERN = (
@@ -62,6 +62,10 @@ _GET_DESCRIPTION = (
 
 _UNEXPECTED = "The Home Assistant response was not as expected."
 _NOT_FOUND = "That saved result was not found."
+_HTTP_WARNING = (
+    "plain HTTP: the Home Assistant token and data cross the network "
+    "unencrypted"
+)
 
 
 def _snapshot_fields() -> tuple:
@@ -115,6 +119,12 @@ def _get_fields() -> tuple:
     )
 
 
+def _uses_plain_http(config: Mapping) -> bool:
+    """True when the configured address is a plain-http URL."""
+    base_url = config.get("base_url")
+    return isinstance(base_url, str) and base_url.startswith("http://")
+
+
 def _prepare(ctx: sdk.Context) -> tuple:
     """Shared refusals, in order, before any request."""
     tls = ctx.config.get("tls")
@@ -122,6 +132,24 @@ def _prepare(ctx: sdk.Context) -> tuple:
         raise sdk.CommandError(
             "config_invalid", "TLS verification must not be disabled."
         )
+    if _uses_plain_http(ctx.config):
+        if ctx.config.get("allow_http", False) is not True:
+            raise sdk.CommandError(
+                "config_invalid",
+                "Plain HTTP is off. Use an HTTPS address, or set "
+                "allow_http to true to accept the risk.",
+            )
+        if isinstance(tls, Mapping) and any(
+            tls.get(key) is not None
+            for key in (
+                "ca_file",
+                "server_hostname",
+                "fingerprint_sha256",
+            )
+        ):
+            raise sdk.CommandError(
+                "config_invalid", "TLS settings need an HTTPS address."
+            )
     domains = parse_domains(ctx.config.get("domains"))
     if domains is None:
         raise sdk.CommandError(
@@ -293,7 +321,10 @@ def _filtered_warnings(saved: dict, pattern: re.Pattern) -> list:
             if (
                 isinstance(warning, str)
                 and warning not in seen
-                and pattern.fullmatch(warning) is not None
+                and (
+                    warning == _HTTP_WARNING
+                    or pattern.fullmatch(warning) is not None
+                )
             ):
                 seen.add(warning)
                 warnings.append(warning)
@@ -374,6 +405,7 @@ class HomeAssistant(sdk.Module):
         "token_secret": sdk.Setting(
             type="string", required=True, pattern=_SECRET_NAME_PATTERN
         ),
+        "allow_http": sdk.Setting(type="boolean", default=False),
         "tls": sdk.TLS_SETTING,
         "request_timeout_s": sdk.Setting(
             type="number", default=15, minimum=1, maximum=60
@@ -461,11 +493,14 @@ class HomeAssistant(sdk.Module):
             _fetch(session, "/api/config", token, dict)
         finally:
             _close(session)
-        return [
+        lines = [
             "Home Assistant answered and accepted the token",
             "confirm in Home Assistant that this account is not an "
             "administrator; doctor cannot check it",
         ]
+        if _uses_plain_http(ctx.config):
+            lines.append(_HTTP_WARNING)
+        return lines
 
     def snapshot(self, ctx: sdk.Context, params: dict) -> sdk.Result:
         """Read config and states, shape them, and save the snapshot."""
@@ -499,6 +534,8 @@ class HomeAssistant(sdk.Module):
         if len(encoded) > _MAX_SAVED_BYTES:
             raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
         warnings: list[str] = []
+        if _uses_plain_http(ctx.config):
+            warnings.append(_HTTP_WARNING)
         if shaped["invalid_rows"] > 0:
             warnings.append(
                 f"invalid state rows skipped: {shaped['invalid_rows']}"
@@ -563,6 +600,8 @@ class HomeAssistant(sdk.Module):
         if len(encoded) > _MAX_SAVED_BYTES:
             raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
         warnings: list[str] = []
+        if _uses_plain_http(ctx.config):
+            warnings.append(_HTTP_WARNING)
         if shaped["invalid_rows"] > 0:
             warnings.append(
                 f"invalid history rows skipped: {shaped['invalid_rows']}"

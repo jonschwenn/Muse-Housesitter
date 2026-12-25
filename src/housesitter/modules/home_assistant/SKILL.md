@@ -74,6 +74,11 @@ configured time zone when available. History has an empty `source`.
 Check `warnings` for counts of skipped rows or series. Saved reads repeat
 recognised collection warnings.
 
+The `plain HTTP` warning means anyone who captures traffic between the Pi
+and Home Assistant can read the token and use the account's permissions,
+which can include controlling devices. Tell the owner once and leave any
+change to `allow_http` to them.
+
 # How much to trust a reading
 
 A snapshot shows what HA had at one moment. Sensor readings can fluctuate
