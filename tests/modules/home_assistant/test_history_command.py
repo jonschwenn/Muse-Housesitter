@@ -1017,3 +1017,65 @@ def test_snapshot_and_history_saves_side_by_side(tmp_path):
         assert names == sorted([snap_id + ".json", hist_id + ".json"])
     finally:
         server.close()
+
+
+# --- plain HTTP opt-in ------------------------------------------------------------
+
+HTTP_WARNING = (
+    "plain HTTP: the Home Assistant token and data cross the network "
+    "unencrypted"
+)
+HTTP_OFF_MESSAGE = (
+    "Plain HTTP is off. Use an HTTPS address, or set allow_http to true "
+    "to accept the risk."
+)
+
+
+def test_history_over_http_warns_first_and_saves(tmp_path):
+    payload = [[hrow("21.5", "2026-12-01T00:10:00Z", ID_A), "junk-row"]]
+    outcome, info = run_case(
+        tmp_path, hist_routes(payload),
+        config={"base_url": "http://192.0.2.1:8123",
+                "allow_http": True},
+        params=_hist_params())
+    assert outcome.exit_code == 0, outcome.envelope
+    assert outcome.envelope["data"]["summary"] == {"samples_total": 1}
+    assert outcome.envelope["warnings"] == [
+        HTTP_WARNING, "invalid history rows skipped: 1"]
+    assert info["factory_calls"] == [
+        {"scheme": "http", "host": "192.0.2.1", "port": 8123}]
+    assert info["requests"][0].headers["authorization"] == (
+        "Bearer " + TOKEN)
+    assert info["saved_obj"]["warnings"] == outcome.envelope["warnings"]
+    assert_no_token(outcome, info)
+
+
+def test_history_http_without_opt_in_refused(tmp_path):
+    outcome, info = run_case(
+        tmp_path, hist_routes([]),
+        config={"base_url": "http://192.0.2.1:8123"},
+        params=_hist_params())
+    assert_refused(outcome, info, "config_invalid")
+    assert error_message(outcome) == HTTP_OFF_MESSAGE
+    assert_no_token(outcome, info)
+
+
+def test_history_http_opt_in_with_tls_settings_refused(tmp_path):
+    outcome, info = run_case(
+        tmp_path, hist_routes([]),
+        config={"base_url": "http://192.0.2.1:8123",
+                "allow_http": True,
+                "tls": {"server_hostname": "ha.example.invalid"}},
+        params=_hist_params())
+    assert_refused(outcome, info, "config_invalid")
+    assert error_message(outcome) == "TLS settings need an HTTPS address."
+
+
+def test_history_https_ignores_allow_http_opt_in(tmp_path):
+    outcome, info = run_case(
+        tmp_path, hist_routes([]),
+        config={"allow_http": True},
+        params=_hist_params())
+    assert outcome.exit_code == 0, outcome.envelope
+    assert outcome.envelope["warnings"] == []
+    assert info["factory_calls"][0]["scheme"] == "https"
