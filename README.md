@@ -35,30 +35,10 @@ other findings remain available in the same report.
 
 ## Setup
 
-**Requirements**
-
-- A Raspberry Pi (or other Linux box) already running the Muse Linux gadget
-  SDK, updated to a build that loads drop-in commands (after 2026-10-29).
-- Python 3.9+ with venv, git, and openssl.
-- For UniFi, a console where you can create a local View Only account.
-  For Home Assistant, an HTTPS endpoint and a dedicated non-admin account
-  with a long-lived token.
-- Your own sudo-capable account on the Pi.
-- Internet access to GitHub and PyPI during install.
-
-**Install**
-
-Tell Muse:
-
-> Install Housesitter from https://github.com/jonschwenn/Muse-Housesitter on this Raspberry Pi.
-
-Muse follows [the install guide](docs/INSTALL.md) and will ask you to do the
-few steps that need you. Set up the account and save the credential for
-each module you enable, run one install command with sudo, and restart
-the Muse service.
-
-Prefer to do it by hand, or upgrading/uninstalling? See
-[docs/INSTALL.md](docs/INSTALL.md).
+Follow the [install guide](docs/INSTALL.md) on a Raspberry Pi already
+paired with Muse. Run the installer yourself and connect UniFi, Home
+Assistant, or both. Muse can edit the config and run checks. You handle
+credentials and sudo.
 
 ## Modules
 
