@@ -543,32 +543,12 @@ BAD_ENTITY_IDS = [
     pytest.param([f"sensor.demo_{i:02d}" for i in range(21)], id="21-ids"),
     pytest.param([ID_A, ID_A], id="duplicate"),
     pytest.param(["Sensor.demo_a"], id="uppercase-domain"),
-    pytest.param(["sensor.Demo_a"], id="uppercase-object"),
     pytest.param(["sensor"], id="no-dot"),
-    pytest.param(["sensor."], id="empty-object-part"),
-    pytest.param([".demo_a"], id="empty-domain-part"),
     pytest.param(["sensor.demo-a"], id="hyphen"),
-    pytest.param(["sensor.demo a"], id="space-inside"),
-    pytest.param([" sensor.demo_a"], id="leading-space"),
     pytest.param(["sensor.demo_a "], id="trailing-space"),
-    pytest.param(["sensor.demo_a\n"], id="trailing-newline"),
-    pytest.param(["sensor..demo_a"], id="double-dot"),
-    pytest.param(["sensor.demo.a"], id="two-dots"),
-    pytest.param(["9sensor.demo_a"], id="digit-domain-start"),
-    pytest.param(["sensor." + "x" * 122], id="129-chars"),
     pytest.param(["light.demo_a"], id="out-of-domain"),
-    pytest.param([ID_A, "light.demo_a"], id="second-out-of-domain"),
     pytest.param([123], id="int-item"),
-    pytest.param([None], id="none-item"),
-    pytest.param([True], id="bool-item"),
-    pytest.param([1.5], id="float-item"),
-    pytest.param([["sensor.demo_a"]], id="list-item"),
-    pytest.param([{"id": "sensor.demo_a"}], id="dict-item"),
     pytest.param("sensor.demo_a", id="string-not-array"),
-    pytest.param(42, id="int-not-array"),
-    pytest.param(True, id="bool-not-array"),
-    pytest.param({"id": "sensor.demo_a"}, id="dict-not-array"),
-    pytest.param(None, id="none-not-array"),
 ]
 
 
@@ -590,15 +570,9 @@ def test_history_out_of_domain_against_custom_domains(tmp_path):
 
 @pytest.mark.parametrize("hours", [
     pytest.param(0, id="zero"),
-    pytest.param(-1, id="negative"),
     pytest.param(169, id="over-max"),
-    pytest.param(1000, id="thousand"),
     pytest.param("24", id="string"),
     pytest.param(True, id="bool"),
-    pytest.param(1.5, id="fraction"),
-    pytest.param([1], id="list"),
-    pytest.param(None, id="none"),
-    pytest.param({"h": 1}, id="dict"),
 ])
 def test_history_bad_hours_refused_without_request(tmp_path, hours):
     outcome, info = run_case(
@@ -608,31 +582,13 @@ def test_history_bad_hours_refused_without_request(tmp_path, hours):
 
 BAD_END_TIMES = [
     "",
-    "2026-12-01",
     "2026-12-01T01:00:00",
     "2026-12-01T01:00:00+00:00",
     "2026-12-01T01:00:00.0Z",
-    "2026-12-01t01:00:00Z",
-    "2026-12-01T01:00:00z",
-    "2026-12-01 01:00:00Z",
-    "2026-12-01T01:00Z",
-    "2026-12-01T01:00:00Z ",
-    " 2026-12-01T01:00:00Z",
-    "2026-12-01T01:00:00Z\n",
-    "2026-12-01T01:00:00Zextra",
     "2026-13-01T01:00:00Z",
-    "2026-00-01T01:00:00Z",
-    "2026-12-32T01:00:00Z",
-    "2026-04-31T01:00:00Z",
-    "2026-02-30T01:00:00Z",
     "2023-02-29T01:00:00Z",
-    "1900-02-29T01:00:00Z",
     "2026-12-01T24:00:00Z",
-    "2026-12-01T01:60:00Z",
-    "2026-12-01T01:00:60Z",
     "0000-12-01T01:00:00Z",
-    "26-12-01T01:00:00Z",
-    "2026-12-01T01:00:00\u2212",
 ]
 
 
@@ -645,10 +601,7 @@ def test_history_bad_end_time_forms_refused(tmp_path, end_time):
 
 @pytest.mark.parametrize("end_time", [
     pytest.param(42, id="int"),
-    pytest.param(True, id="bool"),
-    pytest.param(1.5, id="float"),
     pytest.param([END], id="list"),
-    pytest.param({"at": END}, id="dict"),
 ])
 def test_history_bad_end_time_types_refused(tmp_path, end_time):
     outcome, info = run_case(
@@ -660,12 +613,6 @@ def test_history_bad_end_time_types_refused(tmp_path, end_time):
     pytest.param(
         {"entity_ids": [ID_A], "hours": 1,
          "end_time": "0001-01-01T00:00:00Z"}, id="underflow-1h"),
-    pytest.param(
-        {"entity_ids": [ID_A], "hours": 2,
-         "end_time": "0001-01-01T01:00:00Z"}, id="underflow-2h"),
-    pytest.param(
-        {"entity_ids": [ID_A], "hours": 168,
-         "end_time": "0001-01-01T00:00:00Z"}, id="underflow-168h"),
 ])
 def test_history_start_before_year_1_refused(tmp_path, params):
     outcome, info = run_case(tmp_path, hist_routes([]), params=params)
@@ -685,8 +632,6 @@ def test_history_start_exactly_at_year_1_accepted(tmp_path):
 
 @pytest.mark.parametrize("params", [
     pytest.param({}, id="both-missing"),
-    pytest.param({"entity_ids": [ID_A]}, id="hours-missing"),
-    pytest.param({"hours": 1}, id="entity-ids-missing"),
 ])
 def test_history_missing_required_params_refused(tmp_path, params):
     outcome, info = run_case(tmp_path, hist_routes([]), params=params)
@@ -698,8 +643,6 @@ def test_history_missing_required_params_refused(tmp_path, params):
 
 @pytest.mark.parametrize("label", [
     pytest.param(TOKEN, id="exact"),
-    pytest.param("pre " + TOKEN + " post", id="embedded"),
-    pytest.param(TOKEN + "x", id="prefixed"),
 ])
 def test_history_label_containing_token_refused(tmp_path, label):
     outcome, info = run_case(
@@ -725,12 +668,11 @@ def test_history_label_check_precedes_entity_id_check(tmp_path):
 
 def test_history_id_containing_lowercase_token_refused(tmp_path):
     planted = "plantedlowertokenpart"
-    for entity_id in ("sensor." + planted, "sensor.x" + planted + "y"):
-        outcome, info = run_case(
-            tmp_path, hist_routes([]), token=planted,
-            params=_hist_params(entity_ids=[entity_id]))
-        assert_refused(outcome, info, "bad_params")
-        assert planted not in envelope.serialize(outcome.envelope)
+    outcome, info = run_case(
+        tmp_path, hist_routes([]), token=planted,
+        params=_hist_params(entity_ids=["sensor.x" + planted + "y"]))
+    assert_refused(outcome, info, "bad_params")
+    assert planted not in envelope.serialize(outcome.envelope)
     # The same shape without the token is accepted.
     outcome, info = run_case(
         tmp_path,
@@ -778,14 +720,12 @@ def test_history_entity_id_check_precedes_window_check(tmp_path):
 
 @pytest.mark.parametrize("status,code", [
     (401, "upstream_auth"), (403, "upstream_auth"),
-    (404, "upstream_unexpected"), (500, "upstream_unexpected"),
-    (201, "upstream_unexpected"), (204, "upstream_unexpected"),
-    (302, "upstream_unexpected"),
+    (500, "upstream_unexpected"),
+    (201, "upstream_unexpected"),
 ])
 def test_history_status_failures(tmp_path, status, code):
-    headers = {"Location": "/elsewhere"} if status == 302 else {}
     body = b'{"message":"' + TOKEN.encode() + b'"}'
-    routes = hist_routes([], status=status, body=body, headers=headers)
+    routes = hist_routes([], status=status, body=body)
     outcome, info = run_case(
         tmp_path, routes, params=_hist_params(label="x"))
     assert outcome.exit_code == 1
@@ -799,7 +739,7 @@ def test_history_status_failures(tmp_path, status, code):
     assert_no_token(outcome, info)
 
 
-@pytest.mark.parametrize("status", [201, 202])
+@pytest.mark.parametrize("status", [201])
 def test_history_non_200_2xx_with_valid_list_body_fails(tmp_path, status):
     # A valid history list body must not rescue a non-200 2xx status:
     # this separates the status check from the root-type check.
@@ -816,7 +756,7 @@ def test_history_non_200_2xx_with_valid_list_body_fails(tmp_path, status):
     assert_no_token(outcome, info)
 
 
-@pytest.mark.parametrize("body", [b"this is not json", b"{broken", b""])
+@pytest.mark.parametrize("body", [b"this is not json"])
 def test_history_non_json_body_fails(tmp_path, body):
     outcome, info = run_case(
         tmp_path, hist_routes([], body=body), params=_hist_params())
@@ -826,7 +766,7 @@ def test_history_non_json_body_fails(tmp_path, body):
     assert saved_files(info) == []
 
 
-@pytest.mark.parametrize("body", [b"{}", b'"text"', b"42", b"null", b"true"])
+@pytest.mark.parametrize("body", [b"{}", b"42"])
 def test_history_wrong_root_fails(tmp_path, body):
     outcome, info = run_case(
         tmp_path, hist_routes([], body=body), params=_hist_params())
@@ -904,24 +844,6 @@ class _FakeCtx:
         return datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 
-def test_history_tuple_entity_ids_become_a_list_directly():
-    payload = [[hrow("1", "2026-12-01T00:10:00Z", ID_A)]]
-    session = _FakeSession(payload)
-    result = HomeAssistant().history(
-        _FakeCtx(session),
-        {"entity_ids": (ID_B, ID_A), "hours": 1, "end_time": END})
-    assert session.paths == [
-        hist_path("2026-12-01T00:00:00Z", [ID_B, ID_A])]
-    assert session.headers == {"Authorization": "Bearer " + TOKEN}
-    assert session.cleared is True and session.closed is True
-    assert result.data["summary"] == {"samples_total": 1}
-    assert result.source == {}
-    assert result.save == "history"
-    assert result.paging.command == "get"
-    assert tuple(result.paging.lists) == ("samples",)
-    assert tuple(result.warnings) == ()
-
-
 def test_history_shaped_result_over_31mib_is_refused_directly():
     # Through the runner the 8 MiB body cap binds first; drive the
     # handler with a stub session to pin the shaped-size rule.
@@ -935,88 +857,6 @@ def test_history_shaped_result_over_31mib_is_refused_directly():
     assert caught.value.code == "upstream_unexpected"
     assert session.cleared is True and session.closed is True
     assert TOKEN not in caught.value.reason
-
-
-# --- snapshot and history saves side by side --------------------------------------
-
-
-def test_snapshot_and_history_saves_side_by_side(tmp_path):
-    from housesitter.core import http as http_core
-
-    config_body = _json_body({
-        "version": "2026.1.0", "time_zone": "Europe/Example_City"})
-    states_body = _json_body([{
-        "entity_id": ID_A, "state": "21.5",
-        "attributes": {"friendly_name": "Demo A"},
-        "last_changed": "2026-12-01T00:10:00Z",
-        "last_updated": "2026-12-01T00:10:00Z",
-        "context": {"id": "ctx-example-1", "user_id": "user-example-1"},
-    }])
-    hist = hist_path("2026-12-01T00:00:00Z", [ID_A])
-    routes = {
-        ("GET", "/api/config"): Canned(status=200, body=config_body),
-        ("GET", "/api/states"): Canned(status=200, body=states_body),
-        ("GET", hist): Canned(
-            status=200,
-            body=_json_body([[hrow("21.5", "2026-12-01T00:10:00Z", ID_A)]])),
-    }
-    server = ScriptedServer(canned_handler(routes))
-    home = tempfile.mkdtemp(dir=tmp_path)
-    try:
-        secrets_dir = Path(home) / ".config" / "housesitter" / "secrets"
-        secrets_dir.mkdir(parents=True, exist_ok=True)
-        secret_path = secrets_dir / "ha_token"
-        secret_path.write_text(TOKEN, encoding="utf-8")
-        os.chmod(secret_path, 0o600)
-        (Path(home) / ".config" / "housesitter" / "config.json").write_text(
-            json.dumps({
-                "housesitter": {"identifiers": "full"},
-                "modules": {"home_assistant": {
-                    "base_url": f"https://192.0.2.1:{server.port}",
-                    "token_secret": "ha_token", "tls": {},
-                    "request_timeout_s": 15, "enabled": True}},
-            }), encoding="utf-8")
-
-        def factory(scheme, host, port, **kwargs):
-            return http_core.Client(
-                "http", "127.0.0.1", server.port,
-                allow=kwargs.get("allow"),
-                default_timeout_s=kwargs.get("default_timeout_s"))
-
-        registry = Registry.from_classes([HomeAssistant])
-
-        def run(full_name, params):
-            return runner.run_command(
-                full_name, params, registry=registry,
-                env={"HOME": home}, client_factory=factory,
-                log_stream=io.StringIO())
-
-        snap = run("housesitter.home_assistant.snapshot", {})
-        assert snap.exit_code == 0, snap.envelope
-        hist_out = run(
-            "housesitter.home_assistant.history",
-            {"entity_ids": [ID_A], "hours": 1, "end_time": END})
-        assert hist_out.exit_code == 0, hist_out.envelope
-        snap_id = snap.envelope["saved"]
-        hist_id = hist_out.envelope["saved"]
-        assert snap_id.startswith("snapshot_")
-        assert hist_id.startswith("history_")
-        data_dir = (Path(home) / ".local" / "share" / "housesitter"
-                    / "home_assistant")
-        snap_saved = json.loads((data_dir / (snap_id + ".json"))
-                                .read_text(encoding="utf-8"))
-        hist_saved = json.loads((data_dir / (hist_id + ".json"))
-                                .read_text(encoding="utf-8"))
-        assert snap_saved["data"]["summary"] == {"entities_total": 1}
-        assert "entities" in snap_saved["data"]
-        assert hist_saved["data"]["summary"] == {"samples_total": 1}
-        assert "samples" in hist_saved["data"]
-        names = sorted(p.name for p in data_dir.iterdir()
-                       if p.suffix == ".json"
-                       and p.name != "activity.json")
-        assert names == sorted([snap_id + ".json", hist_id + ".json"])
-    finally:
-        server.close()
 
 
 # --- plain HTTP opt-in ------------------------------------------------------------

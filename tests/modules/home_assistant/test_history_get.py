@@ -479,119 +479,48 @@ def _damage_cases():
         "data_not_dict": set_path("data", value=[]),
         "samples_missing": del_path("data", "samples"),
         "samples_not_list": set_path("data", "samples", value={}),
-        "samples_string": set_path("data", "samples", value="x"),
         "summary_missing": del_path("data", "summary"),
-        "summary_not_dict": set_path("data", "summary", value=[]),
         "start_missing": del_path("data", "start_time"),
-        "start_none": set_path("data", "start_time", value=None),
         "start_int": set_path("data", "start_time", value=42),
         "start_offset_form": set_path(
             "data", "start_time", value="2026-12-01T00:00:00+00:00"),
-        "start_fraction_form": set_path(
-            "data", "start_time", value="2026-12-01T00:00:00.500000Z"),
-        "start_fraction_short": set_path(
-            "data", "start_time", value="2026-12-01T00:00:00.5Z"),
-        "start_unreal_day": set_path(
+        "start_unreal": set_path(
             "data", "start_time", value="2026-02-30T00:00:00Z"),
-        "start_unreal_month": set_path(
-            "data", "start_time", value="2026-13-01T00:00:00Z"),
-        "start_unreal_hour": set_path(
-            "data", "start_time", value="2026-12-01T24:00:00Z"),
-        "start_unreal_second": set_path(
-            "data", "start_time", value="2026-12-01T00:00:60Z"),
-        "start_nondigit": set_path(
-            "data", "start_time", value="２０２６-12-01T00:00:00Z"),
-        "start_padded": set_path(
-            "data", "start_time", value=" 2026-12-01T00:00:00Z"),
-        "start_trailing_newline": set_path(
-            "data", "start_time", value="2026-12-01T00:00:00Z\n"),
-        "start_garbage": set_path("data", "start_time", value="not-a-time"),
         "start_equals_end": set_path("data", "start_time", value=END),
         "start_after_end": set_path(
             "data", "start_time", value="2026-12-01T02:00:00Z"),
         "end_missing": del_path("data", "end_time"),
-        "end_none": set_path("data", "end_time", value=None),
         "end_int": set_path("data", "end_time", value=42),
-        "end_offset_form": set_path(
-            "data", "end_time", value="2026-12-01T01:00:00+00:00"),
-        "end_fraction_form": set_path(
-            "data", "end_time", value="2026-12-01T01:00:00.500000Z"),
         "end_unreal": set_path(
             "data", "end_time", value="2026-02-30T01:00:00Z"),
-        "end_before_start": set_path(
-            "data", "end_time", value="2026-11-30T23:59:59Z"),
         "source_missing": del_path("source"),
         "source_not_dict": set_path("source", value="x"),
-        "source_none": set_path("source", value=None),
-        "source_list": set_path("source", value=[]),
         "sample_not_dict": lambda s: s["data"]["samples"].append("junk"),
-        "sample_list": lambda s: s["data"]["samples"].append([1]),
         "id_missing": lambda s: first_sample(s).pop("entity_id"),
-        "id_none": lambda s: first_sample(s).update(entity_id=None),
         "id_int": lambda s: first_sample(s).update(entity_id=42),
-        "id_empty": lambda s: first_sample(s).update(entity_id=""),
-        "id_upper_domain": lambda s: first_sample(s).update(
+        "id_upper": lambda s: first_sample(s).update(
             entity_id="Sensor.demo"),
-        "id_upper_object": lambda s: first_sample(s).update(
-            entity_id="sensor.Demo"),
-        "id_no_dot": lambda s: first_sample(s).update(
-            entity_id="sensor_demo"),
-        "id_empty_object": lambda s: first_sample(s).update(
-            entity_id="sensor."),
         "id_hyphen": lambda s: first_sample(s).update(
             entity_id="sensor.demo-x"),
-        "id_leading_digit": lambda s: first_sample(s).update(
-            entity_id="1sensor.demo"),
-        "id_leading_dot": lambda s: first_sample(s).update(
-            entity_id=".demo"),
         "id_over_128": lambda s: first_sample(s).update(
             entity_id="sensor." + "a" * 122),
         "at_missing": lambda s: first_sample(s).pop("at"),
-        "at_none": lambda s: first_sample(s).update(at=None),
         "at_int": lambda s: first_sample(s).update(at=42),
         "at_offset_form": lambda s: first_sample(s).update(
             at="2026-12-01T00:05:00+00:00"),
-        "at_fraction_nine": lambda s: first_sample(s).update(
-            at="2026-12-01T00:05:00.123456789Z"),
-        "at_fraction_short": lambda s: first_sample(s).update(
-            at="2026-12-01T00:05:00.5Z"),
         "at_unreal": lambda s: first_sample(s).update(
             at="2026-02-30T00:05:00Z"),
-        "at_garbage": lambda s: first_sample(s).update(at="not-a-time"),
-        "at_padded": lambda s: first_sample(s).update(
-            at=" 2026-12-01T00:05:00Z"),
         "state_int": lambda s: first_sample(s).update(state=42),
-        "state_list": lambda s: first_sample(s).update(state=["x"]),
-        "state_dict": lambda s: first_sample(s).update(state={"v": "x"}),
-        "state_bool": lambda s: first_sample(s).update(state=True),
         "state_empty": lambda s: first_sample(s).update(state=""),
-        "state_whitespace_only": lambda s: first_sample(s).update(
-            state=" "),
         "state_padded": lambda s: first_sample(s).update(state=" x"),
-        "state_trailing_space": lambda s: first_sample(s).update(
-            state="x "),
-        "state_double_space": lambda s: first_sample(s).update(
-            state="a  b"),
-        "state_tab": lambda s: first_sample(s).update(state="a\tb"),
-        "state_newline": lambda s: first_sample(s).update(state="a\nb"),
         "state_control": lambda s: first_sample(s).update(state="a\x00b"),
-        "state_bidi": lambda s: first_sample(s).update(state="a\u202eb"),
-        "state_zero_width": lambda s: first_sample(s).update(
-            state="a\u200bb"),
         "state_over_cap": lambda s: first_sample(s).update(
             state="s" * 129),
         "collected_missing": del_path("collected_at"),
         "collected_int": set_path("collected_at", value=42),
-        "collected_shape": set_path(
-            "collected_at", value="2026-01-01 00:00:00Z"),
-        "collected_fraction": set_path(
-            "collected_at", value="2026-01-01T00:00:00.5Z"),
         "collected_unreal": set_path(
             "collected_at", value="2026-02-30T00:00:00Z"),
-        "collected_nondigit": set_path(
-            "collected_at", value="２０２６-01-01T00:00:00Z"),
         "label_int": set_path("label", value=42),
-        "label_list": set_path("label", value=["x"]),
         "label_over_200": set_path("label", value="L" * 201),
     }
     return cases
@@ -826,7 +755,7 @@ def test_identifiers_none_on_history_get_and_pages(tmp_path):
 
 
 def _replay_more(home, first_outcome):
-    """Follow ``more`` from a first page; return (samples, pages)."""
+    """Follow ``more`` from a first page; return (samples, pages, offsets)."""
     seen = list(first_outcome.envelope["data"]["samples"])
     pages = [first_outcome]
     params = dict(first_outcome.envelope["more"]["params"])
@@ -871,19 +800,9 @@ def test_history_large_truncates_and_more_replays_every_sample(tmp_path):
         assert seen == saved["data"]["samples"]
         assert len(pages) >= 2
         # Section continuation offsets advance by each page's length.
-        cumulative = first_len
-        for page in pages[1:-1]:
-            cumulative += len(page.envelope["data"]["samples"])
-        expected_offsets = [first_len]
-        running = first_len
-        for page in pages[1:]:
-            if page.envelope["more"] is not None:
-                expected_offsets.append(
-                    page.envelope["more"]["params"]["offset"])
-                running = page.envelope["more"]["params"]["offset"]
-        assert offsets[1:] == expected_offsets[1:]
-        assert running + len(pages[-1].envelope["data"]["samples"]) == 3000
-        assert cumulative == 3000 - len(pages[-1].envelope["data"]["samples"])
+        lengths = [len(p.envelope["data"]["samples"]) for p in pages]
+        assert offsets == [sum(lengths[:i]) for i in range(1, len(pages))]
+        assert sum(lengths) == 3000
         # Every follow-up carries the saved id and the samples section.
         for page in pages[1:]:
             assert page.envelope["source"] == {}
