@@ -179,8 +179,10 @@ are parsed and rebuilt as described below. The module checks label and
 entity ID arguments for the same exact match before collection. Errors
 and collection warnings use fixed text.
 
-Every successful snapshot or history collected over HTTP starts its
-`warnings` list with `plain HTTP: the Home Assistant token and data cross the network unencrypted`.
+Every successful snapshot or history collected over HTTP puts this ahead of
+the module's other warnings:
+`plain HTTP: the Home Assistant token and data cross the network unencrypted`.
+A core warning, such as a failed run-history write, can come before it.
 HTTPS collection omits this warning.
 
 Each command includes the listed fields in `data`.

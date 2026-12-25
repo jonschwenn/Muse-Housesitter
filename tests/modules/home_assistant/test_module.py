@@ -1027,6 +1027,25 @@ def test_http_opt_in_with_tls_settings_refused(tmp_path, tls):
     assert saved_files(info) == []
 
 
+@pytest.mark.parametrize("extra, message", [
+    ({}, HTTP_OFF_MESSAGE),
+    ({"allow_http": True, "tls": {"ca_file": ""}}, TLS_NEEDS_HTTPS_MESSAGE),
+    ({"allow_http": True, "tls": {"server_hostname": ""}},
+     TLS_NEEDS_HTTPS_MESSAGE),
+    ({"allow_http": True, "tls": {"fingerprint_sha256": ""}},
+     TLS_NEEDS_HTTPS_MESSAGE),
+])
+def test_http_refusals_come_before_the_token_is_read(
+        tmp_path, extra, message):
+    # No token file exists: reading it first would give secret_unreadable.
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]), write_secret=False,
+        config=dict({"base_url": "http://192.0.2.1:8123"}, **extra))
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == message
+    assert info["factory_calls"] == []
+
+
 def test_prepare_http_with_missing_optional_keys():
     from housesitter.modules import home_assistant as ha_module
 

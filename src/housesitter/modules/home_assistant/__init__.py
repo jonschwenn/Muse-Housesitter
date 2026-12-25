@@ -140,7 +140,7 @@ def _prepare(ctx: sdk.Context) -> tuple:
                 "allow_http to true to accept the risk.",
             )
         if isinstance(tls, Mapping) and any(
-            tls.get(key)
+            tls.get(key) is not None
             for key in (
                 "ca_file",
                 "server_hostname",
