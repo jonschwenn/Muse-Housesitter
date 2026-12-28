@@ -367,7 +367,7 @@ def test_both_commands_are_schema_2_and_declare_no_band_copies():
                 for name in _KEPT_BAND_FIELDS}
         assert removed.isdisjoint(paths)
         assert kept <= paths
-        # The radio copies moved to radios[] in /1 stay there in /2.
+        # The radio's own values stay in radios[].
         assert "data.aps[].radios[].channel" in paths
         assert "data.aps[].radios[].state" in paths
 
@@ -406,8 +406,8 @@ def test_get_reads_a_schema_1_snapshot_with_the_old_band_fields(tmp_path):
         assert snap.exit_code == 0, snap.envelope
         saved_id = snap.envelope["saved"]
         saved, path = _tamper_saved(home, saved_id)
-        if "schema" in saved:
-            saved["schema"] = "housesitter.unifi_wifi.snapshot/1"
+        assert saved["schema"] == "housesitter.unifi_wifi.snapshot/2"
+        saved["schema"] = "housesitter.unifi_wifi.snapshot/1"
         # The nine dropped fields, some forged hostile, plus forged kept
         # values: get rebuilds bands from radios and clients (spec §4.4).
         forged = {
@@ -474,8 +474,8 @@ def _run_bands(tmp_path, routes):
 def test_two_radios_on_one_band_count_and_leave_other_airtime_null(tmp_path):
     radios = [{"name": "a", "radio": "na", "channel": "36", "ht": "80"},
               {"name": "b", "radio": "na", "channel": "149", "ht": "80"}]
-    # From either radio alone other_airtime_pct would be 40; with two
-    # radios on the band it is not calculated.
+    # Radio a alone would give 40 and radio b alone 50; with two radios
+    # on the band other_airtime_pct is not calculated.
     stats = [{"name": "a", "channel": 36, "num_sta": 1, "state": "RUN",
               "cu_total": 50, "cu_self_rx": 5, "cu_self_tx": 5},
              {"name": "b", "channel": 149, "num_sta": 2, "state": "RUN",
@@ -530,7 +530,6 @@ def test_other_airtime_zero_and_missing_parts(tmp_path, stats, other):
         radios, [dict({"name": "a", "channel": 6}, **stats)], []))
     [band] = data["aps"][0]["bands"]
     assert band["other_airtime_pct"] == other
-    assert (band["other_airtime_pct"] is None) == (other is None)
 
 
 def test_channel_falls_back_without_a_reported_channel(tmp_path):

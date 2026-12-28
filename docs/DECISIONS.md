@@ -1184,8 +1184,8 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Rejected.** Making Ember the default now, given the limited
   evidence. Judging by impression alone. Dropping cross-family review
   after graduation.
-- **Status.** Updated 2026-12-22: Jon approved stage 2. Stage 2, 0 of 5
-  after misses on tasks 4 and 5 (see the scorecard).
+- **Status.** Updated 2026-12-28: Jon approved stage 2 on 2026-12-22.
+  Stage 2, 1 of 5 (see the scorecard).
 
 **Scorecard**
 
@@ -1199,6 +1199,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 | 2026-12-22 | Module wiring (config, `snapshot`, `get` for snapshots, doctor check, conformance fixtures) | 2 | 136 of 136 | 14 of 14 | 0 blockers, 0 should-fix, 2 nits accepted (catch-all exception handling when revalidating saves, and an unused cap argument after the runner took over capping, removed by Claude) / none dismissed | 0 | Yes | **Pass** (stage 2: 3 of 5) |
 | 2026-12-22 | `history` command | 2 | 70 of 70 | 11 of 12 (missed a version accepting any 2xx status because the tests sent those statuses only with a wrong-shaped body) | 0 blockers, 0 should-fix / none dismissed | 0 | Yes | **Miss** (stage 2: 0 of 5) |
 | 2026-12-22 | `get` for saved history | 2 | 54 of 54 | 11 of 12 (missed a version accepting any ID starting with "history" because the tests tried look-alike prefixes only with no file behind them. The brief's wording "another kind name" was open to Ember's reading. Jon may revisit.) | 0 blockers, 0 should-fix, 1 nit accepted (the missing-result message said "snapshot" for history IDs, fixed by Claude) / none dismissed | 0 | Yes | **Miss** (stage 2: 0 of 5) |
+| 2026-12-28 | Drop repeated UniFi band fields, schema `/2` (D55) | 2 | 102 of 102 on first hand-in | 12 of 12 | 0 blockers, 0 should-fix, 4 nits accepted (a wrong number in a test comment, a misleading comment, an assertion that could not fail alone, and a needless condition, all fixed by Claude) / none dismissed | 0 | Yes, only the files asked for | **Pass** (stage 2: 1 of 5) |
 
 ### D48. Keep text evidence in required CI (2026-12-21, Jon)
 - **Decision.** Keep the fixture-house CLI scenarios and text diffs in the
