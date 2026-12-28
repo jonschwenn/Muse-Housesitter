@@ -39,6 +39,21 @@ BEDROOM = "02:00:00:00:07:05"
 GARAGE = "02:00:00:00:07:06"
 STUDIO = "02:00:00:00:07:07"
 
+# D55: radio copies and constants dropped from bands[] in schema /2.
+_REMOVED_BAND_FIELDS = frozenset({
+    "state", "channel", "channel_setting", "width_mhz", "tx_power_dbm",
+    "tx_power_mode", "channel_utilization_pct", "neighbour_scan",
+    "rate_basis",
+})
+_KEPT_BAND_FIELDS = frozenset({
+    "band", "radio_count", "other_airtime_pct", "client_count",
+    "client_count_reported", "signal_clients_with_data",
+    "signal_median_dbm", "tx_rate_clients_with_data",
+    "tx_rate_median_mbps", "rx_rate_clients_with_data",
+    "rx_rate_median_mbps", "retry_clients_with_data",
+    "tx_retry_pct_recent_median",
+})
+
 
 def house7_routes(device=None, sta=None):
     routes = typical_routes("unifi_os")
@@ -90,8 +105,8 @@ def test_house7_matches_the_baseline_shape(house7):
     assert sum(
         1 for c in data["clients"] if c["tx_retry_pct_recent"] is not None
     ) == 18
-    assert {b["neighbour_scan"] for b in bands} == {"not_measured"}
-    assert {b["rate_basis"] for b in bands} == {"negotiated_floor"}
+    assert env["schema"] == "housesitter.unifi_wifi.snapshot/2"
+    assert all(set(b) == _KEPT_BAND_FIELDS for b in bands)
     assert _declared_type_problems(env) == []
     assert len(logout_requests(info)) == 1
 
@@ -108,20 +123,11 @@ def test_house7_band_records_pinned_by_hand(house7):
     assert bands[(KITCHEN, "5GHz")] == {
         "band": "5GHz",
         "radio_count": 1,
-        "state": "RUN",
-        "channel": 149,
-        "channel_setting": "52",
-        "width_mhz": 80,
-        "tx_power_dbm": 23,
-        "tx_power_mode": "high",
-        "channel_utilization_pct": 36,
         "other_airtime_pct": 28,          # 36 - 3 - 5
-        "neighbour_scan": "not_measured",
         "client_count": 4,
         "client_count_reported": 4,
         "signal_clients_with_data": 4,
         "signal_median_dbm": -63.5,       # -77, -67, -60, -53
-        "rate_basis": "negotiated_floor",
         "tx_rate_clients_with_data": 4,
         "tx_rate_median_mbps": 417.8,     # 398.3, 411.3, 424.3, 425.3
         "rx_rate_clients_with_data": 4,
@@ -129,24 +135,15 @@ def test_house7_band_records_pinned_by_hand(house7):
         "retry_clients_with_data": 2,
         "tx_retry_pct_recent_median": 9.0,  # 15, 3
     }
-    # A radio with no clients: counts are 0, medians and the flag null.
+    # A radio with no clients: counts are 0 and medians null.
     assert bands[(GARAGE, "5GHz")] == {
         "band": "5GHz",
         "radio_count": 1,
-        "state": "RUN",
-        "channel": 157,
-        "channel_setting": "157",
-        "width_mhz": 80,
-        "tx_power_dbm": 23,
-        "tx_power_mode": "high",
-        "channel_utilization_pct": 48,
         "other_airtime_pct": 42,
-        "neighbour_scan": "not_measured",
         "client_count": 0,
         "client_count_reported": 0,
         "signal_clients_with_data": 0,
         "signal_median_dbm": None,
-        "rate_basis": "negotiated_floor",
         "tx_rate_clients_with_data": 0,
         "tx_rate_median_mbps": None,
         "rx_rate_clients_with_data": 0,
@@ -358,6 +355,95 @@ def test_get_reads_snapshot_saved_before_bands(tmp_path):
         home.close()
 
 
+def test_both_commands_are_schema_2_and_declare_no_band_copies():
+    commands = {command.name: command for command in UniFiWifi.commands}
+    assert set(commands) == {"snapshot", "get"}
+    for command in commands.values():
+        assert command.schema_version == 2
+        paths = {field.path for field in command.fields}
+        removed = {f"data.aps[].bands[].{name}"
+                   for name in _REMOVED_BAND_FIELDS}
+        kept = {f"data.aps[].bands[].{name}"
+                for name in _KEPT_BAND_FIELDS}
+        assert removed.isdisjoint(paths)
+        assert kept <= paths
+        # The radio copies moved to radios[] in /1 stay there in /2.
+        assert "data.aps[].radios[].channel" in paths
+        assert "data.aps[].radios[].state" in paths
+
+
+def test_saved_file_and_get_have_no_band_copies(tmp_path):
+    home = SavedHome(tmp_path, house7_routes())
+    try:
+        snap = home.run("housesitter.unifi_wifi.snapshot", {})
+        assert snap.exit_code == 0, snap.envelope
+        assert snap.envelope["schema"] == (
+            "housesitter.unifi_wifi.snapshot/2")
+        saved, _path = _tamper_saved(home, snap.envelope["saved"])
+        for ap in saved["data"]["aps"]:
+            for band in ap["bands"]:
+                assert set(band) == _KEPT_BAND_FIELDS
+        whole = home.run("housesitter.unifi_wifi.get",
+                         {"id": snap.envelope["saved"]})
+        assert whole.exit_code == 0, whole.envelope
+        assert whole.envelope["schema"] == "housesitter.unifi_wifi.get/2"
+        for ap in whole.envelope["data"]["aps"]:
+            for band in ap["bands"]:
+                assert set(band) == _KEPT_BAND_FIELDS
+        section = home.run("housesitter.unifi_wifi.get", {
+            "id": snap.envelope["saved"], "section": "aps"})
+        assert section.exit_code == 0, section.envelope
+        assert section.envelope["data"]["aps"] == (
+            snap.envelope["data"]["aps"])
+    finally:
+        home.close()
+
+
+def test_get_reads_a_schema_1_snapshot_with_the_old_band_fields(tmp_path):
+    home = SavedHome(tmp_path, house7_routes())
+    try:
+        snap = home.run("housesitter.unifi_wifi.snapshot", {})
+        assert snap.exit_code == 0, snap.envelope
+        saved_id = snap.envelope["saved"]
+        saved, path = _tamper_saved(home, saved_id)
+        if "schema" in saved:
+            saved["schema"] = "housesitter.unifi_wifi.snapshot/1"
+        # The nine dropped fields, some forged hostile, plus forged kept
+        # values: get rebuilds bands from radios and clients (spec §4.4).
+        forged = {
+            "state": "RUN\x00FORGED",
+            "channel": 2**53 + 1,
+            "channel_setting": "x" * 200,
+            "width_mhz": "bogus",
+            "tx_power_dbm": 10**400,
+            "tx_power_mode": ["high"],
+            "channel_utilization_pct": -1,
+            "neighbour_scan": 123,
+            "rate_basis": None,
+        }
+        for ap in saved["data"]["aps"]:
+            for band in ap["bands"]:
+                band.update(forged)
+                band["client_count"] = 99
+                band["other_airtime_pct"] = 99
+                band["signal_median_dbm"] = -1
+        path.write_text(json.dumps(saved), encoding="utf-8")
+        whole = home.run("housesitter.unifi_wifi.get", {"id": saved_id})
+        assert whole.exit_code == 0, whole.envelope
+        assert whole.envelope["schema"] == "housesitter.unifi_wifi.get/2"
+        assert whole.envelope["data"] == snap.envelope["data"]
+        section = home.run("housesitter.unifi_wifi.get", {
+            "id": saved_id, "section": "aps"})
+        assert section.exit_code == 0, section.envelope
+        assert section.envelope["data"]["aps"] == (
+            snap.envelope["data"]["aps"])
+        for ap in section.envelope["data"]["aps"]:
+            for band in ap["bands"]:
+                assert set(band) == _KEPT_BAND_FIELDS
+    finally:
+        home.close()
+
+
 # --- Shapes the fixture house does not have --------------------------------
 
 def _one_ap_house(radios, stats, clients, extra_aps=(), uptime=1000):
@@ -378,26 +464,33 @@ def _run_bands(tmp_path, routes):
     assert outcome.exit_code == 0, outcome.envelope
     assert _declared_type_problems(outcome.envelope) == []
     data = outcome.envelope["data"]
+    for ap in data["aps"]:
+        for band in ap["bands"]:
+            assert set(band) == _KEPT_BAND_FIELDS
     assert data["aps"] == oracle_aps(data["aps"], data["clients"])
     return data
 
 
-def test_two_radios_on_one_band_leave_radio_fields_null(tmp_path):
+def test_two_radios_on_one_band_count_and_leave_other_airtime_null(tmp_path):
     radios = [{"name": "a", "radio": "na", "channel": "36", "ht": "80"},
               {"name": "b", "radio": "na", "channel": "149", "ht": "80"}]
-    stats = [{"name": "a", "channel": 36, "num_sta": 1, "state": "RUN"},
-             {"name": "b", "channel": 149, "num_sta": 2, "state": "RUN"}]
+    # From either radio alone other_airtime_pct would be 40; with two
+    # radios on the band it is not calculated.
+    stats = [{"name": "a", "channel": 36, "num_sta": 1, "state": "RUN",
+              "cu_total": 50, "cu_self_rx": 5, "cu_self_tx": 5},
+             {"name": "b", "channel": 149, "num_sta": 2, "state": "RUN",
+              "cu_total": 60, "cu_self_rx": 5, "cu_self_tx": 5}]
     clients = [{"radio": "na", "signal": -50}, {"radio": "na", "signal": -60},
                {"radio": "na", "signal": -70}]
     data = _run_bands(tmp_path, _one_ap_house(radios, stats, clients))
     [band] = data["aps"][0]["bands"]
     assert band["radio_count"] == 2
-    assert band["channel"] is None
-    assert band["state"] is None
+    assert band["other_airtime_pct"] is None
     assert band["client_count_reported"] == 3
     assert band["signal_median_dbm"] == -60.0
-    # Every radio keeps its own values.
+    # Every radio keeps its own channel and state.
     assert [r["channel"] for r in data["aps"][0]["radios"]] == [36, 149]
+    assert [r["state"] for r in data["aps"][0]["radios"]] == ["RUN", "RUN"]
 
 
 def test_clients_on_a_band_with_no_radio_get_a_record(tmp_path):
@@ -409,6 +502,7 @@ def test_clients_on_a_band_with_no_radio_get_a_record(tmp_path):
     assert list(bands) == ["2.4GHz", "unknown"]
     unknown = bands["unknown"]
     assert unknown["radio_count"] == 0
+    assert unknown["other_airtime_pct"] is None
     assert unknown["client_count"] == 1
     assert unknown["client_count_reported"] is None
     assert unknown["tx_retry_pct_recent_median"] == 4.0
@@ -420,8 +514,23 @@ def test_other_airtime_is_null_when_parts_exceed_total(tmp_path):
               "cu_self_tx": 5}]
     data = _run_bands(tmp_path, _one_ap_house(radios, stats, []))
     [band] = data["aps"][0]["bands"]
-    assert band["channel_utilization_pct"] == 10
+    # The total lives on the radio now; the negative remainder is null.
+    assert data["aps"][0]["radios"][0]["channel_utilization_pct"] == 10
     assert band["other_airtime_pct"] is None
+
+
+@pytest.mark.parametrize("stats,other", [
+    ({"cu_total": 10, "cu_self_rx": 2, "cu_self_tx": 8}, 0),
+    ({"cu_total": 10, "cu_self_rx": 2}, None),  # a part is missing
+    ({"cu_self_rx": 2, "cu_self_tx": 8}, None),  # the total is missing
+])
+def test_other_airtime_zero_and_missing_parts(tmp_path, stats, other):
+    radios = [{"name": "a", "radio": "ng", "channel": "6"}]
+    data = _run_bands(tmp_path, _one_ap_house(
+        radios, [dict({"name": "a", "channel": 6}, **stats)], []))
+    [band] = data["aps"][0]["bands"]
+    assert band["other_airtime_pct"] == other
+    assert (band["other_airtime_pct"] is None) == (other is None)
 
 
 def test_channel_falls_back_without_a_reported_channel(tmp_path):
@@ -450,6 +559,7 @@ def _saved_radio_after(tmp_path, stats, setting, **changes):
                            dict(extra, id=snap.envelope["saved"]))
             assert got.exit_code == 0, got.envelope
             ap = got.envelope["data"]["aps"][0]
+            assert _REMOVED_BAND_FIELDS.isdisjoint(ap["bands"][0])
             out.append((ap["radios"][0], ap["bands"][0]))
         return out
     finally:
@@ -464,31 +574,27 @@ def _saved_radio_after(tmp_path, stats, setting, **changes):
 ])
 def test_odd_saved_setting_leaves_the_reported_channel(tmp_path, setting, kept):
     stats = [{"name": "a", "channel": 11}]
-    for radio, band in _saved_radio_after(
+    for radio, _band in _saved_radio_after(
             tmp_path, stats, "6", channel_setting=setting):
         assert (radio["channel_reported"], radio["channel"]) == (11, 11)
-        assert band["channel"] == 11
         # Re-checked with the saved-setting pattern, never trimmed (§4.1).
         assert radio["channel_setting"] == kept
-        assert band["channel_setting"] == kept
 
 
 @pytest.mark.parametrize("reported", ["bogus", True, 2**53 + 1, 1.5, "NaN"])
 def test_unreadable_saved_reported_channel_gives_null(tmp_path, reported):
     stats = [{"name": "a", "channel": 11}]
-    for radio, band in _saved_radio_after(
+    for radio, _band in _saved_radio_after(
             tmp_path, stats, "6", channel_reported=reported):
         assert radio["channel_reported"] is None
         # Falls back to the numeric setting, as at collection (§4.1).
         assert radio["channel"] == 6
-        assert band["channel"] == 6
 
 
 def test_saved_channel_cannot_contradict_the_reported_channel(tmp_path):
     stats = [{"name": "a", "channel": 6}]
-    for radio, band in _saved_radio_after(tmp_path, stats, "6", channel=149):
+    for radio, _band in _saved_radio_after(tmp_path, stats, "6", channel=149):
         assert radio["channel"] == 6
-        assert band["channel"] == 6
 
 
 @pytest.mark.parametrize("setting,shown", [
@@ -625,18 +731,16 @@ def test_uptime_ratios_do_not_resort_peers_for_every_ap():
 
 def test_fallback_channel_is_rederived_from_the_saved_setting(tmp_path):
     # No reported channel: only the numeric setting can fill ``channel``.
-    for radio, band in _saved_radio_after(
+    for radio, _band in _saved_radio_after(
             tmp_path, [{"name": "a"}], "6", channel=149):
         assert radio["channel_reported"] is None
         assert radio["channel"] == 6
-        assert band["channel"] == 6
 
 
 def test_fallback_channel_is_null_when_the_setting_is_a_word(tmp_path):
-    for radio, band in _saved_radio_after(
+    for radio, _band in _saved_radio_after(
             tmp_path, [{"name": "a"}], "auto", channel=149):
         assert radio["channel"] is None
-        assert band["channel"] is None
 
 
 @pytest.mark.parametrize("spelling", [

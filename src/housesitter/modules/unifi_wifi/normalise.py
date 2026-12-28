@@ -1354,9 +1354,6 @@ def _band_record(band: str, radios: list, clients: list) -> dict:
     """One per-band record from this AP's radios and clients on the band."""
     single = radios[0] if len(radios) == 1 else None
 
-    def radio_value(key: str) -> Any:
-        return single[key] if single is not None else None
-
     other = None
     if single is not None:
         parts = (
@@ -1386,20 +1383,11 @@ def _band_record(band: str, radios: list, clients: list) -> dict:
     return {
         "band": band,
         "radio_count": len(radios),
-        "state": radio_value("state"),
-        "channel": radio_value("channel"),
-        "channel_setting": radio_value("channel_setting"),
-        "width_mhz": radio_value("width_mhz"),
-        "tx_power_dbm": radio_value("tx_power_dbm"),
-        "tx_power_mode": radio_value("tx_power_mode"),
-        "channel_utilization_pct": radio_value("channel_utilization_pct"),
         "other_airtime_pct": other,
-        "neighbour_scan": "not_measured",
         "client_count": count,
         "client_count_reported": reported,
         "signal_clients_with_data": len(signals),
         "signal_median_dbm": _median(signals),
-        "rate_basis": "negotiated_floor",
         "tx_rate_clients_with_data": len(tx_rates),
         "tx_rate_median_mbps": _median(tx_rates),
         "rx_rate_clients_with_data": len(rx_rates),
