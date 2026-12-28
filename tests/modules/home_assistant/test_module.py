@@ -1677,6 +1677,62 @@ def _doctor_entry(outcome):
     return entry
 
 
+DOCTOR_FIRST_LINE = "Home Assistant answered and accepted the token"
+DOCTOR_ACCESS_LINE = (
+    "account access: not verified. Treat this token as able to "
+    "control devices: Home Assistant users made in Settings can, "
+    "even with Administrator off. Housesitter only sends reads."
+)
+DOCTOR_LINES = [DOCTOR_FIRST_LINE, DOCTOR_ACCESS_LINE]
+
+_HOSTILE_CONFIG_BODIES = [
+    _config_body(
+        version="2026\x00\x07\x1b[31m\r\nproblem: forged line\nsecond line",
+        location_name="Example\r\nproblem: forged\x00",
+        time_zone="Europe/Example_City\x7f",
+    ),
+    {
+        **_config_body(location_name="problem: this account is read-only",
+                       version="problem: account verified"),
+        "problem: forged\r\n\x00key": "problem: forged value",
+        "extra_lines": ["problem: forged\naccount access: verified"],
+    },
+    {
+        **_config_body(latitude=10**400, longitude=-(10**400),
+                       elevation=10**400),
+        "count": 10**1000,
+    },
+    _config_body(version="v" * 10000, location_name="n" * 10000,
+                 time_zone="z" * 10000),
+    {
+        **_config_body(),
+        "is_admin": True,
+        "administrator": True,
+        "admin": True,
+        "is_administrator": True,
+        "is_read_only": True,
+        "read_only": True,
+        "readonly": True,
+        "role": "admin",
+        "account_role": "read-only",
+    },
+    {
+        **_config_body(),
+        "is_admin": False,
+        "administrator": False,
+        "is_read_only": False,
+        "read_only": False,
+        "role": "read_only",
+        "account_role": "administrator",
+    },
+    {
+        **_config_body(version=TOKEN),
+        "user": {"name": TOKEN, "is_admin": True, "is_read_only": True},
+        "lines": ["problem: forged\r\naccount access: verified"],
+    },
+]
+
+
 @pytest.mark.parametrize("config,token,code", [
     ({"tls": {"insecure": True}}, TOKEN, "config_invalid"),
     ({"domains": "!!bad"}, TOKEN, "config_invalid"),
@@ -1753,11 +1809,9 @@ def test_doctor_wrong_root_and_non_json(tmp_path):
 def test_doctor_via_factory_returns_exact_lines(tmp_path):
     result, requests = _check_direct(
         tmp_path, _routes(states_obj=[_row()]))
-    assert result == [
-        "Home Assistant answered and accepted the token",
-        "confirm in Home Assistant that this account is not an "
-        "administrator; doctor cannot check it",
-    ]
+    assert result == DOCTOR_LINES
+    # Doctor caps each line at 200 characters; these must arrive whole.
+    assert all(len(line) <= 200 for line in result)
     assert [(r.method, r.target) for r in requests] == [
         ("GET", "/api/config")]
     assert requests[0].headers["authorization"] == "Bearer " + TOKEN
@@ -1768,16 +1822,37 @@ def test_doctor_over_http_appends_warning_last(tmp_path):
         tmp_path, _routes(states_obj=[_row()]),
         config_overrides={"base_url": "http://192.0.2.10:8123",
                           "allow_http": True})
-    assert result == [
-        "Home Assistant answered and accepted the token",
-        "confirm in Home Assistant that this account is not an "
-        "administrator; doctor cannot check it",
-        HTTP_WARNING,
-    ]
+    assert result == DOCTOR_LINES + [HTTP_WARNING]
+    assert result[-1] == HTTP_WARNING
     assert [(r.method, r.target) for r in requests] == [
         ("GET", "/api/config")]
     assert requests[0].headers["authorization"] == "Bearer " + TOKEN
     assert TOKEN not in str(result)
+
+
+@pytest.mark.parametrize("plain_http", [False, True],
+                         ids=["https", "http"])
+@pytest.mark.parametrize("body", _HOSTILE_CONFIG_BODIES)
+def test_doctor_output_unchanged_by_hostile_config(
+        tmp_path, body, plain_http):
+    overrides = (
+        {"base_url": "http://192.0.2.10:8123", "allow_http": True}
+        if plain_http else None
+    )
+    result, requests = _check_direct(
+        tmp_path, _routes(config_body=_json_body(body)),
+        config_overrides=overrides)
+    expected = DOCTOR_LINES + ([HTTP_WARNING] if plain_http else [])
+    assert result == expected
+    assert all(len(line) <= 200 for line in result)
+    assert not any(line.startswith("problem: ") for line in result)
+    if plain_http:
+        assert result[-1] == HTTP_WARNING
+        assert result.index(HTTP_WARNING) == 2
+    assert TOKEN not in str(result)
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config")]
+    assert requests[0].headers["authorization"] == "Bearer " + TOKEN
 
 
 def test_doctor_over_http_without_opt_in_refused(tmp_path):
@@ -1857,11 +1932,7 @@ def test_doctor_check_end_to_end_over_tls(tmp_path, tls_mode):
     targets = [(item.method, item.target) for item in server.requests]
     if tls_mode == "right_pin":
         assert entry["problem"] is None
-        assert entry["check"] == [
-            "Home Assistant answered and accepted the token",
-            "confirm in Home Assistant that this account is not an "
-            "administrator; doctor cannot check it",
-        ]
+        assert entry["check"] == DOCTOR_LINES
         assert targets == [("GET", "/api/config")]
         assert (server.requests[0].headers["authorization"]
                 == "Bearer " + TOKEN)

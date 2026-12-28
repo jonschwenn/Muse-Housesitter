@@ -72,12 +72,12 @@ reader can treat them like any other eligible entity.
 
 ## Account, token and hard rule 6
 
-Use a dedicated non-admin HA user in the Read only group where available.
-HA documents a read-only permission group. Whether an owner can assign it
-in the HA UI is unverified. Long-lived tokens are created in the user's
-profile, are valid for ten years, and act as that user without separate
-token scopes. The owner can revoke it in the profile. With `doctor --check`,
-the module checks `GET /api/config` and asks the owner to confirm the role.
+Use a dedicated HA user with Administrator off. This account can still
+control devices. Long-lived tokens are created in the user's profile, are
+valid for ten years, and act as that user without separate token scopes.
+The owner can revoke the token in the profile. With `doctor --check`,
+the module checks token acceptance with `GET /api/config` and reports
+account access as unverified.
 [HA authentication](https://developers.home-assistant.io/docs/auth_api/)
 · [HA permissions](https://developers.home-assistant.io/docs/auth_permissions/)
 
@@ -90,7 +90,7 @@ Verified HTTPS is required (Jon, 2026-12-21), with system trust, a CA
 file or a certificate pin. HA defaults to plain HTTP, so the owner sets up
 TLS first. A plain-HTTP setting was rejected: it would send the token
 readable on the LAN, and anyone who obtains the token gets the account's
-permissions, which can include entity control if Read only is unavailable.
+permissions, which can include controlling devices.
 
 ## Untrusted text and hard rule 8
 
@@ -132,7 +132,7 @@ without filling gaps, averaging, or inferring what happened between them.
 1. Run the reader on the Pi through the core HTTP client. Define the
    allow-list, deadlines, retention, paging and oversized-response errors.
 2. Use the least-privilege account available and read credentials through
-   `ctx.secret`. Say what doctor checks and what the owner must confirm.
+   `ctx.secret`. Say what doctor can verify about account access.
 3. Build typed records field by field, marking identifiers and untrusted
    text. Drop unnecessary personal data. Leave interpretation to Muse.
 4. Get Jon's spec approval. Start with invented fixtures, pin output fields
@@ -144,7 +144,8 @@ without filling gaps, averaging, or inferring what happened between them.
 
 - **HA-1.** Verify that HA accepts unencoded UTC timestamps ending in
   `Z` in the history path and query. The core refuses any `%` in either.
-- **HA-2.** Verify whether owners can assign Read only in the HA UI.
+- **HA-2.** Verify on a live instance that Settings has no option to
+  assign the Read only group, as shown in the Home Assistant 2026.12.3 source.
 - **HA-3.** The `HEAD /api/error_log` admin probe is out. HA's HEAD
   behaviour is unverified. Revisit only with test evidence.
 - **HA-4.** Measure a large installation's states response against the

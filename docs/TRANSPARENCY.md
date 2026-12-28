@@ -144,7 +144,8 @@ records at each request. A browser reload never checks the controller.
    account's role, and says that `housesitter doctor --check` reports what it
    can check about the account and what it cannot. For UniFi, doctor attempts
    to verify View Only access. For Home Assistant, doctor checks token
-   acceptance and asks the owner to confirm the account is non-admin.
+   acceptance, reports account access as unverified, and tells the owner
+   to treat the token as able to control devices.
    Disabled modules appear here by name as disabled, with no details,
    history or saved-result links.
 3. **Recent runs.** Per enabled module, show newest start first. Each row

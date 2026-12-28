@@ -845,8 +845,10 @@ def test_fake_scenarios_are_deterministic(tmp_path, scenario):
         assert '"pin_matches": null' not in first_text
         assert "Home Assistant answered and accepted the token" in first_text
         assert (
-            "confirm in Home Assistant that this account is not an "
-            "administrator" in first_text
+            "account access: not verified. Treat this token as able to "
+            "control devices: Home Assistant users made in Settings can, "
+            "even with Administrator off. Housesitter only sends reads."
+            in first_text
         )
     elif scenario["id"] in (
         "unifi-wifi-doctor-check",
