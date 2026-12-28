@@ -113,6 +113,8 @@ housesitter doctor --check
 - **UniFi:** Look for `account role: View Only (verified from the API)`.
   If doctor says the role is unverified, confirm it in **Admins & Users**.
 - **Home Assistant:** Look for `Home Assistant answered and accepted the token`.
+  Doctor reports account access as unverified and tells you to treat the
+  token as able to control devices, even with **Administrator** off.
 
 Config and secret changes need no Muse restart. If you opened a separate
 shell in step 2, type `exit` now.

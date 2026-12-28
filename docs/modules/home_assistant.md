@@ -2,7 +2,9 @@
 
 Status: implemented in version 0.1.0. The module collects current states
 and recorded history, and reads both kinds of saved results. Live checks
-against a Home Assistant instance are still open (§7).
+against a Home Assistant instance are still open (§7). Jon approved the
+doctor and `versions` specs on 2026-12-28. The doctor line (§8) is
+implemented. The `versions` command (§9) is **Planned**.
 
 ## 1. Purpose
 
@@ -25,9 +27,11 @@ images, calendars and logs are out of scope. Muse handles comparisons.
 
 ### 2.1 Account
 
-Use a dedicated non-admin HA account in the Read only group where available.
-UI assignment is unverified (HA-2). Create and revoke the long-lived token
-in the user's profile. It acts as that user without separate scopes.
+Create a dedicated Home Assistant user in Settings with **Administrator**
+off. This user can still control devices. Settings offers only the
+Administrator switch and cannot assign the Read only group (HA-2).
+Create and revoke the long-lived token in the user's profile. It acts as
+that user without separate scopes.
 [HA authentication](https://developers.home-assistant.io/docs/auth_api/)
 · [HA permissions](https://developers.home-assistant.io/docs/auth_permissions/)
 
@@ -354,15 +358,17 @@ and inherits the global default (500 files unless changed). Set 0 to keep
 all files. A save that lands out of order can briefly leave one extra file.
 Saved states retain identifiers and can reveal routines.
 
-With `doctor --check`, read `GET /api/config` under doctor's shared deadline.
+With `doctor --check`, the module makes one request, `GET /api/config`,
+under doctor's shared deadline. The response does not reveal the account's group.
 The core maps 401 and 403 to `upstream_auth`. A successful check returns
 these lines in order.
 
 - `Home Assistant answered and accepted the token`
-- `confirm in Home Assistant that this account is not an administrator; doctor cannot check it`
+- `account access: not verified. Treat this token as able to control devices: Home Assistant users made in Settings can, even with Administrator off. Housesitter only sends reads.`
 
 Over HTTP only, doctor adds the plain HTTP warning from §4.0 as the last
-check line. The warning does not count as a problem.
+check line. The account access line and the HTTP warning are fixed
+informational text. Neither counts as a problem.
 
 ## 6. Tests
 
@@ -391,7 +397,11 @@ fixture-only CLI evidence.
 
 - **HA-1.** Verify unencoded `Z` timestamps in the history path and query
   against a real Home Assistant instance.
-- **HA-2.** Verify whether the UI lets the owner assign Read only.
+- **HA-2.** The UI gives owners no way to assign Read only. This comes
+  from a source check of HA 2026.12.3 and its frontend on 2026-12-28.
+  Live verification is open. HA's admin WebSocket call accepts the group,
+  but nobody has tested that here. Saving the user in Settings later would
+  move it back to Users. Decide later whether to document that route. See §8.
 - **HA-3 (dropped).** HEAD error-log probe needs test evidence to revisit.
 - **HA-4.** Measure a large states response against the 8 MiB cap.
 - **HA-5.** **Planned**: WebSocket transport for area and device names
@@ -402,3 +412,190 @@ fixture-only CLI evidence.
   including the minimal-response shape and initial boundary record.
 - **HA-8.** V1 has no command to list saved results, like `unifi_wifi`
   today. Decide one shape for both modules later (UniFi Q1 and Q2).
+
+## 8. Account access in doctor
+
+In the Home Assistant 2026.12.3 source, Users and Administrators share
+the policy `{entities: true}`, which lets both groups control devices.
+Only the Read only group is limited to reads. Doctor reports account
+access as unverified because its request cannot distinguish these groups (§5).
+
+## 9. Planned: `versions` command
+
+**Planned.** Jon approved the spec on 2026-12-28. The
+[security watch design](../proposals/security-watch.md) explains why.
+
+### 9.1 Purpose
+
+`housesitter.home_assistant.versions` answers "Which versions of Home
+Assistant and its apps are installed?" It also reports signs of Apple
+devices. It reports no available updates and makes no comparisons.
+
+### 9.2 Behaviour
+
+| Command | Timeout | Parameters and behaviour |
+|---------|---------|--------------------------|
+| `versions` | 60 s | No parameters. Reads `GET /api/config`, then `GET /api/states`. Saves as kind `versions`. Recorded in run history. |
+
+Use the two existing allow-list entries and the same connection checks
+(§3), failure rules and saved-size limit as `snapshot`. The envelope
+schema is `housesitter.home_assistant.versions/1`.
+
+**Outside `domains`.** Check `update`, `device_tracker` and
+`media_player` rows even if `domains` leaves them out. From the last two,
+return only the Apple sign in §9.4 (V-1, §9.8).
+`snapshot` and `history` still follow `domains`.
+
+### 9.3 Output
+
+These field tables are marked planned so the conformance check skips them.
+Merge their rows into §4 when the command ships.
+
+`data` (planned)
+
+| Field | Type | Meaning / format | Flags |
+|-------|------|------------------|-------|
+| `versions` | array | One row per distinct title and version. | — |
+| `apple_signs` | array | Kinds of sign seen (§9.4). Empty when none. | — |
+| `summary` | object | See below. | — |
+
+`data.versions[]` (planned)
+
+| Field | Type | HA source | Meaning / format | Flags |
+|-------|------|-----------|------------------|-------|
+| `title` | string | Constant `Home Assistant Core` for the Core row, `attributes.title` of an `update` entity for the others | Name of the software, 64 chars. | U |
+| `version` | string? | `version` in `GET /api/config` for the Core row, `attributes.installed_version` for the others | Installed version as HA reports it, 64 chars. Null only for Core. | U |
+| `count` | integer | derived | 1 for Core. For the others, entities with this title and version, at least 1. | — |
+
+`data.summary` (planned)
+
+| Field | Type | HA source | Meaning / format | Flags |
+|-------|------|-----------|------------------|-------|
+| `update_entities_not_listed` | integer | `update` entities | Entities left out because they gave no usable title or version. | — |
+
+`source` is empty, as for `history`.
+
+- **Core** always has one row, titled `Home Assistant Core`, with count 1.
+  Its version comes from `version` in `GET /api/config`, cleaned and checked
+  as in step 2. An unusable version is null. The row stays and is never
+  counted as left out.
+- **Supervisor and OS** appear as `Home Assistant Supervisor` and `Home
+  Assistant Operating System` when HA has those entities. Other install
+  types don't have them.
+- **Apps and devices** use the integration's title, such as `ESPHome`.
+  Untitled entities only add to the count. Their names can identify rooms
+  or people.
+- Process each state row in this order. Step 1 covers all three domains.
+  The other steps cover `update` entities only. The other two feed only
+  `apple_signs`.
+  1. Check the row and its entity ID as `snapshot` does, before filtering
+     by domain. Count failures in `invalid state rows skipped: N`. Skip valid
+     IDs outside the three domains silently. Keep the first valid row for
+     each ID and count later ones in `repeated state rows skipped: N`. Give
+     each warning only when its count is above zero. Neither count adds to
+     `update_entities_not_listed`.
+  2. Clean `title` and `version` and check them for the token (§4.0). Cap
+     each at 64 characters and trim the ends again. A value that is missing,
+     not a string, blank after cleaning or contains the token becomes null.
+  3. If the title is now exactly `Home Assistant Core`, drop the row without
+     counting it.
+  4. If either value is now null, count the entity as left out. It gets no
+     row, so a listed title is never null.
+  5. Group the rest by title and version.
+- Sort by title, then version, by code point. Large lists page through `get`.
+- The plain HTTP warning applies as for `snapshot`.
+- No field is an identifier. The command never copies entity IDs, entity
+  names, latest versions or release notes. It does copy titles and versions
+  as the integration wrote them, so a custom one can contain a name or an
+  address. Those are saved, returned and shown on the status page.
+
+### 9.4 Apple signs
+
+`data.apple_signs[]` lists each sign at most once, in the order below.
+
+| Word | When |
+|------|------|
+| `integration` | `components` in `GET /api/config` is a list with a string item exactly equal to `apple_tv` or `icloud`. Ignore any other shape or item. |
+| `device_name` | The entity ID or `friendly_name` of a `device_tracker` or `media_player` entity contains an Apple device word. |
+
+The Apple device words are `iphone`, `ipad`, `ipod`, `imac`, `macbook`,
+`macbookpro`, `macbookair`, `homepod`, `appletv`, `apple tv` and `apple
+watch`. In the last two, the space can also be `-` or `_`. Ignore case.
+Match only when the character on each side is not an ASCII letter, or is the
+end of the text. `Demo-iPhone15` matches. `ipaddress` doesn't. Check
+`friendly_name` only when it is a string, after cleaning it as in §4.0 and
+before any cap. Skip a name that contains the token. Check the entity ID
+as validated in §9.3. Its format allows only lowercase letters, digits, `_`
+and `.`, so the forms with a space or `-` can match only a name.
+The `unifi_wifi` spec uses the same words. Modules can't
+share code, so each keeps its own copy and uses the same test examples.
+
+Ignore `mobile_app` because HA loads it by default and it covers Android.
+An empty list means this reading found no sign. Apple devices may still be
+present. This command reports one moment. The planned `security_watch`
+module remembers signs for 30 days.
+
+### 9.5 Saved reads
+
+`get` accepts IDs that start with `versions_` and the section `versions`.
+A whole read returns all three `data` fields. A section read returns only
+the list. Whole-save validation follows §4.4, and damage gives `not_found`.
+It also requires distinct title and version pairs, counts of at least 1,
+exactly one Core row, only the known Apple sign words with no repeats, and
+a nonnegative left-out count.
+
+Extend `get`'s `section` choices, fields and kind check in the same change
+as the new command, so every follow-up page works.
+
+Retention and the status page treat all of a module's collections alike. A
+`versions` save can push out an old snapshot, and frequent snapshots can
+push out the last `versions` save. A successful `versions` run counts as the
+module's last success, so it clears an earlier failed snapshot from the
+current problems. The failed run stays in the run list.
+
+This describes retention today. Before `security_watch` ships, core must keep
+the last `versions` save
+([core changes](../proposals/security-watch.md#core-changes-this-needs)).
+
+### 9.6 What it cannot see
+
+- **Offline or disabled entities.** HA drops the title and version of an
+  unavailable entity, so it only adds to the count. HA disables some
+  update entities by default, including those for devices managed by the
+  ESPHome dashboard. Disabled entities are absent, even from the count.
+- **An OS update waiting for a restart.** HA reports the pending OS version
+  as installed. Until the restart, the older version is still running.
+- **Z-Wave JS driver.** The reported version belongs to the app. The driver
+  has its own version.
+- **Radio device firmware.** Z-Wave, Zigbee, Matter and Shelly entities set
+  no title in HA's source, so they are only counted.
+- **Apple versions.** HA keeps them in its device registry.
+
+### 9.7 Tests
+
+- **Fixtures:** a typical house, a container install without Supervisor
+  or OS, no update entities, a hostile house and a list large enough to page.
+- **Odd values:** missing, blank, non-string and over-long titles and
+  versions, the token inside each, a repeated entity, and two entities whose
+  titles match only after cleaning or the cap.
+- **Core:** an `update` entity titled `Home Assistant Core` with a different
+  version changes nothing.
+- **Apple signs:** each word, each separator, near misses such as
+  `ipaddress`, matches in other domains (ignored), and a wrong-type
+  `components`.
+- **Privacy:** plant names, entity IDs and addresses in all three domains
+  and check that none reach output, saves, errors or logs. A custom title
+  is the documented exception.
+- **Paths:** the narrow default `domains`, plain HTTP, saved reads with no
+  network, damaged saves, every follow-up page, the allow-list, run
+  history, the saved-result page, mixed runs on the status page, shared
+  retention and conformance.
+- **Evidence:** one typical and one container scenario.
+
+### 9.8 Apple name check and live checks
+
+- **V-1 (decided 2026-12-28).** Jon agreed to reading `device_tracker` and
+  `media_player` rows outside `domains`. Only the yes-or-no sign leaves the
+  command. `snapshot` already downloads the same rows and drops them.
+- **V-2.** With Jon's OK, check the titles for Supervisor, OS and apps
+  and what the account can read on a live instance.

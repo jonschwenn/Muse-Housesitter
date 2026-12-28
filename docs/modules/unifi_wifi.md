@@ -1,7 +1,8 @@
 # Module spec: `unifi_wifi` — UniFi WiFi radio metrics
 
 Status: implemented on branch unifi-wifi-module (0.1.0); open questions in §7 await Jon. Verified on UniFi OS, Network 10.6.x (U1, issue #16); classic unverified.
-AP room labels are **Planned** (§7, U6).
+AP room labels (§7, U6) are **Planned**. Jon approved the `versions` spec
+(§8) on 2026-12-28. The command is **Planned**.
 Schemas: `housesitter.unifi_wifi.snapshot/2` and `housesitter.unifi_wifi.get/2`
 
 Version `/2` removes seven radio field copies and two constants from
@@ -783,3 +784,158 @@ The tests check:
 - **D6. Decided 2026-11-10 by Jon:** clients whose AP is not in `aps`
   stay in `clients` with `ap_id` and `ap_name` null, without a warning.
   See DECISIONS D29 (§4.2).
+
+## 8. Planned: `versions` command
+
+**Planned.** Jon approved the spec on 2026-12-28. The
+[security watch design](../proposals/security-watch.md) explains why.
+
+### 8.1 Purpose
+
+`housesitter.unifi_wifi.versions` answers "Which versions of the UniFi
+Network application, UniFi OS and device firmware are installed?" It also
+reports signs of Apple devices. It reports no available updates and makes
+no comparisons. With `home_assistant.versions`, it replaces
+the separate morning version script.
+
+### 8.2 Behaviour
+
+| Command | Params | Timeout | Does |
+|---------|--------|---------|------|
+| `housesitter.unifi_wifi.versions` | none | 60 s | Logs in, reads `stat/sysinfo`, `stat/device` and `stat/sta`, and always attempts logout. Saves as kind `versions`. Recorded in run history. |
+
+Use the same requests, account, allow-list and login rules as `snapshot`.
+A failed read fails the command before it saves. The envelope schema is
+`housesitter.unifi_wifi.versions/1`.
+
+### 8.3 Output
+
+These field tables are marked planned so the conformance check skips them.
+Merge their rows into §4 when the command ships.
+
+`data` (planned)
+
+| Field | Type | Unit | Source | Meaning |
+|-------|------|------|--------|---------|
+| `versions` | list | — | below | One row per distinct title, model and version. |
+| `apple_signs` | list | — | `stat/sta` | Kinds of sign seen (§8.4). Empty when none. |
+
+`data.versions[]` (planned)
+
+| Field | Type | Unit | Source | Meaning |
+|-------|------|------|--------|---------|
+| `title` | string | — | constant | `UniFi Network`, `UniFi OS` or `UniFi device`. |
+| `model` | string\|null | — | see below | Hardware model code. Null for `UniFi Network`. |
+| `version` | string\|null | — | see below | Installed version. Null when missing or in an unexpected format. |
+| `count` | int | — | derived | Items with this title, model and version, at least 1. |
+
+| Row | `version` | `model` | When |
+|-----|-----------|---------|------|
+| `UniFi Network` | `stat/sysinfo` `version` | null | Always one row |
+| `UniFi OS` | `stat/sysinfo` `console_display_version` | `stat/sysinfo` `ubnt_device_type` (unverified, V-2) | One row for flavour `unifi_os`, none for `classic` |
+| `UniFi device` | `stat/device` `version` | `stat/device` `model` | One row per model and version |
+
+- `UniFi device` covers every type in `stat/device`, including access
+  points, switches and gateways. `snapshot` covers access points only.
+- A console can appear twice, as `UniFi OS` and as a `UniFi device`.
+- `model` and `version` follow the pattern in §4.0 for controller strings.
+  Anything that doesn't fit becomes null, and the row stays.
+- Skip device records that are unreadable, have no valid MAC or repeat an
+  earlier MAC. If any were skipped, add the warning
+  `UniFi device records skipped: N`.
+- Put `UniFi Network` first, then `UniFi OS`, then devices by model,
+  then version, by code point. A null sorts last in each. Large lists page through `get`.
+- `source` is the same as for `snapshot` (§4.5).
+- No field is an identifier. The command never copies MAC, IP, name, SSID
+  or serial number fields. `model` and `version` are copied if they fit the
+  pattern, as in `snapshot`. The pattern can't tell what a value means.
+
+### 8.4 Apple signs
+
+`data.apple_signs[]` lists each sign at most once, in the order below.
+
+| Word | When |
+|------|------|
+| `manufacturer` | `oui` contains `apple`, by the same cleaning, case and boundary rules as the device words. `Apple, Inc.` matches. `Pineapple` doesn't. |
+| `device_name` | `name` or `hostname` contains an Apple device word. |
+
+Check every `stat/sta` record that is an object, including wired devices and
+those with no AP. An Apple TV or Mac can be wired. Skip records whose
+`is_guest` is exactly `true`. Any other value doesn't skip it. Check both
+name fields because a renamed phone can still report its original hostname.
+
+The Apple device words are `iphone`, `ipad`, `ipod`, `imac`, `macbook`,
+`macbookpro`, `macbookair`, `homepod`, `appletv`, `apple tv` and `apple
+watch`. In the last two, the space can also be `-` or `_`. Ignore case.
+Match only when the character on each side is not an ASCII letter, or is
+the end of the text. `Demo-iPhone15` matches. `ipaddress` doesn't.
+Check only string values, after removing control and formatting characters
+and before any cap.
+The `home_assistant` spec uses the same words. Modules can't share code,
+so each keeps its own copy and uses the same test examples.
+
+An empty list means this reading found no sign. A phone may be away or
+asleep. A phone with a private address and a changed name shows neither
+sign. This command reports one moment. The planned `security_watch`
+module remembers signs for 30 days.
+
+### 8.5 Saved reads
+
+`get` accepts IDs that start with `versions_` and the section `versions`.
+A whole read returns both `data` fields. A section read returns only the
+list. The sections `aps` and `clients` fit only a snapshot, and `versions`
+fits only a versions save. A mismatch gives `bad_params`.
+
+`get` validates the saved source as in §4.5. Whole and section reads both
+check the full save. They require what collection produces: one `UniFi
+Network` row that matches `source.controller_version`, one `UniFi OS` row
+for `unifi_os` and none for `classic`, count 1 for both, distinct device
+rows with counts of at least 1, and known Apple sign words without repeats.
+Damage gives `upstream_unexpected` with "That saved result is damaged."
+Repeat the disabled TLS warning and the new skipped-records warning as in
+§4.4. Add the new one to the known warnings, or `get` would drop it.
+
+Extend `get`'s `section` choices, fields and kind check in the same change
+as the new command, so every follow-up page works.
+
+Retention and the status page treat all of a module's collections alike. A
+`versions` save can push out an old snapshot, and frequent snapshots can
+push out the last `versions` save. A successful `versions` run counts as the
+module's last success, so it clears an earlier failed snapshot from the
+current problems. The failed run stays in the run list.
+
+This describes retention today. Before `security_watch` ships, core must keep
+the last `versions` save
+([core changes](../proposals/security-watch.md#core-changes-this-needs)).
+
+### 8.6 Tests
+
+- **Fixtures:** extend the invented sysinfo and device records with
+  `console_display_version`, `ubnt_device_type`, a switch and a gateway. Add
+  an Apple TV on a cable to the client list. Keep `snapshot` output
+  unchanged.
+- **Odd values:** every new field missing, null, blank, wrong-type and
+  over-long, for both flavours.
+- **Grouping:** same model with two versions, null model, null version,
+  duplicate MACs, and a house large enough to page.
+- **Apple signs:** each word, each separator, near misses such as
+  `ipaddress` and a maker called `Pineapple`, a guest, a wired device, and a
+  renamed phone whose hostname still matches.
+- **Privacy:** plant names, MACs, IPs, a serial number and secret fields in
+  the fields the command doesn't copy, in all three replies. Check that none
+  reach output, saves, errors or logs.
+- **Paths:** a logout attempt after each failed read, saved reads with no
+  network, damaged and inconsistent saves, every follow-up page, the
+  allow-list, run history, the saved-result page, mixed runs on the status
+  page, shared retention and conformance.
+- **Evidence:** one scenario for each flavour.
+
+### 8.7 Firmware scope and live checks
+
+- **V-1 (decided 2026-12-28).** Jon chose to report firmware for all
+  UniFi devices. The same request returns switches and gateways, which
+  also receive security fixes.
+- **V-2.** With Jon's OK, check `console_display_version` and
+  `ubnt_device_type` live as the View Only account. Jon confirmed the first
+  field on 2026-12-28. The second is a guess at the console model. The
+  row's `model` is null if the guess is wrong.
