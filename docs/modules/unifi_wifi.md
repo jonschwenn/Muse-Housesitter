@@ -554,13 +554,13 @@ their clients; singular `client` is used when the client count is 1.
   whose unpaged part cannot fit the output limit fails before saving, with the core's
   `upstream_unexpected` error "the result is too large even with paging:
   the part that cannot be paged is <N> bytes; the output limit is 90112
-  bytes" (ARCHITECTURE §5). Nothing is saved. Before `/2`, with per-band
-  records and an empty no-AP list, the largest counts that saved in three
-  invented houses were about 25 APs with short names, 3 radios on 3 bands, and
-  5 clients each, 11 APs with 64-character emoji names, 16 radios on one
-  band, and no clients, and 8 APs with emoji names, 16 radios on 4 bands,
-  and 4 clients each. These counts depend on the shape of the records.
-  <!-- re-measure with the code change before merge -->
+  bytes" (ARCHITECTURE §5). Nothing is saved. With `/2` and an empty no-AP
+  list, the largest snapshots saved in three invented houses had about
+  37 APs with short names, 3 radios on 3 bands, and 5 clients each,
+  13 APs with 64-character emoji names, 16 radios on one band, and no
+  clients, and 10 APs with emoji names, 16 radios on 4 bands, and 4 clients
+  each. The same houses held 28, 13, and 9 APs respectively under `/1`.
+  These counts depend on the shape of the records.
   A full list of 10 no-AP devices adds about 3.3 KB with
   64-character plain names, and up to about 24 KB when every name, vendor,
   and SSID is 64 emoji, so the AP limits are lower in those houses.

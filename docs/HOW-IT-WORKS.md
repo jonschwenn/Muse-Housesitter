@@ -83,27 +83,18 @@ An access point provides WiFi. A band is a range of radio frequencies. A client 
 
 #### Bands
 
-Fields for an individual radio apply when there is exactly one radio on the band. A median is the middle of the available readings.
+`other_airtime_pct` is calculated only when there is exactly one radio on the band. For channel, width, and power, find the matching band in the radio rows above for the same access point. A median is the middle of the available readings.
 
 | Field | Plain meaning | Unit |
 | --- | --- | --- |
 | `data.aps[].bands` | One record per band with a radio or a client on this access point. | — |
 | `data.aps[].bands[].band` | Frequency band for this record. | — |
 | `data.aps[].bands[].radio_count` | Number of radios on this band. | radios |
-| `data.aps[].bands[].state` | Radio status reported by UniFi. | — |
-| `data.aps[].bands[].channel` | Reported channel, or the configured channel if numeric and the report is missing. | channel number |
-| `data.aps[].bands[].channel_setting` | Configured channel number or a setting such as `auto`. | — |
-| `data.aps[].bands[].width_mhz` | Channel width. | MHz |
-| `data.aps[].bands[].tx_power_dbm` | Radio transmit power. | dBm |
-| `data.aps[].bands[].tx_power_mode` | Power setting, such as `auto` or `custom`. | — |
-| `data.aps[].bands[].channel_utilization_pct` | Share of airtime the radio senses as busy. | % |
 | `data.aps[].bands[].other_airtime_pct` | Busy airtime left after subtracting the radio's own receive and transmit airtime. | % |
-| `data.aps[].bands[].neighbour_scan` | Always `not_measured`. | — |
 | `data.aps[].bands[].client_count` | Devices in the collected client records for this access point and band. | devices |
 | `data.aps[].bands[].client_count_reported` | Sum of UniFi's device counts for the radios on this band, when all counts are available. | devices |
 | `data.aps[].bands[].signal_clients_with_data` | Devices with a usable signal reading. | devices |
 | `data.aps[].bands[].signal_median_dbm` | Median signal as the access point hears the devices. | dBm |
-| `data.aps[].bands[].rate_basis` | Always `negotiated_floor`. Rates describe what the radios agreed to send. | — |
 | `data.aps[].bands[].tx_rate_clients_with_data` | Devices with a usable access-point-to-device rate. | devices |
 | `data.aps[].bands[].tx_rate_median_mbps` | Median negotiated rate from access point to device. | Mbps |
 | `data.aps[].bands[].rx_rate_clients_with_data` | Devices with a usable device-to-access-point rate. | devices |
