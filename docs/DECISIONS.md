@@ -1302,3 +1302,24 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Rejected.** HTTPS only (HA-6, 2026-12-21). Allowing HTTP without an opt-in
   setting or warning.
 - **Status.** In effect from this PR. A two-way door.
+
+### D55. Drop repeated fields from UniFi band records (2026-12-28, Jon)
+- **Decision.** Remove the radio field copies `state`, `channel`,
+  `channel_setting`, `width_mhz`, `tx_power_dbm`, `tx_power_mode`, and
+  `channel_utilization_pct`, along with the constants `neighbour_scan` and
+  `rate_basis`, from each `bands[]` record. Keep `radio_count`. Muse looks
+  up radio fields in `radios[]` on the same AP by matching `band`.
+  Both `snapshot` and `get` move to schema `/2`.
+  Saved `/1` snapshots still open because `get` rebuilds the band records
+  from saved radios and clients. See the [UniFi spec](modules/unifi_wifi.md#411-per-band-records).
+- **Why.** The copies came from the same radio record on each run and
+  were null on bands with zero or multiple radios. The constants are
+  covered by the spec. Using the SDK's output size measure on the invented
+  seven-AP `house7` fixture, removing the seven copies cuts AP data from
+  14,736 to 12,564 bytes, about 15%. Client data is 23,890 bytes. Removing
+  all nine fields saves up to about 9% of a full snapshot.
+- **Rejected.** Keeping the copies for one-place lookup adds bytes and
+  gives two places to read the same value. A compact form only for large
+  houses gives Muse two shapes to learn. Dropping `radio_count` too would
+  hide when a band has more than one radio.
+- **Status.** In effect from this PR. A two-way door.
