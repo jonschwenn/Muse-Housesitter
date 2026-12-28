@@ -495,8 +495,9 @@ class HomeAssistant(sdk.Module):
             _close(session)
         lines = [
             "Home Assistant answered and accepted the token",
-            "confirm in Home Assistant that this account is not an "
-            "administrator; doctor cannot check it",
+            "account access: not verified. Treat this token as able to "
+            "control devices: Home Assistant users made in Settings can, "
+            "even with Administrator off. Housesitter only sends reads.",
         ]
         if _uses_plain_http(ctx.config):
             lines.append(_HTTP_WARNING)
