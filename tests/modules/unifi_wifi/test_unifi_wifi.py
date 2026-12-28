@@ -512,7 +512,7 @@ def oracle_bands(ap, clients):
             "channel_utilization_pct", "self_rx_pct", "self_tx_pct")]
         other = None
         if one and None not in parts and parts[0] - parts[1] - parts[2] >= 0:
-            other = parts[0] - parts[1] - parts[2]
+            other = parts[0] - parts[1] - parts[2]  # 0 stays 0
         counts = [r["client_count"] for r in radios]
         def have(key, mine=mine):
             return [c[key] for c in mine if c[key] is not None]
@@ -520,21 +520,12 @@ def oracle_bands(ap, clients):
         out.append({
             "band": band,
             "radio_count": len(radios),
-            "state": one.get("state"),
-            "channel": one.get("channel"),
-            "channel_setting": one.get("channel_setting"),
-            "width_mhz": one.get("width_mhz"),
-            "tx_power_dbm": one.get("tx_power_dbm"),
-            "tx_power_mode": one.get("tx_power_mode"),
-            "channel_utilization_pct": one.get("channel_utilization_pct"),
             "other_airtime_pct": other,
-            "neighbour_scan": "not_measured",
             "client_count": len(mine),
             "client_count_reported": (
                 sum(counts) if counts and None not in counts else None),
             "signal_clients_with_data": len(have("signal_dbm")),
             "signal_median_dbm": _median_1dp(have("signal_dbm")),
-            "rate_basis": "negotiated_floor",
             "tx_rate_clients_with_data": len(have("tx_rate_mbps")),
             "tx_rate_median_mbps": _median_1dp(have("tx_rate_mbps")),
             "rx_rate_clients_with_data": len(have("rx_rate_mbps")),

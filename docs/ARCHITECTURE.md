@@ -477,7 +477,7 @@ Example envelope:
 ```json
 {
   "ok": true,
-  "schema": "housesitter.unifi_wifi.snapshot/1",
+  "schema": "housesitter.unifi_wifi.snapshot/2",
   "module": "unifi_wifi",
   "module_version": "0.1.0",
   "housesitter_version": "0.1.0",

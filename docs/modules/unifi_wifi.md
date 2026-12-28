@@ -1,12 +1,12 @@
 # Module spec: `unifi_wifi` — UniFi WiFi radio metrics
 
 Status: implemented on branch unifi-wifi-module (0.1.0); open questions in §7 await Jon. Verified on UniFi OS, Network 10.6.x (U1, issue #16); classic unverified.
-Per-band AP records (`aps[].bands[]`, §4.1.1) are implemented on branch
-`unifi-ap-bands`. AP room labels are **Planned** (§7, U6).
-Schemas: `housesitter.unifi_wifi.snapshot/1` and `housesitter.unifi_wifi.get/1`
+AP room labels are **Planned** (§7, U6).
+Schemas: `housesitter.unifi_wifi.snapshot/2` and `housesitter.unifi_wifi.get/2`
 
-The schemas stay at `/1`: these additions and narrowing are not breaking
-changes to `data` (ARCHITECTURE §4).
+Version `/2` removes seven radio field copies and two constants from
+`data.aps[].bands[]` (§4.1.1, ARCHITECTURE §4).
+See [D55](../DECISIONS.md#d55-drop-repeated-fields-from-unifi-band-records-2026-12-28-jon).
 
 ## 1. Purpose
 
@@ -18,8 +18,8 @@ local UniFi Network controller:
 - which wireless clients are on which AP and band
 - how strong each client's signal is
 - what rates the clients negotiated, and how often transmissions are retried
-- per AP and band: one record joining the radio settings to its clients'
-  median signal, rates, and retry coverage (§4.1.1)
+- one record per AP and band with airtime, client counts, and medians for
+  signal, rates, and retries (§4.1.1)
 
 The module gathers and labels these numbers. Muse interprets them.
 
@@ -36,8 +36,8 @@ The module gathers and labels these numbers. Muse interprets them.
 ### What it cannot see
 
 - Wired clients.
-- Throughput actually achieved. Negotiated rate is a *floor* for what the
-  link could do, not a measurement of real speed.
+- Actual throughput or a guaranteed minimum speed. Reported rates are
+  negotiated link rates from one snapshot.
 - The device's own capability. A phone on 2.4 GHz may or may not support
   5 GHz.
 - Anything between snapshots.
@@ -45,9 +45,8 @@ The module gathers and labels these numbers. Muse interprets them.
 - Signal as the *client* hears the AP. UniFi reports signal as the AP
   hears the client.
 - Neighbouring networks by name or count. The module does not read
-  UniFi's neighbour scan (`stat/rogueap`, U3), so every band record says
-  `neighbour_scan: "not_measured"`. The remaining busy airtime after
-  subtracting the radio’s own airtime has no source attribution
+  UniFi's neighbour scan (`stat/rogueap`, U3). The remaining busy airtime
+  after subtracting the radio's own airtime has no source attribution
   (`other_airtime_pct`).
 - Per-radio uptime. UniFi reports uptime per AP only.
 
@@ -144,9 +143,9 @@ The fingerprint is not a secret. **Planned (core):** include it in the
 
 Commands are declared with the short names `snapshot` and `get`, under
 `housesitter.unifi_wifi.`. The runner names each envelope schema per command:
-`snapshot` returns `housesitter.unifi_wifi.snapshot/1`, and `get` returns
-`housesitter.unifi_wifi.get/1`. Both use the data fields in §4; `get` returns
-only `aps` or only `clients` when `section` is given.
+`snapshot` returns `housesitter.unifi_wifi.snapshot/2`, and `get` returns
+`housesitter.unifi_wifi.get/2`. Both use the data fields in §4. When
+`section` is given, `get` returns only `aps` or only `clients`.
 
 | Command | Params | Timeout | Does |
 |---------|--------|---------|------|
@@ -271,14 +270,13 @@ counters reset at that time.
 
 `data.aps[].bands[]` holds one aggregate record per AP per band. It is
 derived from that AP's `radios` and from the `clients` whose `ap_id` is
-this AP, and it is recomputed from the re-validated records on every `get`
-(saved band records are never trusted). A band appears when the AP has a
-radio on it or a client reports it; bands are in the fixed order
+this AP. Each `get` that returns APs recomputes the bands from the
+re-validated records. A band appears when the AP has a radio on it or a
+client reports it. Bands are in the fixed order
 `2.4GHz`, `5GHz`, `6GHz`, `unknown`.
 
-Radio fields come from the band's radio when exactly one radio is on that
-band (`radio_count == 1`). With 0 or 2+ radios on a band they are `null`;
-`aps[].radios` still has every radio's own values.
+To see a band's channel, width, power, or channel use, Muse reads the
+entries in the same AP's `radios[]` with the same `band`.
 
 Client counts and medians summarize `clients[]`. Medians discard the
 individual readings.
@@ -292,20 +290,11 @@ to 1 decimal.
 |-------|------|------|--------|---------|
 | `band` | string | — | `radios[].band`, `clients[].band` | Frequency band for this record. |
 | `radio_count` | int | — | derived | Radios on this band on this AP. |
-| `state` | string\|null | — | `radios[].state` | Radio status (§4.1). |
-| `channel` | int\|null | — | `radios[].channel` | Reported channel when available, with the same fallback as the radio field (§4.1). |
-| `channel_setting` | string\|null | — | `radios[].channel_setting` | Configured channel. |
-| `width_mhz` | int\|null | MHz | `radios[].width_mhz` | Width of the radio channel. |
-| `tx_power_dbm` | int\|null | dBm | `radios[].tx_power_dbm` | Radio transmit power in decibels relative to one milliwatt. |
-| `tx_power_mode` | string\|null | — | `radios[].tx_power_mode` | Transmit power setting, such as `auto` or `custom`. |
-| `channel_utilization_pct` | int\|null | % | `radios[]` | §4.1. |
-| `other_airtime_pct` | int\|null | % | `channel_utilization_pct − self_rx_pct − self_tx_pct` | Busy airtime left after subtracting the radio's own receive and transmit airtime. The residual gives no source attribution. `null` if any part is `null` or the result is negative. |
-| `neighbour_scan` | string | — | constant | `"not_measured"`: neighbouring networks are not read (U3). |
+| `other_airtime_pct` | int\|null | % | `radios[].channel_utilization_pct − radios[].self_rx_pct − radios[].self_tx_pct` | Busy airtime left after subtracting the radio's own receive and transmit airtime. The residual gives no source attribution. Calculated only when `radio_count == 1`. Otherwise `null`. Also `null` if any part is `null` or the result is negative. |
 | `client_count` | int | — | `clients[]` | Clients on this AP and band. |
 | `client_count_reported` | int\|null | — | sum of `radios[].client_count` | The controller's own count; `null` when there is no radio or any radio's count is `null`. Can differ from `client_count`. |
 | `signal_clients_with_data` | int | — | `clients[].signal_dbm` | Number of clients on this AP and band with a valid signal reading. |
 | `signal_median_dbm` | float\|null | dBm | `clients[].signal_dbm` | Median signal as the AP hears its clients; `null` with no readings. |
-| `rate_basis` | string | — | constant | `"negotiated_floor"`: a snapshot of negotiated link rates, with neither a measured throughput nor a minimum speed guarantee. |
 | `tx_rate_clients_with_data` | int | — | `clients[].tx_rate_mbps` | Number of clients on this AP and band with a valid AP-to-client rate. |
 | `tx_rate_median_mbps` | float\|null | Mbps | `clients[].tx_rate_mbps` | Median negotiated rate, AP → client. |
 | `rx_rate_clients_with_data` | int | — | `clients[].rx_rate_mbps` | Number of clients on this AP and band with a valid client-to-AP rate. |
@@ -480,7 +469,9 @@ vendor rule as collection (§4.2), so older null or blank vendors return
 `"unknown"`. Other invalid values in nullable fields become `null`; an invalid band becomes `"unknown"`.
 Whole and section-only `aps` `get` recompute `uptime_ratio_to_peers` and
 `bands` from the re-validated APs and the whole saved client list before
-paging. With `channel_reported` present but `null`, `channel` uses a
+paging. `get` ignores the saved schema, so snapshots saved under `/1`
+still open and return the `/2` shape.
+With `channel_reported` present but `null`, `channel` uses a
 numeric `channel_setting` when available and is `null` otherwise, as at
 collection. For older snapshots that lack `channel_reported`, `get`
 returns `null` for that field and keeps the validated saved `channel`.
@@ -563,13 +554,14 @@ their clients; singular `client` is used when the client count is 1.
   whose unpaged part cannot fit the output limit fails before saving, with the core's
   `upstream_unexpected` error "the result is too large even with paging:
   the part that cannot be paged is <N> bytes; the output limit is 90112
-  bytes" (ARCHITECTURE §5). Nothing is saved. With per-band records and an
-  empty no-AP list, the largest counts that saved in three invented
-  houses were about 25 APs with short names, 3 radios on 3 bands, and
-  5 clients each, 11 APs with 64-character emoji names, 16 radios on one
-  band, and no clients, and 8 APs with emoji names, 16 radios on 4 bands,
-  and 4 clients each. These counts depend on the shape of the
-  records. A full list of 10 no-AP devices adds about 3.3 KB with
+  bytes" (ARCHITECTURE §5). Nothing is saved. With `/2` and an empty no-AP
+  list, the largest snapshots saved in three invented houses had about
+  37 APs with short names, 3 radios on 3 bands, and 5 clients each,
+  13 APs with 64-character emoji names, 16 radios on one band, and no
+  clients, and 10 APs with emoji names, 16 radios on 4 bands, and 4 clients
+  each. The same houses held 28, 13, and 9 APs respectively under `/1`.
+  These counts depend on the shape of the records.
+  A full list of 10 no-AP devices adds about 3.3 KB with
   64-character plain names, and up to about 24 KB when every name, vendor,
   and SSID is 64 emoji, so the AP limits are lower in those houses.
   Every AP record is bounded (§4.0), so an `aps` section
@@ -771,9 +763,8 @@ The tests check:
   `ap_locations: [{ap_id, label, room}]`). The SDK's `Setting` has no
   list type, so this needs a core change and Jon's decision first. Until
   then, the AP's UniFi `name` is its only label.
-- **S1 (pending Jon).** Per-band records lower the AP count a whole
-  snapshot can hold (§4.4, measured above). Option: a compact form for
-  `bands[]` that leaves out the radio fields already in `radios[]`.
+- **S1 (resolved).** The same smaller `bands[]` records are used for every
+  house. See [D55](../DECISIONS.md#d55-drop-repeated-fields-from-unifi-band-records-2026-12-28-jon).
 - **D1. Decided 2026-11-08 by Jon:** keep at most 16 radios per AP,
   warn with the total omitted, and reject saved APs over that limit (§4.0,
   §4.4).

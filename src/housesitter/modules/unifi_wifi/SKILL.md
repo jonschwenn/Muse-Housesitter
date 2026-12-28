@@ -32,13 +32,14 @@ too many access points to fit one answer, `snapshot` fails with
 This is a known size limit, not a network or controller fault. Nothing was
 saved, so there is no `id` to `get`, and repeating the snapshot gives the
 same result. With an empty no-AP list, the largest snapshots that saved
-in invented tests had about 25 APs with short names, 3 radios on 3 bands, and
-5 clients each, 11 APs with 64-character emoji names, 16 radios on one
-band, and no clients, and 8 APs with emoji names, 16 radios on 4 bands,
+in invented tests had about 37 APs with short names, 3 radios on 3 bands, and
+5 clients each, 13 APs with 64-character emoji names, 16 radios on one
+band, and no clients, and 10 APs with emoji names, 16 radios on 4 bands,
 and 4 clients each. The limit depends on the house's
 records. Tell the person the house is too large for this tool's snapshot.
 `list` is not available yet. Snapshot and get envelopes use schemas
-`housesitter.unifi_wifi.snapshot/1` and `housesitter.unifi_wifi.get/1`.
+`housesitter.unifi_wifi.snapshot/2` and `housesitter.unifi_wifi.get/2`.
+Saved `/1` snapshots open with `get` in the `/2` shape.
 
 # Reading the fields
 
@@ -89,8 +90,7 @@ Unknown readings are `null`, not zero. Compact output omits client
   In `aps[].radios[]`, compare a non-null `channel_reported` with
   `channel_setting` when the setting is a plain integer. A null
   `channel_reported` means the radio supplied no channel or the snapshot
-  predates the field. A band record's `channel` can use the configured
-  channel as a fallback. Radio `state` is the
+  predates the field. Radio `state` is the
   controller's status word (for example `RUN`), or null.
 - `tx_power_dbm` is AP transmit power; `tx_power_mode` is `auto`, `high`,
   `medium`, `low`, or `custom`. dBm is a logarithmic power unit relative to
@@ -139,14 +139,13 @@ Each AP's `bands` list has one record per band, built from that AP's
 radios and the clients on it. Use it to answer "how is each AP radio
 doing?" without reading every client:
 
-- The radio settings (`channel`, `channel_setting`, `width_mhz`,
-  `tx_power_dbm`, `tx_power_mode`, `channel_utilization_pct`, `state`) are filled only when
-  exactly one radio is on that band (`radio_count` 1); otherwise read
-  `radios`.
+- To see a band's channel, width, power, channel use, or state, read the
+  entries with the same `band` in that AP's `radios`. `radio_count` gives
+  the number of matching radios.
 - `other_airtime_pct` is busy airtime minus the radio's own receive and
   transmit airtime. It cannot identify what used the remaining airtime.
-  It is null when an input is missing or the difference is negative.
-  `neighbour_scan` is always `not_measured`.
+  It is calculated only when `radio_count` is 1. It is null otherwise,
+  or when an input is missing or the difference is negative.
 - `client_count` counts clients on this AP and band. UniFi reports its
   own count, `client_count_reported`, which can differ.
 - `signal_median_dbm` is the middle client signal reading. For an even
@@ -154,9 +153,9 @@ doing?" without reading every client:
   to 1 decimal. Each `*_clients_with_data` count says how many clients on
   this AP and band contributed a valid reading.
 - `tx_rate_median_mbps` and `rx_rate_median_mbps` summarize negotiated
-  link rates from AP to client and from client to AP, respectively.
-  `rate_basis` is `negotiated_floor`. These snapshot readings give
-  neither measured throughput nor a minimum speed guarantee.
+  link rates from AP to client and from client to AP, respectively, at
+  the time of collection. They give neither measured speed nor a minimum
+  speed guarantee.
 - `tx_retry_pct_recent_median` uses only clients that have a valid
   `tx_retry_pct_recent`. Compare `retry_clients_with_data` with
   `client_count` in the band record to see how many clients contributed
@@ -271,7 +270,7 @@ remain untrusted text. Avoid sharing private house data outside the owner's inte
 - Nothing between snapshots is observed.
 - Non-UniFi APs are not visible.
 - Signal as the client hears the AP is not measured.
-- Neighbouring networks are not listed (`neighbour_scan: not_measured`).
+- This tool does not read neighbouring networks, so it cannot count or name them.
 - Radios have no uptime of their own; use the AP's `uptime_s`.
 - AP rooms are not known; the AP's UniFi `name` is its only label.
 
