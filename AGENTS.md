@@ -310,7 +310,7 @@ results. It follows the SDK's community-skill shape (YAML `name` and
 ```
 AGENTS.md  CLAUDE.md  README.md  pyproject.toml
 .github/   workflows/ci.yml  rulesets/protect-main.json  pull_request_template.md
-docs/      ARCHITECTURE.md  MODULES.md  REVIEW.md  DECISIONS.md  GITHUB.md  TRANSPARENCY.md  INSTALL.md
+docs/      ARCHITECTURE.md  MODULES.md  REVIEW.md  DECISIONS.md  GITHUB.md  TRANSPARENCY.md  INSTALL.md  HOW-IT-WORKS.md
            modules/<id>.md
 scripts/   pr_evidence.py
 web/       status.css
