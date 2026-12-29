@@ -1039,8 +1039,8 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   yet verified on a real console (spec U5). The fingerprint comes from an
   unverified second handshake to the same address, so it can differ from
   what the check saw (several TLS servers behind one address, or a
-  certificate that changed in between), and the owner must still confirm
-  it against the console.
+  certificate that changed in between). D57 makes comparison with the
+  console optional and requires the owner's approval before Muse saves a pin.
 - **Identifiers.** `fingerprint_sha256` is an identifier field: a
   console's own self-signed certificate names one house across reports. It
   is left out under `identifiers: "none"`. The owner reads it with the
@@ -1350,4 +1350,19 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   understands the risk and chooses to proceed. A config setting to record
   the acknowledgement would add state to maintain. Doctor continues to
   report what it finds.
+- **Status.** In effect from this PR. A two-way door.
+
+### D57. Muse helps pin HTTPS certificates (2026-12-29, Jon)
+
+- **Decision.** Muse checks the HTTPS address and saves a self-signed
+  certificate's fingerprint only after the owner approves it in chat.
+  Ask again before replacing a real pin. Muse can compare a fingerprint
+  the owner supplies from their browser or system.
+- **Why.** Finding HTTPS and checking certificates took too much manual
+  work during Home Assistant setup.
+- **Rejected.** Requiring a browser comparison, suggesting HTTP to get
+  past a TLS problem, accepting any certificate with `tls.insecure`,
+  and saving a pin without asking.
+- **Accepted risk.** Someone already answering at that address during
+  setup would be trusted and sent the credential.
 - **Status.** In effect from this PR. A two-way door.

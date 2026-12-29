@@ -204,9 +204,9 @@ uppercase hex, or null. It is an identifier, so it is left out under
 `upstream_tls`, `upstream_unexpected`) or null. The fingerprint is the
 certificate seen on that second handshake. If one address fronts several
 TLS servers, or the certificate changes between the two connections, it can
-differ from what the check saw. It is for the owner to compare with the
-console's own display. An unverified handshake
-does not authenticate the console. A plain-HTTP session has no entry.
+differ from what the check saw. An unverified handshake does not
+authenticate the console. Comparing the result with a fingerprint from
+the console is an optional check (D57). A plain-HTTP session has no entry.
 
 Installed drop-in reads use non-blocking, no-follow opens and accept only
 regular files. They read at most 64 KiB + 1 bytes, so a huge file is never

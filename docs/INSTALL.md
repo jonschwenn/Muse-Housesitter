@@ -57,18 +57,29 @@ Under `modules.unifi_wifi`, leave `enabled` set to `true` and set:
 - `auth.username` to the View Only account's username.
   Leave `auth.password_secret` set to `unifi_password`.
 
-UniFi consoles usually use a self-signed certificate. The example config
-ships with a fake fingerprint, so expect `upstream_tls` on the first check.
+UniFi consoles usually use a self-signed certificate. Before the
+first check, remove the example config's fake pin by setting `"tls": {}`.
+A trusted certificate needs no pin.
 
-```sh
-housesitter doctor --check
-```
+### Check HTTPS and save a certificate
 
-Copy the UniFi fingerprint from `data.modules[].tls[].fingerprint_sha256`.
-On another computer you trust, open the console page at the same address.
-In the browser's certificate viewer, find the SHA-256 fingerprint of the
-console's certificate and compare it with the one from doctor. If they
-match, put the fingerprint in `tls.fingerprint_sha256` in the UniFi section.
+Muse can check HTTPS and save the certificate fingerprint with your
+approval. For manual setup, run `housesitter doctor --check`.
+
+If the module reports `upstream_tls`, look in `data.modules[].tls[]`. A
+null `fingerprint_sha256` means doctor found no working HTTPS on that
+port. Check the HTTPS address and port, then rerun doctor. The fingerprint
+field is omitted when `housesitter.identifiers` is set to `"none"`.
+
+For a self-signed certificate, you can compare the reported fingerprint
+with the SHA-256 fingerprint in your browser's certificate viewer or on
+the system itself. If they differ, leave the config alone. If the
+certificate changed, confirm that you renewed or replaced it before
+updating an existing pin.
+
+Save the reported fingerprint in the module's `tls.fingerprint_sha256`.
+Saving it trusts whatever answered at that address, which can then
+receive the credential. Rerun doctor and check that `pin_matches` is true.
 
 ## 4. Connect Home Assistant
 
@@ -92,12 +103,13 @@ is missing it, copy the section from `install/config.example.json` into
 `token_secret` set to `ha_token`. If you're skipping UniFi, set
 `modules.unifi_wifi.enabled` to `false`.
 
-Prefer HTTPS and include the port if needed. Leave `"tls": {}` for a trusted
-certificate. For a self-signed certificate, follow the fingerprint check
-in step 3 using the Home Assistant page and set `tls.fingerprint_sha256`
-in the Home Assistant section.
+Use the Home Assistant HTTPS address, including the port if needed.
+Leave `"tls": {}` for a trusted certificate. For a self-signed certificate,
+follow [Check HTTPS and save a certificate](#check-https-and-save-a-certificate)
+in the Home Assistant section of the config.
 
-To use plain HTTP, set `base_url` to the HTTP address (for example,
+If your Home Assistant has no HTTPS or you choose to use plain HTTP,
+set `base_url` to the HTTP address (for example,
 `http://192.0.2.10:8123`), set `allow_http` to `true` and leave `"tls": {}`.
 Anyone who captures traffic between the Pi and Home Assistant can read the
 token and act as that account, including controlling devices it has access to.
@@ -186,7 +198,7 @@ Delete the UniFi account and revoke the Home Assistant token you created.
 | --- | --- |
 | `config_invalid` | Check the named config field, JSON syntax, and address. For UniFi, check the flavor. |
 | `secret_unreadable` | Check the file path, run-as ownership, and mode 600. Use `ls -l` to check permissions. |
-| `upstream_tls` | Check the certificate. Verify a changed fingerprint as in step 3 before saving it. |
+| `upstream_tls` | [Check HTTPS and save a certificate](#check-https-and-save-a-certificate). A null fingerprint points to an HTTPS address or port problem. For a changed pin, confirm the certificate was replaced. |
 | `upstream_auth` | Check the UniFi username, password, and account access, or the Home Assistant token. |
 | `timeout` | Check that the Pi can reach the system on the configured port. |
 | Muse can't see the commands | Run `sudo journalctl -u musegadget \| grep commands`. Look for `housesitter.describe`. If the SDK is too old, update it. |

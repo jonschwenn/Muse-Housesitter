@@ -137,7 +137,8 @@ verification applies. That fails on self-signed consoles with a clear
 `upstream_tls` error that names the three `tls` options above.
 `housesitter doctor --check` shows the fingerprint the console presents, in
 `data.modules[].tls[]`, even when verification fails (ARCHITECTURE §3.2).
-The owner compares it with the one the console shows before pinning it.
+Muse can save the pin with the owner's approval. The owner can supply a
+fingerprint from the console for Muse to compare before saving (D57).
 The fingerprint is not a secret. **Planned (core):** include it in the
 `upstream_tls` error itself.
 
