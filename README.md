@@ -1,135 +1,103 @@
-# Muse Housesitter
+<p align="center">
+  <img src="docs/images/logo.png" width="128" alt="Muse Housesitter logo">
+</p>
 
-Have you ever wanted to give Claude, or really any good LLM, the ability to help you configure complex systems you run that may be working, but far from optimal? The stupid thing would be to give an LLM Agent direct access to your Unifi or Home Assistant portal. Instead the better approach is to write scripts to gather data to analyze which the LLM Agent can use to make recommendations or help with config examples.
+<h1 align="center">Muse Housesitter</h1>
 
-Along comes Muse, which is a helpful little agent running somewhere constantly on a VM. It's pretty useful if you trust Meta and connect it to things. I wouldn't say I trust it completely, but it has a really interesting functionality of 'Gadgets'. You can load the Gadgets SDK on a Raspberry Pi for example and Muse will be able to control the Pi. For example, it could write and run scripts, access things within your home network, etc.
+<p align="center"><strong>Ask Muse about your WiFi and home sensors.</strong></p>
 
-I have a Pi on my IoT VLAN and I use it to look at radio/WiFi stats using a read-only Unifi user. I plan on extending this to other things and will be adding modules over time.
+“Why does my laptop struggle on WiFi upstairs?” “How cold did the greenhouse
+get last night?”
 
-Regardless of your feelings on AI, please understand that this is a human-run project using tools for code testing and release velocity. Low-quality submissions will not be accepted.
+Housesitter lets Muse check your **UniFi WiFi** and **Home Assistant** readings
+from a Raspberry Pi. You ask a question, Housesitter gathers the readings,
+and Muse explains what they suggest. You decide what to change.
 
----
-
-## What it does
-
-When Muse asks for readings, Housesitter runs on your Raspberry Pi and reads
-from UniFi or Home Assistant. Muse explains what the readings show, and you
-decide what to change. Housesitter never changes anything in your house.
-
-## What you can ask Muse
-
-- Which devices have a weak WiFi signal right now?
-- Which WiFi channels are busiest at my access points?
-- Which UniFi software and firmware versions are installed?
-- Which access points are offline, and which have short uptimes that might
-  point to a recent restart?
-- What do my Home Assistant sensors read right now?
-- Which sensors does Home Assistant report as unavailable?
-- Which versions of Home Assistant and its apps are installed?
-- How did my temperature sensor's recorded readings change over the last day?
-
-## How it fits together
-
-```mermaid
-flowchart TD
-    muse["Muse (cloud)"]
-    unifi["UniFi console"]
-    ha["Home Assistant"]
-    browser["Your browser"]
-    future["Future systems"]
-
-    subgraph pi["Raspberry Pi"]
-        gadget["Muse gadget SDK"]
-        cli["Housesitter command line"]
-        runner["Runner"]
-        modules["Modules: unifi_wifi or home_assistant"]
-        connection["Restricted connection"]
-        saved["Saved results and run history"]
-        status["Read-only status page"]
-
-        gadget -->|"runs command"| cli
-        cli -->|"passes request"| runner
-        runner -->|"calls selected module"| modules
-        modules -->|"requests permitted reads"| connection
-        runner -->|"saves readings and records runs"| saved
-        saved -->|"supplies local data"| status
-    end
-
-    muse <-->|"asks for readings and gets results"| gadget
-    connection -->|"signs in and reads"| unifi
-    connection -->|"reads with token"| ha
-    connection -.->|"could support later"| future
-    status -->|"shows saved data"| browser
-    style future stroke-dasharray: 5 5
-```
-
-| Part | What it does |
-| --- | --- |
-| Muse and the gadget SDK | Muse asks for readings. The SDK runs the command on the Pi and brings the answer back. |
-| Housesitter command line and runner | Accept the request, check it, clean the answer and fit it to size. |
-| Modules | Each knows which readings to collect from one system. |
-| Restricted connection | Uses the password or token stored on the Pi. Each module has a fixed list of permitted reads. UniFi can also sign in and out. |
-| Saved results and run history | Hold readings and a record of collection attempts on the Pi. |
-| Status page | Shows saved readings, run history and settings without secrets in your browser. |
-
-## What happens when Muse asks
-
-1. Muse asks the gadget SDK to run a Housesitter command on the Pi.
-2. Housesitter notes the collection attempt and checks the request.
-3. It connects to the chosen system using the saved password or token.
-4. The module reads current data, installed versions or recorded Home Assistant states.
-5. The module picks out the readings and context listed below.
-6. The runner cleans outside text and fits the reply, using pages when needed.
-7. The runner saves the full cleaned result on the Pi.
-8. Housesitter records the outcome and sends the reply back through the SDK.
-
-## What data Muse gets
-
-### UniFi WiFi
-
-| Group | What it contains |
-| --- | --- |
-| Access point | Name, model, firmware, online status, uptime (seconds) and wired link speed (Mbps). |
-| Radio | Frequency band, channel, channel width (MHz), transmit power (dBm), channel use (%) and transmit retries (%). |
-| Band | The access point's radio and client counts for each band, with middle values for client signal (dBm), link rates (Mbps) and recent retries (%) when reported. |
-| Client | Device and network names, access point, signal and noise (dBm), negotiated link rates (Mbps), retries (%) and time connected (seconds). |
-| Summary | Counts of access points and devices, with device counts by band, access point and network name. |
-| Installed versions | Network application, UniFi OS, and device firmware versions, with counts by model and version. The `housesitter.unifi_wifi.versions` command also reports signs of Apple devices. |
-
-### Home Assistant
-
-| Group | What it contains |
-| --- | --- |
-| Entity | A sensor or other item Home Assistant tracks. Includes its name, current state, unit if reported, and when the state changed or was updated (UTC). |
-| History sample | One recorded state and its time (UTC) for a requested entity. History samples carry no unit. |
-| Installed versions | HA Core and versions reported by update entities, such as Supervisor, OS and apps. The `housesitter.home_assistant.versions` command also reports signs of Apple devices. |
-| Summary | Number of entities in a snapshot, samples in a history result, or update entities left out of a versions result. History also includes the requested start and end times (UTC). |
-
-MAC addresses identify UniFi devices, IP addresses show their network
-addresses, and entity IDs identify items in Home Assistant. Set
-`identifiers: "none"` in the Housesitter settings to leave these fields out
-of replies. Device, network and entity names stay in replies, and saved
-results on the Pi still contain identifiers.
-
-See [How it works](docs/HOW-IT-WORKS.md) for every field and what it means.
+[Install on your Pi](docs/INSTALL.md) · [Try a question](#ask-muse) · [Explore the docs](#technical-reference)
 
 ## Get started
 
-You need a Raspberry Pi paired with Muse, the updated Linux gadget SDK, Python 3.9+ with venv, git, internet access and an account with sudo.
+You'll need a Raspberry Pi paired with Muse through the
+[Linux gadget SDK](docs/INSTALL.md#1-before-you-start) and at least one of
+the two systems below. Housesitter is still early in development.
 
-1. [Install Housesitter on the Pi](docs/INSTALL.md#2-install).
-2. [Connect UniFi](docs/INSTALL.md#3-connect-unifi) if you use it.
-3. [Connect Home Assistant](docs/INSTALL.md#4-connect-home-assistant) if you use it.
-4. Run [`housesitter doctor --check`](docs/INSTALL.md#5-check-the-connection) on the Pi, then [try a question in Muse](docs/INSTALL.md#6-try-it-in-muse).
+1. [Install Housesitter](docs/INSTALL.md#2-install) on your Pi.
+2. Connect [UniFi](docs/INSTALL.md#3-connect-unifi), [Home Assistant](docs/INSTALL.md#4-connect-home-assistant), or both.
+3. Run [`housesitter config-check` and `housesitter doctor --check`](docs/INSTALL.md#5-check-the-connection) on the Pi.
+4. [Ask Muse for a first reading](docs/INSTALL.md#6-try-it-in-muse).
 
-After installation, you can ask Muse to walk you through connecting and checking your systems.
+After installation, you can ask Muse to walk you through connecting and
+checking your systems.
 
-Housesitter is still early in development.
+## Ask Muse
 
-## Principles
+<img align="right" src="docs/images/mascot.png" width="108" alt="Housesitter mascot">
 
-- **Collect on request.** Muse or you choose when to take a reading. Housesitter has no collection schedule.
-- **Keep credentials on the Pi.** Passwords and tokens live in files only the owner can read. Housesitter uses them to connect and keeps them out of replies, logs and saved readings.
+**“Which access point is my laptop using upstairs?”**
+
+> Your laptop is still connected to the downstairs access point, and its
+> signal is weak. Try reconnecting to WiFi upstairs, then ask me to check again.
+
+*Example reply from Muse using invented readings.*
+
+**“Did moving the access point help?”** Ask Muse to take a UniFi snapshot
+before you move it. Once it's back online, check again with your laptop in
+the same spot. Muse can compare signal strength and how busy the WiFi
+channel was during each check.
+
+**“How cold did the greenhouse get last night?”** Muse can look through
+the temperature readings Home Assistant recorded, pick out the lowest
+reading and tell you when it happened.
+
+**“Which sensors are unavailable?”** Muse can check which sensors Home
+Assistant currently lists as unavailable and when their states last changed.
+
+## Security alerts (planned)
+
+<img align="right" src="docs/images/detective.png" width="128" alt="Housesitter mascot with a magnifying glass">
+
+**“Does that critical update affect me?”** Housesitter can already read
+installed versions for [UniFi](docs/modules/unifi_wifi.md#8-versions-command)
+and [Home Assistant](docs/modules/home_assistant.md#9-versions-command).
+With [Security Watch](docs/proposals/security-watch.md), Housesitter would
+suggest a schedule for Muse to set up with your approval. Muse would then
+ask Housesitter to compare your UniFi and Home Assistant versions with
+public security advisories.
+
+A **CVE ID** identifies a published vulnerability. When available, a [CVSS score](https://www.first.org/cvss/v4.0/specification-document)
+rates its severity from 0 to 10. **High** means 7.0–8.9 and **Critical**
+means 9.0–10.0. Muse would also consider whether attackers are already
+exploiting the flaw and whether your version has the fix.
+
+If you need to act, Muse would tell you what’s affected, how soon to
+update and which version contains the fix, if available. You’d get
+a link to the advisory, too. Lower-severity fixes could wait for your next
+routine update. Already patched? No alert. You’d install updates yourself.
+
+## What gets shared
+
+Housesitter collects readings only when you or Muse ask. Its commands can't
+change WiFi settings or control devices. Treat your Home Assistant token
+as capable of both reading and controlling devices.
+
+Housesitter keeps credentials out of replies, logs and saved readings.
+**Readings sent to Muse leave the Pi.** You can [omit identifiers](docs/ARCHITECTURE.md#7-identifiers-and-privacy)
+from replies. Names still appear, and saved readings retain identifiers.
+
+The [optional status page](docs/INSTALL.md#7-open-the-status-page-optional)
+lets you inspect saved readings and past runs without collecting new data.
+
+## Technical reference
+
+Start with the [system diagram](docs/HOW-IT-WORKS.md#the-parts), [follow a request](docs/HOW-IT-WORKS.md#what-happens-on-a-collection-request)
+or [look up a field and its units](docs/HOW-IT-WORKS.md#fields-muse-can-receive).
+
+| Integration | What Muse can ask for | What comes back | What Housesitter reads |
+| --- | --- | --- | --- |
+| **UniFi WiFi** | [Commands](docs/modules/unifi_wifi.md#3-commands) · [Versions](docs/modules/unifi_wifi.md#8-versions-command) | [Output schema](docs/modules/unifi_wifi.md#4-output-schema) | [API endpoints](docs/modules/unifi_wifi.md#2-upstream) |
+| **Home Assistant** | [Commands](docs/modules/home_assistant.md#3-commands) · [Versions](docs/modules/home_assistant.md#9-versions-command) | [Output schema](docs/modules/home_assistant.md#4-output-schema) | [API endpoints](docs/modules/home_assistant.md#2-upstream) |
+
+**For contributors** · [Architecture](docs/ARCHITECTURE.md) · [Writing a module](docs/MODULES.md)
 
 ## Contributing
 

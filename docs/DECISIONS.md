@@ -1366,3 +1366,14 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Accepted risk.** Someone already answering at that address during
   setup would be trusted and sent the credential.
 - **Status.** In effect from this PR. A two-way door.
+
+### D58. Open the README with examples and setup (2026-12-29, Jon)
+- **Decision.** Retire the personal introduction preserved by D20 and
+  referenced in D30. Lead with the logo, questions people can ask Muse
+  and a short path to installation. Keep D20's affiliation, privacy and
+  support notices together after the license.
+- **Why.** Readers can see what Housesitter would let them do and how to
+  get their first reading. Direct links take them to the diagram, field
+  definitions and API endpoints when they need more detail.
+- **Rejected.** Repeating the technical reference in the README or putting
+  the independence notice under the project name.
