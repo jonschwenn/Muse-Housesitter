@@ -90,7 +90,7 @@ These come from the SDK's `commands.py`, `executor.py`, and README, as of
 | Command | Output and behaviour |
 |---------|----------------------|
 | `--version` | Prints the package version. With a build stamp, adds the first 12 commit digits in parentheses, followed by `, modified` inside the parentheses if tracked files differed from the commit at install time. |
-| `invoke <full name> [--params JSON]` | One compact JSON envelope on stdout. Params come from `--params` when supplied, otherwise stdin; blank input means `{}`. A failed stdin read gives `bad_params`, "cannot read params from stdin". Failure exits 1 and prints the error line last on stderr. |
+| `invoke <full name> [--params JSON]` | One compact JSON envelope on stdout. Params come from `--params` when supplied, otherwise stdin; blank input means `{}`. An interactive terminal stdin is not read and also means `{}`. A failed stdin read gives `bad_params`, "cannot read params from stdin". Failure exits 1 and prints the error line last on stderr. |
 | `list [--json]` | Sorted commands, including disabled modules and core commands. Text is tab-separated name, status (`enabled`, `disabled`, or `core`), and first sentence of the description. `--json` returns an array of `{name, status, description}`. |
 | `describe` | Same as `invoke housesitter.describe` (§3.2). |
 | `doctor [--check]` | Same as `invoke housesitter.doctor`, with `{"check": true}` when requested (§3.2). |
