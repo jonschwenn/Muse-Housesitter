@@ -1,0 +1,919 @@
+"""Evaluation engine for security_watch (spec sections 4 to 6).
+
+Pure logic: no I/O, no clock, no network. ``evaluate`` compares the
+facts and installed versions handed to it with what the previous run
+remembered, and works out which items to list, which ones should wake
+Muse, and which watch problems exist. ``acknowledge`` records that
+Muse dealt with an item. Neither function modifies its arguments.
+"""
+
+from __future__ import annotations
+
+import copy
+from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
+
+from .products import cve_matches, cve_name_status, installed_products
+from .versions import compare_below, compare_cve, compare_ranges, parse_version
+
+_SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+_UNIFI_PRODUCTS = (
+    "unifi_network",
+    "unifi_os",
+    "unifi_gateway",
+    "unifi_ap",
+    "unifi_switch",
+)
+_RELATION_RANK = {"affected": 0, "unknown": 1, "not_affected": 2}
+_DAY = timedelta(hours=24)
+
+
+class Evaluation(NamedTuple):
+    """One evaluation result: items, problems, wake list and new memory."""
+
+    wake: list
+    items: list
+    problems: list
+    installed: list
+    not_watched: list
+    unmatched: list
+    memory: dict
+
+
+def _fmt(value):
+    """Format an aware datetime as ``YYYY-MM-DDTHH:MM:SSZ`` in UTC."""
+    utc = value.astimezone(timezone.utc)
+    return (
+        f"{utc.year:04d}-{utc.month:02d}-{utc.day:02d}"
+        f"T{utc.hour:02d}:{utc.minute:02d}:{utc.second:02d}Z"
+    )
+
+
+def _parse(text):
+    """Parse a ``YYYY-MM-DDTHH:MM:SSZ`` stamp back to an aware datetime."""
+    if not isinstance(text, str):
+        return None
+    try:
+        parsed = datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
+    except Exception:
+        return None
+    return parsed.replace(tzinfo=timezone.utc)
+
+
+def _severity_rank(severity):
+    if isinstance(severity, str):
+        return _SEVERITY_RANK.get(severity, -1)
+    return -1
+
+
+def _highest_severity(severities):
+    best = None
+    best_rank = -1
+    for severity in severities:
+        rank = _severity_rank(severity)
+        if rank > best_rank:
+            best_rank = rank
+            best = severity
+    return best
+
+
+def _is_stale(collected_at, now, stale_after_hours):
+    if collected_at is None:
+        return True
+    try:
+        return (now - collected_at) > timedelta(hours=stale_after_hours)
+    except Exception:
+        return True
+
+
+def _memory_parts(memory):
+    """Deep-copied (items, problems) dicts from a memory value."""
+    items = {}
+    problems = {}
+    if isinstance(memory, dict):
+        raw_items = memory.get("items")
+        if isinstance(raw_items, dict):
+            items = copy.deepcopy(raw_items)
+        raw_problems = memory.get("problems")
+        if isinstance(raw_problems, dict):
+            problems = copy.deepcopy(raw_problems)
+    return items, problems
+
+
+def _version_key(version):
+    """Sort key putting versions that cannot be parsed last."""
+    parsed = parse_version(version)
+    if parsed is None:
+        return (1, (0, 0, 0, 0))
+    return (0, parsed)
+
+
+def _highest_fix(fixes):
+    """Numerically highest (tuple, text) fix among (tuple, text) pairs."""
+    best = None
+    for fix_tuple, fix_text in fixes:
+        if fix_tuple is None or fix_text is None:
+            continue
+        if best is None or fix_tuple > best[0]:
+            best = (fix_tuple, fix_text)
+    return best
+
+
+def _meets_table(candidate):
+    """Whether a candidate meets the wake table in spec section 5.4."""
+    if candidate["kind"] == "blog_reading":
+        return True
+    if candidate["relation"] == "affected":
+        return candidate["fixed_version"] is not None or (
+            candidate["known_exploited"] is True
+        )
+    if candidate["relation"] == "unknown":
+        return (
+            candidate["known_exploited"] is True
+            and candidate["severity"] == "critical"
+        )
+    return False
+
+
+def _changed_since_ack(candidate, ack_facts):
+    """Whether anything changed since the ack, per spec section 5.4."""
+    if not isinstance(ack_facts, dict):
+        ack_facts = {}
+    ack_relation = ack_facts.get("relation")
+    if ack_relation in ("unknown", "not_affected") and (
+        candidate["relation"] == "affected"
+    ):
+        return True
+    if candidate["relation"] == ack_relation:
+        new_fix = candidate["fixed_version"]
+        if new_fix is not None:
+            old_fix = ack_facts.get("fixed_version")
+            if old_fix is None:
+                return True
+            if parse_version(old_fix) != parse_version(new_fix):
+                return True
+    if _severity_rank(candidate["severity"]) > _severity_rank(
+        ack_facts.get("severity")
+    ):
+        return True
+    if ack_facts.get("known_exploited") is not True and (
+        candidate["known_exploited"] is True
+    ):
+        return True
+    return False
+
+
+def _closed_entry(prev, candidate_bits):
+    """Memory entry for an item that no longer affects the home."""
+    if not isinstance(prev, dict):
+        prev = {}
+    return {
+        "relation": "not_affected",
+        "closed": True,
+        "woke_at": None,
+        "acked_at": prev.get("acked_at"),
+        "ack_facts": prev.get("ack_facts"),
+        "blog_fixed": candidate_bits.get("blog_fixed", prev.get("blog_fixed")),
+        "blog_acked": candidate_bits.get("blog_acked", prev.get("blog_acked", False)),
+        "last_fixed": None,
+        "last_severity": candidate_bits.get("severity"),
+        "last_known_exploited": candidate_bits.get("known_exploited"),
+        "last_needs_reading": False,
+        "last_installed_version": candidate_bits.get("installed_version"),
+        "last_version_usable": candidate_bits.get("version_usable", False),
+    }
+
+
+def _place_candidate(candidate, prev, now, hold):
+    """Work out one candidate's status and its new memory entry.
+
+    Returns (item, entry). ``prev`` is the deep-copied old entry or None.
+    """
+    item_id = candidate["id"]
+    meets = _meets_table(candidate)
+    if not isinstance(prev, dict):
+        prev = None
+    prev_closed = bool(prev.get("closed")) if prev else False
+    acked_at = prev.get("acked_at") if prev else None
+    ack_facts = prev.get("ack_facts") if prev else None
+    woke_at = prev.get("woke_at") if prev else None
+    held = bool(hold and candidate["module"] == "unifi_wifi")
+    keep_closed = False
+
+    if prev is None or prev_closed:
+        acked_at = None
+        ack_facts = None
+        woke_at = None
+        if (
+            prev_closed
+            and candidate["kind"] != "blog_reading"
+            and not candidate["version_usable"]
+        ):
+            # Closed on a version that had the fix, and now only stale
+            # or missing: the last known version had the fix, so the
+            # item stays listed and closed instead of waking.
+            status = "listed"
+            keep_closed = True
+        elif meets and not held:
+            status = "new"
+            woke_at = _fmt(now)
+        else:
+            status = "listed"
+    elif acked_at is not None:
+        if meets and _changed_since_ack(candidate, ack_facts):
+            status = "new"
+            woke_at = _fmt(now)
+            acked_at = None
+            ack_facts = None
+        else:
+            status = "acked"
+    elif woke_at is not None:
+        woke_dt = _parse(woke_at)
+        # A woke_at in the future (the clock was ahead) counts as
+        # overdue, not as waiting until that time comes.
+        if (
+            woke_dt is not None
+            and woke_dt <= now
+            and (now - woke_dt) < _DAY
+        ):
+            status = "waiting"
+        else:
+            status = "reminder"
+            woke_at = _fmt(now)
+    elif meets and not held:
+        status = "new"
+        woke_at = _fmt(now)
+    else:
+        status = "listed"
+
+    item = {
+        "id": item_id,
+        "product": candidate["product"],
+        "title": candidate["title"],
+        "url": candidate["url"],
+        "published_at": candidate["published_at"],
+        "installed_version": candidate["installed_version"],
+        "fixed_version": candidate["fixed_version"],
+        "fixed_source": candidate["fixed_source"],
+        "relation": candidate["relation"],
+        "needs_reading": candidate["needs_reading"],
+        "severity": candidate["severity"],
+        "known_exploited": candidate["known_exploited"],
+        "cves": candidate["cves"],
+        "cve_count": candidate["cve_count"],
+        "status": status,
+    }
+    if keep_closed:
+        entry = _closed_entry(
+            prev,
+            {
+                "blog_fixed": candidate.get("blog_fixed"),
+                "blog_acked": candidate.get("blog_acked", False),
+                "severity": candidate["severity"],
+                "known_exploited": candidate["known_exploited"],
+                "installed_version": candidate["installed_version"],
+                "version_usable": candidate["version_usable"],
+            },
+        )
+    else:
+        entry = {
+            "relation": candidate["relation"],
+            "closed": False,
+            "woke_at": woke_at,
+            "acked_at": acked_at,
+            "ack_facts": ack_facts,
+            "blog_fixed": candidate.get("blog_fixed"),
+            "blog_acked": candidate.get("blog_acked", False),
+            "last_fixed": candidate["fixed_version"],
+            "last_severity": candidate["severity"],
+            "last_known_exploited": candidate["known_exploited"],
+            "last_needs_reading": candidate["needs_reading"],
+            "last_installed_version": candidate["installed_version"],
+            "last_version_usable": candidate["version_usable"],
+        }
+    return item, entry
+
+
+def _pick_row(results):
+    """Pick the winning row from (relation, fixed, row, stale) results.
+
+    Affected beats unknown beats not_affected, then the lowest version
+    (unparseable last), then the order the rows were given in.
+    """
+    best = None
+    best_key = None
+    for index, result in enumerate(results):
+        relation, _fixed, row, _stale = result
+        key = (_RELATION_RANK.get(relation, 1), _version_key(row.version), index)
+        if best_key is None or key < best_key:
+            best_key = key
+            best = result
+    return best
+
+
+def evaluate(facts, memory, installed, stale_after_hours, now):
+    """Evaluate once: items, problems, wake list, installed and memory."""
+    old_items, old_problems = _memory_parts(memory)
+    records = []
+    try:
+        given = list(installed) if installed is not None else []
+    except Exception:
+        given = []
+    for record in given:
+        module_id = getattr(record, "module_id", None)
+        if module_id in ("home_assistant", "unifi_wifi"):
+            records.append(record)
+
+    first_record = {}
+    for record in records:
+        first_record.setdefault(record.module_id, record)
+    enabled = set(first_record)
+    usable = {}
+    stale = {}
+    for module_id, record in first_record.items():
+        usable[module_id] = getattr(record, "problem", None) is None
+        stale[module_id] = _is_stale(
+            getattr(record, "collected_at", None), now, stale_after_hours
+        )
+
+    installed_out = []
+    rows_by_product = {}
+    device_unmatched = []
+    inventories = {}
+    for record in records:
+        if getattr(record, "problem", None) is not None:
+            continue
+        inventory = installed_products(record.versions)
+        inventories.setdefault(record.module_id, []).append(inventory)
+        read_at = record.collected_at
+        read_at_text = _fmt(read_at) if read_at is not None else _fmt(now)
+        row_stale = stale.get(record.module_id, False)
+        for row in inventory.installed:
+            installed_out.append(
+                {
+                    "product": row.product,
+                    "model": row.model,
+                    "version": row.version,
+                    "read_at": read_at_text,
+                }
+            )
+            rows_by_product.setdefault(row.product, []).append((row, row_stale))
+        if record.module_id == "unifi_wifi":
+            device_unmatched.extend(inventory.unmatched)
+
+    kev_all = None
+    if isinstance(facts.get("kev"), dict):
+        kev_all = set(facts["kev"].get("all") or [])
+    pending = facts.get("pending") or {}
+    cves_fact = facts.get("cves") or {}
+    hold = False
+    backlog = False
+    if "unifi_wifi" in enabled:
+        for cve_id, waiting in pending.items():
+            if not isinstance(waiting, dict):
+                continue
+            failures = waiting.get("failures")
+            runs = waiting.get("runs")
+            failures = failures if isinstance(failures, int) else 0
+            runs = runs if isinstance(runs, int) else 0
+            if cve_id not in cves_fact and failures < 2:
+                hold = True
+            if runs >= 3:
+                backlog = True
+
+    bulletin_groups = {}
+    for cve in cves_fact.values():
+        if not isinstance(cve, dict) or cve.get("rejected"):
+            continue
+        bulletin_groups.setdefault(cve.get("bulletin"), []).append(cve)
+
+    potential_blog_ids = {post.get("id") for post in facts.get("blog") or []}
+    potential_advisory_ids = set()
+    for advisory in facts.get("advisories") or []:
+        for product in (advisory.get("products") or {}):
+            potential_advisory_ids.add(
+                f"ha_advisory:{advisory.get('id')}:{product}"
+            )
+
+    candidates = []
+    new_items = {}
+    ha_usable = usable.get("home_assistant", False)
+    ha_stale = stale.get("home_assistant", False)
+    core_rows = rows_by_product.get("ha_core") or []
+    core_version = core_rows[0][0].version if core_rows else None
+    core_usable_version = bool(
+        ha_usable and not ha_stale and core_rows and core_version is not None
+    )
+
+    # Blog posts: unacknowledged ones need reading; acknowledged ones
+    # with a fixed version are compared like any other item.
+    if "home_assistant" in enabled:
+        for post in facts.get("blog") or []:
+            post_id = post.get("id")
+            prev = old_items.get(post_id)
+            if not isinstance(prev, dict):
+                prev = None
+            blog_fixed = prev.get("blog_fixed") if prev else None
+            blog_acked = bool(prev.get("blog_acked")) if prev else False
+            acked_now = bool(prev and prev.get("acked_at") is not None)
+            if acked_now or (blog_acked and blog_fixed is not None):
+                if not ha_usable or blog_fixed is None or not core_rows:
+                    continue
+                results = []
+                for row, row_stale in core_rows:
+                    effective = None if row_stale else row.version
+                    relation, fixed = compare_below(effective, blog_fixed)
+                    results.append((relation, fixed, row, row_stale))
+                relation, fixed, row, row_stale = _pick_row(results)
+                version_usable = bool(
+                    not row_stale and row.version is not None
+                )
+                if relation == "not_affected":
+                    new_items[post_id] = _closed_entry(
+                        prev,
+                        {
+                            "blog_fixed": blog_fixed,
+                            "blog_acked": True,
+                            "installed_version": row.version,
+                            "version_usable": version_usable,
+                        },
+                    )
+                    continue
+                candidates.append(
+                    {
+                        "kind": "compared",
+                        "module": "home_assistant",
+                        "id": post_id,
+                        "product": "ha_core",
+                        "title": post.get("title"),
+                        "url": post.get("url"),
+                        "published_at": post.get("published_at"),
+                        "installed_version": row.version,
+                        "fixed_version": fixed,
+                        "fixed_source": "muse_read" if fixed else None,
+                        "relation": relation,
+                        "needs_reading": False,
+                        "severity": None,
+                        "known_exploited": None,
+                        "cves": [],
+                        "cve_count": 0,
+                        "version_usable": version_usable,
+                        "blog_fixed": blog_fixed,
+                        "blog_acked": True,
+                    }
+                )
+            else:
+                candidates.append(
+                    {
+                        "kind": "blog_reading",
+                        "module": "home_assistant",
+                        "id": post_id,
+                        "product": "ha_core",
+                        "title": post.get("title"),
+                        "url": post.get("url"),
+                        "published_at": post.get("published_at"),
+                        "installed_version": core_version,
+                        "fixed_version": None,
+                        "fixed_source": None,
+                        "relation": "unknown",
+                        "needs_reading": True,
+                        "severity": None,
+                        "known_exploited": None,
+                        "cves": [],
+                        "cve_count": 0,
+                        "version_usable": core_usable_version,
+                        "blog_fixed": blog_fixed,
+                        "blog_acked": blog_acked,
+                    }
+                )
+
+    # Home Assistant advisories, one item per advisory and product.
+    if ha_usable:
+        for advisory in facts.get("advisories") or []:
+            for product, ranges in (advisory.get("products") or {}).items():
+                rows = rows_by_product.get(product) or []
+                if not rows:
+                    continue
+                item_id = f"ha_advisory:{advisory.get('id')}:{product}"
+                results = []
+                for row, row_stale in rows:
+                    effective = None if row_stale else row.version
+                    relation, fixed = compare_ranges(effective, ranges)
+                    results.append((relation, fixed, row, row_stale))
+                relation, fixed, row, row_stale = _pick_row(results)
+                cve_id = advisory.get("cve")
+                if cve_id is None:
+                    known_exploited = None
+                    cve_list = []
+                elif kev_all is None:
+                    known_exploited = None
+                    cve_list = [cve_id]
+                else:
+                    known_exploited = cve_id in kev_all
+                    cve_list = [cve_id]
+                version_usable = bool(not row_stale and row.version is not None)
+                if relation == "not_affected":
+                    new_items[item_id] = _closed_entry(
+                        old_items.get(item_id),
+                        {
+                            "severity": advisory.get("severity"),
+                            "known_exploited": known_exploited,
+                            "installed_version": row.version,
+                            "version_usable": version_usable,
+                        },
+                    )
+                    continue
+                candidates.append(
+                    {
+                        "kind": "compared",
+                        "module": "home_assistant",
+                        "id": item_id,
+                        "product": product,
+                        "title": advisory.get("title"),
+                        "url": advisory.get("url"),
+                        "published_at": advisory.get("published_at"),
+                        "installed_version": row.version,
+                        "fixed_version": fixed,
+                        "fixed_source": "vendor" if fixed else None,
+                        "relation": relation,
+                        "needs_reading": False,
+                        "severity": advisory.get("severity"),
+                        "known_exploited": known_exploited,
+                        "cves": cve_list,
+                        "cve_count": len(cve_list),
+                        "version_usable": version_usable,
+                    }
+                )
+
+    # UniFi: one item per bulletin and product, from the row shown.
+    if usable.get("unifi_wifi", False):
+        for bulletin, bulletin_cves in bulletin_groups.items():
+            sorted_cves = sorted(
+                bulletin_cves, key=lambda cve: str(cve.get("id"))
+            )
+            title = sorted_cves[0].get("title") if sorted_cves else None
+            url = None
+            for cve in sorted_cves:
+                if cve.get("url") is not None:
+                    url = cve.get("url")
+                    break
+            published_values = [
+                cve.get("published_at")
+                for cve in bulletin_cves
+                if cve.get("published_at") is not None
+            ]
+            published = min(published_values) if published_values else None
+            for product in _UNIFI_PRODUCTS:
+                rows = rows_by_product.get(product) or []
+                if not rows:
+                    continue
+                item_id = f"unifi:{bulletin}:{product}"
+                row_results = []
+                for row, row_stale in rows:
+                    effective = None if row_stale else row.version
+                    per_cve = []
+                    for cve in bulletin_cves:
+                        entry_results = []
+                        for product_entry in cve.get("products") or []:
+                            if not isinstance(product_entry, dict):
+                                continue
+                            if cve_matches(product_entry.get("name"), row):
+                                entry_results.append(
+                                    compare_cve(
+                                        effective,
+                                        product_entry.get("versions"),
+                                    )
+                                )
+                        if not entry_results:
+                            continue
+                        if any(rel == "affected" for rel, _fix in entry_results):
+                            win = "affected"
+                        elif any(rel == "unknown" for rel, _fix in entry_results):
+                            win = "unknown"
+                        else:
+                            win = "not_affected"
+                        fixes = [
+                            (parse_version(fix), fix)
+                            for rel, fix in entry_results
+                            if rel == win and fix is not None
+                        ]
+                        best_fix = _highest_fix(fixes)
+                        per_cve.append(
+                            {
+                                "id": cve.get("id"),
+                                "relation": win,
+                                "fixed": best_fix[1] if best_fix else None,
+                                "severity": cve.get("severity"),
+                            }
+                        )
+                    if not per_cve:
+                        continue
+                    if any(pc["relation"] == "affected" for pc in per_cve):
+                        row_relation = "affected"
+                    elif any(pc["relation"] == "unknown" for pc in per_cve):
+                        row_relation = "unknown"
+                    else:
+                        row_relation = "not_affected"
+                    row_fixes = [
+                        (parse_version(pc["fixed"]), pc["fixed"])
+                        for pc in per_cve
+                        if pc["relation"] == row_relation
+                        and pc["fixed"] is not None
+                    ]
+                    best_row_fix = _highest_fix(row_fixes)
+                    row_results.append(
+                        {
+                            "row": row,
+                            "stale": row_stale,
+                            "relation": row_relation,
+                            "fixed": best_row_fix[1] if best_row_fix else None,
+                            "cves": [
+                                pc
+                                for pc in per_cve
+                                if pc["relation"] != "not_affected"
+                            ],
+                        }
+                    )
+                if not row_results:
+                    continue
+                best_index = None
+                best_key = None
+                for index, result in enumerate(row_results):
+                    key = (
+                        _RELATION_RANK[result["relation"]],
+                        _version_key(result["row"].version),
+                        index,
+                    )
+                    if best_key is None or key < best_key:
+                        best_key = key
+                        best_index = index
+                winning = row_results[best_index]
+                row = winning["row"]
+                version_usable = bool(
+                    not winning["stale"] and row.version is not None
+                )
+                if winning["relation"] == "not_affected":
+                    new_items[item_id] = _closed_entry(
+                        old_items.get(item_id),
+                        {
+                            "severity": _highest_severity(
+                                pc["severity"] for pc in winning["cves"]
+                            ),
+                            "known_exploited": None,
+                            "installed_version": row.version,
+                            "version_usable": version_usable,
+                        },
+                    )
+                    continue
+                shown_cves = winning["cves"]
+                cve_ids = sorted(
+                    pc["id"] for pc in shown_cves if isinstance(pc["id"], str)
+                )
+                if kev_all is None:
+                    known_exploited = None
+                else:
+                    known_exploited = any(
+                        cve_id in kev_all for cve_id in cve_ids
+                    )
+                candidates.append(
+                    {
+                        "kind": "compared",
+                        "module": "unifi_wifi",
+                        "id": item_id,
+                        "product": product,
+                        "title": title,
+                        "url": url,
+                        "published_at": published,
+                        "installed_version": row.version,
+                        "fixed_version": winning["fixed"],
+                        "fixed_source": "vendor" if winning["fixed"] else None,
+                        "relation": winning["relation"],
+                        "needs_reading": False,
+                        "severity": _highest_severity(
+                            pc["severity"] for pc in shown_cves
+                        ),
+                        "known_exploited": known_exploited,
+                        "cves": cve_ids[:50],
+                        "cve_count": len(cve_ids),
+                        "version_usable": version_usable,
+                    }
+                )
+
+    items = []
+    for candidate in candidates:
+        item, entry = _place_candidate(
+            candidate, old_items.get(candidate["id"]), now, hold
+        )
+        items.append(item)
+        new_items[candidate["id"]] = entry
+
+    # Preserve remembered items that could not be compared this run:
+    # their module is off, has no usable save, or has no row for the
+    # product. Items whose facts have gone are dropped.
+    for item_id, entry in old_items.items():
+        if item_id in new_items:
+            continue
+        if item_id in potential_blog_ids:
+            new_items[item_id] = entry
+        elif item_id in potential_advisory_ids:
+            product = str(item_id).rsplit(":", 1)[-1]
+            if (
+                "home_assistant" not in enabled
+                or not ha_usable
+                or product not in rows_by_product
+            ):
+                new_items[item_id] = entry
+        elif isinstance(item_id, str) and item_id.startswith("unifi:"):
+            parts = item_id.split(":", 2)
+            bulletin = parts[1] if len(parts) == 3 else None
+            product = parts[2] if len(parts) == 3 else None
+            if bulletin in bulletin_groups and (
+                "unifi_wifi" not in enabled
+                or not usable.get("unifi_wifi", False)
+                or product not in rows_by_product
+            ):
+                new_items[item_id] = entry
+
+    # Problems (spec section 5.5).
+    current_problems = {}
+
+    def add_problem(code, subject):
+        problem_id = f"problem:{code}:{subject}"
+        if problem_id in current_problems:
+            return
+        since = None
+        old = old_problems.get(problem_id)
+        if isinstance(old, dict) and isinstance(old.get("since"), str):
+            since = old["since"]
+        current_problems[problem_id] = {
+            "id": problem_id,
+            "code": code,
+            "subject": subject,
+            "since": since if since is not None else _fmt(now),
+        }
+
+    for source in facts.get("failing") or []:
+        add_problem("source_failing", source)
+    for module_id in ("home_assistant", "unifi_wifi"):
+        record = first_record.get(module_id)
+        if record is None:
+            continue
+        problem = getattr(record, "problem", None)
+        if problem == "missing":
+            add_problem("versions_missing", module_id)
+        elif problem == "unreadable":
+            add_problem("versions_unreadable", module_id)
+        elif problem is None and stale.get(module_id, False):
+            add_problem("versions_stale", module_id)
+    unifi_inventories = inventories.get("unifi_wifi") or []
+    if unifi_inventories and unifi_inventories[0].console_known is False:
+        add_problem("model_unknown", "unifi_wifi")
+    if backlog:
+        add_problem("cve_backlog", "cve")
+
+    problems_out = [current_problems[key] for key in sorted(current_problems)]
+    new_problem_ids = sorted(
+        pid for pid in current_problems if pid not in old_problems
+    )
+    problems_memory = {
+        pid: {"since": problem["since"]}
+        for pid, problem in current_problems.items()
+    }
+
+    # Unmatched: device models first, then unknown CVE product names.
+    unmatched = []
+    seen_unmatched = set()
+    for name in device_unmatched:
+        if name not in seen_unmatched and len(unmatched) < 50:
+            seen_unmatched.add(name)
+            unmatched.append(name)
+    for cve in cves_fact.values():
+        if len(unmatched) >= 50:
+            break
+        if not isinstance(cve, dict) or cve.get("rejected"):
+            continue
+        for product_entry in cve.get("products") or []:
+            if len(unmatched) >= 50:
+                break
+            if not isinstance(product_entry, dict):
+                continue
+            name = product_entry.get("name")
+            if (
+                isinstance(name, str)
+                and name not in seen_unmatched
+                and cve_name_status(name) == "unknown"
+            ):
+                seen_unmatched.add(name)
+                unmatched.append(name)
+
+    not_watched = {"apple", "esphome", "ha_phone_apps", "zwave_js"}
+    if "unifi_wifi" in enabled:
+        not_watched.update(
+            {
+                "unifi_access",
+                "unifi_connect",
+                "unifi_other_devices",
+                "unifi_protect",
+                "unifi_talk",
+            }
+        )
+    if "home_assistant" not in enabled:
+        not_watched.add("home_assistant")
+    if "unifi_wifi" not in enabled:
+        not_watched.add("unifi")
+
+    items.sort(key=lambda item: item["id"])
+    items.sort(key=lambda item: item["published_at"] or "", reverse=True)
+    items.sort(
+        key=lambda item: 0 if item["status"] in ("new", "reminder") else 1
+    )
+    wake = [
+        item["id"]
+        for item in items
+        if item["status"] in ("new", "reminder")
+    ]
+    wake.extend(new_problem_ids)
+
+    new_memory = {"items": new_items, "problems": problems_memory}
+    return Evaluation(
+        wake=wake,
+        items=items,
+        problems=problems_out,
+        installed=installed_out,
+        not_watched=sorted(not_watched),
+        unmatched=unmatched,
+        memory=new_memory,
+    )
+
+
+def acknowledge(memory, item_id, outcome, fixed_version, now):
+    """Record that Muse dealt with an item, or return None if untracked.
+
+    Raises ValueError for a bad outcome, for a fixed version sent for
+    anything but a blog post, or for a fixed version that is not a
+    plain version. Never modifies ``memory``.
+    """
+    if outcome not in ("told_owner", "no_action"):
+        raise ValueError("outcome must be told_owner or no_action")
+    is_blog = isinstance(item_id, str) and item_id.startswith("ha_blog:")
+    if fixed_version is not None:
+        if not is_blog:
+            raise ValueError("fixed_version is only accepted for blog posts")
+        if parse_version(fixed_version) is None:
+            raise ValueError("fixed_version must be a plain version")
+
+    items, problems = _memory_parts(memory)
+    entry = items.get(item_id)
+    if not isinstance(entry, dict):
+        return None
+    if entry.get("closed"):
+        return None
+    if entry.get("relation") not in ("affected", "unknown"):
+        return None
+
+    if is_blog:
+        effective_fixed = fixed_version
+        if effective_fixed is None:
+            effective_fixed = entry.get("blog_fixed")
+        if effective_fixed is not None:
+            if not entry.get("last_version_usable") or (
+                entry.get("last_installed_version") is None
+            ):
+                relation = "unknown"
+            else:
+                relation = compare_below(
+                    entry.get("last_installed_version"), effective_fixed
+                )[0]
+            needs_reading = False
+        else:
+            relation = "unknown"
+            needs_reading = bool(entry.get("last_needs_reading"))
+        snapshot_fixed = effective_fixed
+    else:
+        effective_fixed = None
+        relation = entry.get("relation")
+        needs_reading = bool(entry.get("last_needs_reading"))
+        snapshot_fixed = entry.get("last_fixed")
+
+    acked_at = _fmt(now)
+    entry["acked_at"] = acked_at
+    entry["ack_facts"] = {
+        "relation": relation,
+        "fixed_version": snapshot_fixed,
+        "severity": entry.get("last_severity"),
+        "known_exploited": entry.get("last_known_exploited"),
+        "needs_reading": needs_reading,
+    }
+    if is_blog:
+        entry["blog_acked"] = True
+        if fixed_version is not None:
+            entry["blog_fixed"] = fixed_version
+
+    new_memory = {"items": items, "problems": problems}
+    record = {
+        "id": item_id,
+        "outcome": outcome,
+        "relation": relation,
+        "acked_at": acked_at,
+    }
+    return (new_memory, record)
