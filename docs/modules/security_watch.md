@@ -185,7 +185,20 @@ For each flaw and installed version, use the first line that fits:
 Readable ranges are `<`, `<=`, `≤`, `>`, `>=` or `=` before a plain version,
 several of those separated by commas, a bare version (exact match), and
 `A to B` (inclusive). In a CVE record, `version` is the start and `lessThan` or
-`lessThanOrEqual` the end.
+`lessThanOrEqual` the end. A start of `0` means every version below the end: 495
+of the 507 UniFi ranges read on 2026-12-29 start that way. An entry without an
+end is read as a range on its own. Only entries with the status `affected` count.
+
+A fixed version can also be written `>= X`, or `X and newer`, `X and later`,
+`X or newer` or `X or later`. Each means `X`. In a CVE record, `lessThan` is the
+fixed version and `lessThanOrEqual` names none.
+
+When one flaw gives several ranges for a product, compare each with its own fix.
+The result is `affected` if any is, otherwise `unknown` if any is. Show the
+lowest fix above the installed version among the ranges with that result.
+
+A blog post has no range. Once Muse sends its fixed version, every version below
+that is `affected`.
 
 **Same start and end.** Ubiquiti's older records often put one version in both
 `version` and `lessThan`. It is the first fixed version: CVE-2025-24292 says
@@ -203,7 +216,8 @@ is, otherwise `unknown` if any is. It shows the lowest version with that result.
 
 ### 5.2 Products
 
-Lowercase each name and keep only letters and digits before comparing.
+Lowercase each name, write `+` as `plus`, and keep only letters and digits
+before comparing. Without the `+` rule, `UAP-Outdoor+` would match `UAP-Outdoor`.
 
 | Product | Installed row | Advisory or CVE name |
 | --- | --- | --- |
@@ -211,32 +225,37 @@ Lowercase each name and keep only letters and digits before comparing.
 | `ha_supervisor` | `Home Assistant Supervisor` | the same name |
 | `ha_os` | `Home Assistant Operating System` | the same name |
 | `unifi_network` | `UniFi Network` | `UniFi Network Application`, `UniFi Network Server` |
-| `unifi_os` | `UniFi OS` and its model | the model's code or family |
-| `unifi_gateway` | `UniFi device` with a gateway model | the model's code or family |
-| `unifi_ap` | `UniFi device` with an access point model | the model's code, or `UniFi Access Points` |
-| `unifi_switch` | `UniFi device` with a switch model | the model's code, or `UniFi Switches` |
+| `unifi_os` | `UniFi OS` and its model | the model's name or family |
+| `unifi_gateway` | `UniFi device` with a gateway or console model | the model's name or family |
+| `unifi_ap` | `UniFi device` with an access point model | the model's name, or `UniFi Access Points` |
+| `unifi_switch` | `UniFi device` with a switch model | the model's name, or `UniFi Switches` |
+
+A console shows up twice in `unifi_wifi.versions`. Skip a `UniFi device` row
+whose model is the same as the `UniFi OS` row's, so one flaw doesn't alert twice.
 
 **UniFi model families.** These were outside the original design. CVE
 records name a model (`UDM-Pro`) or a family (`Dream Machines`). The
-controller reports a code (`UDMPRO`). The module carries a fixed table built from Ubiquiti's public
-device list. `UDMPRO` also matches `UDM-Pro` directly.
+controller reports a code (`UDMPRO`). The module carries a fixed table built from
+[Ubiquiti's public device list](https://static.ui.com/fingerprint/ui/public.json),
+read on 2026-12-29. Each model has the names a CVE record can use and the codes a
+controller can report. The two are never compared with each other: the name
+`U7-LR` and the code `U7LR` are different access points.
 
 | Family in CVE records | Codes |
 | --- | --- |
 | Dream Machines | `UDM`, `UDMPRO`, `UDMP`, `UDMPROMAX`, `UDMPROSE`, `UDMSE`, `UDMBEAST`, `UDMEA4C` |
-| Dream Routers | `UDR`, `UDR7`, `UDR5G`, `UDR5GMAX` |
+| Dream Routers | `UDR`, `UDR7`, `UDMA67A`, `UDR5G`, `UDR5GMAX`, `UDMA6B9` |
 | Dream Wall | `UDW` |
-| Cloud Gateways | `UCGULTRA`, `UDRULT`, `UCGMAX`, `UCGFIBER`, `UCGF`, `UCGINDUSTRIAL`, `UCGA6AD` |
+| Cloud Gateways | `UCGULTRA`, `UDRULT`, `UCGMAX`, `UCGFIBER`, `UCGF`, `UDMA6A8`, `UCGINDUSTRIAL`, `UCGA6AD`, `UDMA6AD` |
 | Express | `UX`, `UEX` |
-| Express 7 | `UX7`, `UXMAX` |
+| Express 7 | `UX7`, `UXMAX`, `UDMA69B` |
 | Enterprise Firewalls, Enterprise Fortress Gateway | `EFG`, `UDMENT` |
-| Enterprise Firewall Core | `EFGCORE`, `EFCORE` |
+| Enterprise Firewall Core | `EFGCORE`, `EFCORE`, `UDMEA4B` |
 | UniFi Gateways | `UXG`, `UXGLITE`, `UXGB`, `UXGMAX`, `UXGPRO`, `UXGENT`, `UXGENTERPRISE`, `UXGFIBER`, `UXGA6AA` |
 | UniFi OS Server | `UOSSERVER` |
 
-Codes in one row are the same product line, so each also matches a CVE name for
-the same model (`UDRULT` is `UCG-Ultra`). The code keeps that link for
-each model. If a console model is absent from the table, report
+Several codes can mean one model (`UDRULT` is `UCG-Ultra`). The table keeps that
+link for each model. If a console model is absent from the table, report
 `model_unknown` so a new model can't silently go unwatched. Add Cloud
 Keys, NVR and NAS models if a real reading shows how the controller
 reports them.
