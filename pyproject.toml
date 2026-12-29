@@ -34,6 +34,7 @@ packages = [
   "housesitter.core",
   "housesitter.modules",
   "housesitter.modules.home_assistant",
+  "housesitter.modules.security_watch",
   "housesitter.modules.unifi_wifi",
   "housesitter.web",
 ]
@@ -45,6 +46,7 @@ packages = [
 "housesitter.core" = ["SKILL.md"]
 "housesitter.web" = ["status.css"]
 "housesitter.modules.home_assistant" = ["SKILL.md"]
+"housesitter.modules.security_watch" = ["SKILL.md"]
 "housesitter.modules.unifi_wifi" = ["SKILL.md"]
 
 [tool.pytest.ini_options]
