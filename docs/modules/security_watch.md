@@ -79,7 +79,8 @@ the stored facts.
   by publication date, in windows of at most 120 days. Later runs ask for
   records modified since the last success, minus 2 days. After 100 days without a
   success, the first run's search is used again. If one window fails, the whole
-  search has failed. Keep a result only if
+  search has failed, and so does a window with more than 2,000 results, because
+  the rest would be missed. Keep a result only if
   a reference URL's host is `ui.com` or ends in `.ui.com`.
 - **KEV** adds a fact to a CVE. On its own it creates an item only for vendor
   `Ubiquiti`, by reading that CVE record.
