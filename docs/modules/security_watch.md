@@ -66,12 +66,27 @@ address and which products are asked about.
 Skip a source until it is due. A 304 means nothing changed, so use
 the stored facts.
 
+- **Due.** 25 minutes after the last attempt, or 20 hours after the last success
+  for `nvd`, which also waits 25 minutes after a failed attempt. A recorded time
+  in the future counts as due.
+- **Time.** Each request gets 15 seconds. No request starts with less than 20
+  seconds left. A feed not reached in time counts as failed with `timeout`.
+  CVE records not reached stay waiting.
+- **Failure.** Anything but a readable 200, or a 304 to a conditional request, is
+  a failed read. The stored facts stay. Failures are counted for each source.
+
 - **NVD search.** `keywordSearch=UniFi`. The first run covers the last 365 days
   by publication date, in windows of at most 120 days. Later runs ask for
-  records modified since the last success, minus 2 days. Keep a result only if
+  records modified since the last success, minus 2 days. After 100 days without a
+  success, the first run's search is used again. If one window fails, the whole
+  search has failed. Keep a result only if
   a reference URL's host is `ui.com` or ends in `.ui.com`.
 - **KEV** adds a fact to a CVE. On its own it creates an item only for vendor
   `Ubiquiti`, by reading that CVE record.
+- **CVE records** wait in a list until read. Those with the fewest failures go
+  first. Three failed requests in a row end the reading for that run. `cve` is
+  `not_due` when nothing waits, `failed` when every attempt failed and `read`
+  otherwise. A record that can't be read counts as a failure for that record.
 - **XML.** Refuse a feed containing `<!DOCTYPE` or `<!ENTITY` before parsing.
 - **A record that can't be read** is skipped and counted. A feed with the wrong
   overall shape counts as a failed read, and the stored facts stay.
@@ -102,19 +117,23 @@ state file, or if it can't save.
 ### 4.1 `check` and `get`
 
 `housesitter.security_watch.check/1` and `housesitter.security_watch.get/1`.
-U marks untrusted text.
+U marks untrusted text. The last four rows of this table belong to `ack`.
+
+`data`
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `data.wake[]` | string | Ids of items and problems Muse should look at now. **Empty means stay asleep.** |
-| `data.items[]` | object | Every tracked flaw that affects the home, might affect it, or needs reading. Items in `wake` come first, then newest first. |
-| `data.problems[]` | object | What is wrong with the watch itself. |
-| `data.sources[]` | object | One row for each source. |
-| `data.installed[]` | object | The versions used for the comparison. |
-| `data.not_watched[]` | string | Constant names, sorted: `apple`, `esphome`, `ha_phone_apps` and `zwave_js` always; `unifi_access`, `unifi_connect`, `unifi_other_devices`, `unifi_protect` and `unifi_talk` with `unifi_wifi` on. `home_assistant` or `unifi` if that module is off. |
-
-`data.unmatched[]` holds product names and device models from §5.2
-that the module can't place. It holds at most 50 strings (U, 64 characters).
+| `wake` | string | Ids of items and problems Muse should look at now. **Empty means stay asleep.** |
+| `items` | object | Every tracked flaw that affects the home, might affect it, or needs reading. Items in `wake` come first, then newest first. |
+| `problems` | object | What is wrong with the watch itself. |
+| `sources` | object | One row for each source. |
+| `installed` | object | The versions used for the comparison. |
+| `not_watched` | string | Constant names, sorted: `apple`, `esphome`, `ha_phone_apps` and `zwave_js` always; `unifi_access`, `unifi_connect`, `unifi_other_devices`, `unifi_protect` and `unifi_talk` with `unifi_wifi` on. `home_assistant` or `unifi` if that module is off. |
+| `unmatched` | string, U | Product names and device models from §5.2 that the module can't place. At most 50, each up to 64 characters. |
+| `id` | string | The item `ack` recorded. |
+| `outcome` | string | `told_owner` or `no_action`, as sent. |
+| `relation` | string | `affected`, `unknown` or `not_affected`. |
+| `acked_at` | string | UTC. |
 
 `data.items[]`
 
@@ -156,16 +175,25 @@ that the module can't place. It holds at most 50 strings (U, 64 characters).
 | `failures_in_a_row` | integer | 0 after a success. |
 | `records_skipped` | integer | Unreadable records in the last full read. |
 
-`data.installed[]` has `product`, `model` (string?), `version` (string?) and
-`read_at` (UTC). `source` is empty. No field is an identifier.
+`data.installed[]`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `product` | string | A product id, as in `data.items[]`. |
+| `model` | string?, U | Model code the controller reports, 64 characters. |
+| `version` | string?, U | Installed version, 64 characters. |
+| `read_at` | string | When it was read, UTC. |
+
+`source` is empty. No field is an identifier.
 
 `items` is the only paged list, through `get`. `get` checks the whole save first
 and gives `not_found` for a damaged one.
 
 ### 4.2 `ack`
 
-`data.id`, `data.outcome`, `data.relation` and `data.acked_at`. `relation` can
-be `not_affected` here, when the version Muse sent is already installed.
+`housesitter.security_watch.ack/1` returns the `id`, `outcome`, `relation` and
+`acked_at` rows of the `data` table. `relation` can be `not_affected` here, when
+the version Muse sent is already installed.
 
 ## 5. Rules
 
@@ -347,10 +375,11 @@ headers for each source. It holds the facts for each advisory, matched
 post, CVE record and known-exploited id. For each item it records when
 the item woke Muse, when and how Muse acknowledged it, and the facts
 at that time. The file contains no version history or house identifiers.
-UniFi records leave after 400 days unless they are in KEV.
+UniFi records and blog posts leave after 400 days. A UniFi record in KEV stays.
 
 `check` reads the state, contacts the feeds without a lock, then merges its
-results under the lock. An `ack` that arrives meanwhile is kept.
+results under the lock. An `ack` that arrives meanwhile is kept. Comparing and
+deciding what wakes Muse happens under the lock too, on the memory as it is then.
 
 ## 7. Config
 
