@@ -1185,7 +1185,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   evidence. Judging by impression alone. Dropping cross-family review
   after graduation.
 - **Status.** Updated 2026-12-28: Jon approved stage 2 on 2026-12-22.
-  Stage 2, 2 of 5 (see the scorecard).
+  Stage 2, 0 of 5 after a miss on 2026-12-28 (see the scorecard).
 
 **Scorecard**
 
@@ -1201,6 +1201,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 | 2026-12-22 | `get` for saved history | 2 | 54 of 54 | 11 of 12 (missed a version accepting any ID starting with "history" because the tests tried look-alike prefixes only with no file behind them. The brief's wording "another kind name" was open to Ember's reading. Jon may revisit.) | 0 blockers, 0 should-fix, 1 nit accepted (the missing-result message said "snapshot" for history IDs, fixed by Claude) / none dismissed | 0 | Yes | **Miss** (stage 2: 0 of 5) |
 | 2026-12-28 | Drop repeated UniFi band fields, schema `/2` (D55) | 2 | 102 of 102 on first hand-in | 12 of 12 | 0 blockers, 0 should-fix, 4 nits accepted (a wrong number in a test comment, a misleading comment, an assertion that could not fail alone, and a needless condition, all fixed by Claude) / none dismissed | 0 | Yes, only the files asked for | **Pass** (stage 2: 1 of 5) |
 | 2026-12-28 | Doctor account access line (`check`, spec §5, §8) | 2 | 24 of 24 on first hand-in | 8 of 8 | 0 blockers, 0 should-fix, 1 nit accepted (a duplicated test, merged by Claude) / none dismissed | 0 | Yes, only the two files asked for | **Pass** (stage 2: 2 of 5). A one-line change, much smaller than the earlier stage 2 tasks. |
+| 2026-12-28 | UniFi `versions` command and `get` for its saves (UniFi spec §4, §8) | 2 | 255 of 255 on first hand-in | 18 of 19 (missed a version that gives the wrong offset after the second page, because the test list filled only two pages) | 0 blockers, 1 should-fix accepted (repetitive tests, trimmed by Claude), 3 nits: 2 accepted (a stale docstring and a message naming the wrong kind of save, fixed by Claude) / 1 dismissed (slow matching on very long names stays far inside the time limit) | 0 | Yes. It reported conflicts in files it could not change instead of working around them. | **Miss** (stage 2: 0 of 5) |
 
 ### D48. Keep text evidence in required CI (2026-12-21, Jon)
 - **Decision.** Keep the fixture-house CLI scenarios and text diffs in the
