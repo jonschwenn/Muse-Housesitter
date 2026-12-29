@@ -109,7 +109,8 @@ default retention holds about ten days.
 
 `ack` fails with `not_found` for an id that isn't tracked. `fixed_version` is
 accepted only for a blog post, because only posts have no structured version.
-It must be a plain version (§5.1). Other values fail with `bad_params`.
+It must be a plain version (§5.1). Other values fail with `bad_params`, even for
+an id that isn't tracked. A second `ack` for the same item replaces the first.
 
 `check` fails only for a damaged or locked state file, or if it can't save. A
 failed source doesn't fail it. The result has a warning instead: `A security

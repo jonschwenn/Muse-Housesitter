@@ -428,8 +428,6 @@ class SecurityWatch(sdk.Module):
                 "saved": doc.get("saved"),
                 "memory": copy.deepcopy(new_memory),
             }
-            if first_run:
-                raise sdk.CommandError("not_found", _NOT_TRACKED)
             doc.clear()
             doc.update(new_doc)
         return sdk.Result(data=record, source={})

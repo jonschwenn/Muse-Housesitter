@@ -1759,3 +1759,26 @@ def test_ack_of_an_untracked_item_says_so(tmp_path):
         {"id": "ha_advisory:GHSA-zzzz-zzzz-zzzz:ha_core", "outcome": "no_action"})
     assert_error(outcome, "not_found")
     assert outcome.envelope["error"]["message"] == "That item isn't tracked."
+
+
+def test_ack_bad_params_come_before_not_tracked(tmp_path):
+    home, _outcome, _info = run_typical_check(tmp_path)
+    params = {"id": "unifi:nothing-here:unifi_os", "outcome": "told_owner"}
+    outcome, _info = run(home, "housesitter.security_watch.ack", params)
+    assert_error(outcome, "not_found")
+    outcome, _info = run(
+        home, "housesitter.security_watch.ack", {**params, "fixed_version": "10.6.0"})
+    assert_error(outcome, "bad_params")
+
+
+def test_second_ack_replaces_the_first(tmp_path):
+    home, _outcome, _info = run_typical_check(tmp_path)
+    later = T0 + timedelta(minutes=5)
+    for outcome, when in (("told_owner", T0), ("no_action", later)):
+        got, _info = run(
+            home, "housesitter.security_watch.ack",
+            {"id": HA_ADVISORY_ID, "outcome": outcome}, now=when)
+        assert data_of(got)["outcome"] == outcome
+        assert data_of(got)["acked_at"] == fmt(when)
+    memory = state_doc(home)["memory"]["items"][HA_ADVISORY_ID]
+    assert memory["acked_at"] == fmt(later)
