@@ -4,10 +4,16 @@ Status: the public module API, registry, config loader, Context, runner,
 store, drop-ins, CLI, and conformance suite are implemented. The
 `housesitter conformance` CLI command is **Planned**.
 
-A module is one source of data. It is a Python package that exposes one
+A module gathers one kind of data. It is a Python package that exposes one
 `Module` subclass. It declares its config, secrets, HTTP allow-list,
 commands, and output fields. The core is responsible for CLI, SDK
 drop-ins, envelopes, size budget, identifier policy, storage, and errors.
+
+The built-in modules cover [UniFi WiFi](modules/unifi_wifi.md),
+[Home Assistant](modules/home_assistant.md), and
+[Security Watch](modules/security_watch.md). Security Watch uses named
+HTTPS hosts for public feeds and reads saved versions through
+`ctx.installed()`.
 
 ## 1. Lifecycle of a new module
 

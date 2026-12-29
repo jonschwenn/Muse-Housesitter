@@ -1,6 +1,6 @@
 # How Housesitter works
 
-Housesitter reads your connected systems on request. Muse explains the readings, and you make any changes yourself.
+Housesitter reads your connected systems and public security feeds on request. Muse explains the readings, and you make any changes yourself.
 
 ## The parts
 
@@ -9,16 +9,18 @@ flowchart TD
     subgraph pi["Raspberry Pi"]
         gadget["Muse gadget SDK"] <-->|"runs command and returns reply"| cli["Housesitter command line"]
         cli <-->|"passes the request and result"| runner["Runner: checks, cleans and sizes"]
-        runner <-->|"calls module and receives readings"| modules["Modules: unifi_wifi or home_assistant"]
+        runner <-->|"calls module and receives readings"| modules["Modules: UniFi WiFi, Home Assistant, Security Watch"]
         modules <-->|"requests reads and gets data"| connection["Restricted connection"]
-        credentials["Private credential files"] -->|"supplies password or token"| modules
+        credentials["Private credential files"] -->|"supplies house-system password or token"| modules
         runner -->|"saves readings and records attempts"| saved["Saved results and run history"]
+        saved -->|"supplies saved versions for Security Watch"| modules
         saved -->|"supplies local data"| status["Read-only status page"]
     end
     muse["Muse (cloud)"] <-->|"requests readings and receives results"| gadget
     owner["You"] -->|"can run a command directly"| cli
     connection <-->|"signs in, reads and signs out"| unifi["UniFi Network console or server"]
     connection <-->|"reads with a token"| ha["Home Assistant"]
+    connection <-->|"reads over HTTPS without credentials"| feeds["Public security feeds"]
     connection -.->|"could support later"| future["Future systems"]
     status -->|"shows readings, recent runs and settings"| browser["Your browser"]
     style future stroke-dasharray: 5 5
@@ -32,18 +34,18 @@ Each module can make only its listed requests. See the [Home Assistant setup](IN
 | --- | --- | --- |
 | 1. Ask | A command name and any inputs, such as a note or history window. | Housesitter finds the command and checks that its module is enabled. |
 | 2. Check | The collection attempt and the command inputs. | Housesitter records the start before checking the inputs. Invalid requests fail before a read. |
-| 3. Connect | The system address and the password or token from a private file on the Pi. | The connection permits only the listed requests for that system. |
-| 4. Read | UniFi radio and client readings, Home Assistant current or recorded states, or installed versions from either system. | The module checks that the response has the expected shape. |
-| 5. Select | The readings and context listed below. | The module extracts the fields it needs from the response. |
+| 3. Connect | A house system address and its credentials from a private file on the Pi, or a public feed address for Security Watch. | The connection permits only the listed requests for that system. |
+| 4. Read | UniFi radio and client readings, Home Assistant current or recorded states, installed versions from either system, or public advisories and the latest saved versions for Security Watch. | The module checks that the response has the expected shape. |
+| 5. Select | The readings and context listed below. | The module extracts the fields it needs. Security Watch compares saved versions with published flaws. |
 | 6. Clean and size | The reply to Muse. | The runner cleans and caps outside text, applies identifier settings and checks that the reply fits. Large replies can be shortened or split into pages. |
 | 7. Save | The full cleaned result, including identifiers. | The runner saves after the answer passes its checks. Later pages can read the saved copy locally. |
 | 8. Record and reply | The outcome of the run and the command reply. | Housesitter records the outcome just before returning the reply. A run interrupted before then may have only a start record. |
 
 ## Fields Muse can receive
 
-The module specs are authoritative about field rules, sources and paging. [UniFi spec](modules/unifi_wifi.md#4-output-schema) · [Home Assistant spec](modules/home_assistant.md#4-output-schema)
+The module specs are authoritative about field rules, sources and paging. [UniFi spec](modules/unifi_wifi.md#4-output-schema) · [Home Assistant spec](modules/home_assistant.md#4-output-schema) · [Security Watch spec](modules/security_watch.md#4-output-schema)
 
-Paths with `[]` refer to each item in a list. **ID** fields are left out of replies when `identifiers` is set to `"none"`. **Outside text** comes from the connected system and is cleaned and length-limited. Names still appear when IDs are omitted.
+Paths with `[]` refer to each item in a list. **ID** fields are left out of replies when `identifiers` is set to `"none"`. **Outside text** comes from a connected system or public feed and is cleaned and length-limited. Names still appear when IDs are omitted.
 
 ### UniFi WiFi
 
@@ -226,11 +228,28 @@ same `source` fields as a snapshot.
 | `data.summary` | Count for the whole versions result. | — |
 | `data.summary.update_entities_not_listed` | Update entities with no usable title or installed version. | entities |
 
+### Security Watch
+
+`housesitter.security_watch.check` reads due feeds and saves the comparison.
+`get` reads a saved check locally. `ack` records how Muse handled an item
+in the watch's own state file.
+
+| Field | Meaning | Unit |
+| --- | --- | --- |
+| `data.installed[]` | Versions used and when they were read. Version and model are **outside text**. | — |
+| `data.items[]` | Flaws that may apply or need review, with version comparisons and source links. Titles and links are **outside text**. | — |
+| `data.wake[]` | IDs Muse should look at now. | — |
+| `data.sources[]` | Feed results and when each last succeeded. | — |
+| `data.problems[]` | Problems with the watch, such as stale versions or a failing feed. | — |
+| `data.not_watched[]` | Named gaps in coverage. | — |
+
 ## What it cannot see
 
 UniFi snapshots give point-in-time readings of its access points and WiFi devices. They cannot see wired clients, actual transfer speeds, how the device hears the access point, or neighbouring network names or counts. The versions command checks wired clients for Apple signs too. It gives no Apple version or update availability.
 
 Home Assistant history covers states it recorded and still retains. It cannot show how often a sensor repeated a reading. Housesitter cannot see Home Assistant's device or room records. Home Assistant versions reports installed versions and Apple signs. It gives no Apple version or update availability.
+
+Security Watch covers selected published flaws for Home Assistant and UniFi. It misses unpublished flaws, unsafe settings and products outside its coverage. A quiet check cannot establish that your home is secure.
 
 ## What it saves on the Pi
 

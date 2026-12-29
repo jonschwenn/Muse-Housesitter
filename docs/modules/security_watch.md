@@ -1,6 +1,7 @@
 # Module spec: `security_watch` checks for known flaws
 
-Jon approved this spec on 2026-12-29. The whole module is **Planned**.
+Jon approved this spec on 2026-12-29. The module is built. A live run of the
+installed module on a Pi is still pending.
 It is step 4 of the [security watch design](../proposals/security-watch.md).
 It builds on the implemented [core changes](../proposals/security-watch-core.md).
 Anonymous requests verified the feed facts on 2026-12-29.
@@ -425,9 +426,6 @@ watched follow from which modules are enabled.
 - Report `data.summary.update_entities_not_listed` from the latest
   `home_assistant.versions` result as a gap in version coverage.
 
-When the module ships, update the core guide and any docs that describe
-the watch as absent.
-
 ## 9. Tests
 
 - **Fixtures:** invented feeds with invented CVE ids, plus the odd shapes seen
@@ -479,4 +477,4 @@ Jon approved the first three on 2026-12-29.
 
 - Start with Protect, Access, Talk and Connect listed as not watched. Reading
   their versions needs a new UniFi endpoint and its own check.
-- Core changes first as one PR, then this module as the next.
+- Ship the module with the guide fixes in the open PR ([D62](../DECISIONS.md#d62-ship-security-watch-with-the-guide-fixes-2026-12-29-jon)).

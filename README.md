@@ -52,27 +52,25 @@ reading and tell you when it happened.
 **“Which sensors are unavailable?”** Muse can check which sensors Home
 Assistant currently lists as unavailable and when their states last changed.
 
-## Security alerts (planned)
+## Security alerts
 
 <img align="right" src="docs/images/detective.png" width="128" alt="Housesitter mascot with a magnifying glass">
 
-**“Does that critical update affect me?”** Housesitter can already read
-installed versions for [UniFi](docs/modules/unifi_wifi.md#8-versions-command)
-and [Home Assistant](docs/modules/home_assistant.md#9-versions-command).
-With [Security Watch](docs/proposals/security-watch.md), Housesitter would
-suggest a schedule for Muse to set up with your approval. Muse would then
-ask Housesitter to compare your UniFi and Home Assistant versions with
-public security advisories.
+**“Does that critical update affect me?”** [Security Watch](docs/INSTALL.md#turn-on-security-watch-optional)
+compares your saved UniFi and Home Assistant versions with public security
+advisories. It’s off by default. Muse can set up a schedule with your approval.
 
 A **CVE ID** identifies a published vulnerability. When available, a [CVSS score](https://www.first.org/cvss/v4.0/specification-document)
 rates its severity from 0 to 10. **High** means 7.0–8.9 and **Critical**
-means 9.0–10.0. Muse would also consider whether attackers are already
+means 9.0–10.0. Muse also considers whether attackers are already
 exploiting the flaw and whether your version has the fix.
 
-If you need to act, Muse would tell you what’s affected, how soon to
-update and which version contains the fix, if available. You’d get
-a link to the advisory, too. Lower-severity fixes could wait for your next
-routine update. Already patched? No alert. You’d install updates yourself.
+If you need to act, Muse tells you what’s affected, how soon to
+update and which version contains the fix, if available. You get
+a link to the advisory, too. Lower-severity fixes can wait for your next
+routine update. Already patched? No alert. You install updates yourself.
+The watch covers selected published flaws, so a quiet check can’t tell you
+your home is secure.
 
 ## What gets shared
 
@@ -96,6 +94,7 @@ or [look up a field and its units](docs/HOW-IT-WORKS.md#fields-muse-can-receive)
 | --- | --- | --- | --- |
 | **UniFi WiFi** | [Commands](docs/modules/unifi_wifi.md#3-commands) · [Versions](docs/modules/unifi_wifi.md#8-versions-command) | [Output schema](docs/modules/unifi_wifi.md#4-output-schema) | [API endpoints](docs/modules/unifi_wifi.md#2-upstream) |
 | **Home Assistant** | [Commands](docs/modules/home_assistant.md#3-commands) · [Versions](docs/modules/home_assistant.md#9-versions-command) | [Output schema](docs/modules/home_assistant.md#4-output-schema) | [API endpoints](docs/modules/home_assistant.md#2-upstream) |
+| **Security Watch** | [Commands](docs/modules/security_watch.md#3-commands) | [Output schema](docs/modules/security_watch.md#4-output-schema) | [Public feeds](docs/modules/security_watch.md#2-upstream) |
 
 **For contributors** · [Architecture](docs/ARCHITECTURE.md) · [Writing a module](docs/MODULES.md)
 

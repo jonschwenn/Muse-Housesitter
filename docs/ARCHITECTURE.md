@@ -2,9 +2,13 @@
 
 Status: the core API, registry, config, Context, HTTP client, secrets,
 store, runner, envelopes, drop-ins, CLI, and read-only status server are
-implemented, along with the built-in `unifi_wifi` and `home_assistant`
-modules. Both modules collect current readings and installed versions
-and read saved results.
+implemented, along with three built-in modules.
+
+- `unifi_wifi` and `home_assistant` collect current readings and installed
+  versions and read saved results.
+- `security_watch` reads public security feeds and compares them with
+  saved versions from the two house modules.
+
 Home Assistant also collects recorded states over a requested window.
 The conformance suite is implemented in `tests/conformance/`. The
 `housesitter conformance` CLI command is **Planned**.
@@ -17,8 +21,9 @@ measurements of the physical and network world around the Pi. Housesitter
 supplies them:
 
 - **Muse decides** when to look, what it means, and what to recommend.
-- **Housesitter gathers** measurements from local systems, normalises them
-  into documented fields with units, saves a local copy, and returns them.
+- **Housesitter gathers** measurements from local systems and facts from public
+  security feeds. It shapes the data into documented fields, saves a local
+  copy, and returns it.
 - **A human acts.** Housesitter is read-only, and Muse's recommendations are
   applied by a person.
 

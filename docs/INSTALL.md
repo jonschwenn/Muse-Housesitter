@@ -150,6 +150,29 @@ shell in step 2, type `exit` now.
 Ask Muse to take a UniFi snapshot with `housesitter.unifi_wifi.snapshot`
 or a Home Assistant snapshot with `housesitter.home_assistant.snapshot`.
 
+### Turn on Security Watch (optional)
+
+Once your connections work, ask Muse to run and save the `versions`
+command for each connected system. In the same config file, add or update
+this entry under `modules`:
+
+```json
+"security_watch": { "enabled": true, "stale_after_hours": 48 }
+```
+
+Security Watch is off by default. It reads public feeds over HTTPS and
+compares them with the saved versions. Feed operators see your public
+IP address and which feeds you read. Feed requests carry no installed versions
+or local addresses.
+
+Ask Muse to run `housesitter.security_watch.check` and propose a schedule.
+The suggested schedule checks feeds every 30 minutes and reads each
+connected system's versions each morning. Muse sets it up after you
+approve it. Housesitter installs no schedule.
+
+When the watch is enabled, `housesitter doctor --check` reports if it has
+never run or its last check was over two hours ago. See [what the watch covers](modules/security_watch.md#1-purpose).
+
 ## 7. Open the status page (optional)
 
 ```sh
@@ -189,6 +212,10 @@ If you want to connect Home Assistant over HTTP after upgrading, give Muse
 the HTTP address you use at home. Muse updates the settings and checks
 the connection. See [Connect Home Assistant](#4-connect-home-assistant)
 to update the config yourself.
+
+The upgrade installs three Security Watch command files, for `check`,
+`get`, and `ack`. It keeps your existing config. To turn on the watch,
+add the missing section using the [optional setup](#turn-on-security-watch-optional).
 
 ## 9. Uninstall
 

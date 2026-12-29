@@ -2,8 +2,7 @@
 
 Jon approved these changes on 2026-12-29. Core implements all four in step 3
 of the [security watch design](security-watch.md#order-of-work).
-The [`security_watch` module](../modules/security_watch.md) uses them and
-is **Planned**.
+The [`security_watch` module](../modules/security_watch.md) uses them.
 
 ## 1. Keep the newest save of each kind
 

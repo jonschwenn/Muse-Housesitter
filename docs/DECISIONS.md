@@ -1419,8 +1419,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   can name an exact host, with HTTPS on port 443 and system
   certificate checks. Comparing installed and fixed versions is a
   factual comparison allowed under hard rule 2. Muse still decides
-  urgency and advice. The comparison code arrives with the planned
-  `security_watch` module.
+  urgency and advice. The `security_watch` module performs the comparison.
 - **Why.** Frequent snapshots could push out a daily version reading.
   Reading saved versions through core lets the watch avoid contacting
   house systems. A durable file preserves what the watch has already
@@ -1457,3 +1456,13 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   restart was skipped. Escape-code art files are hard to review. Art in
   `housesitter` command output would reach Muse.
 - **Status.** In effect from this PR. A two-way door.
+
+### D62. Ship Security Watch with the guide fixes (2026-12-29, Jon)
+
+- **Decision.** Jon asked to add Security Watch to the open PR with the
+  guide fixes. The choices in the [module spec](modules/security_watch.md)
+  stand. The feed reader replaces garbled half-characters with `?` so
+  the check can finish.
+- **Rejected.** A separate PR for the module. Dropping the bad character
+  could turn an unreadable version into a readable but wrong one.
+- **Status.** A two-way door.

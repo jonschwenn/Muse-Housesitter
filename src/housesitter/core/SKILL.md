@@ -241,10 +241,12 @@ Files under `docs/proposals/` in the repo are designs. They can be out of
 date or describe work that hasn't been built. The current module specs
 are in `docs/modules/` and mark unbuilt parts **Planned**.
 
-If describe has no `security_watch` module, tell the owner that Housesitter
-does not check for security flaws. Any separate watch you run is your own.
-The `versions` commands for UniFi and Home Assistant report installed
-versions only. They do not check for flaws or available updates.
+For security alerts, use `describe`. If `security_watch` is missing, say
+this install lacks it. If disabled, say it is off. Any separate watch you
+run is your own, not Housesitter's. Claim ongoing coverage only if the
+module is enabled, you set up a schedule, and `housesitter doctor --check`
+shows a check within two hours. The `versions` commands report installed
+versions only.
 
 The status page shows current problems, each enabled system's host, port
 and allow-listed requests, recent runs, doctor checks and last success.

@@ -895,8 +895,7 @@ so each keeps its own copy and uses the same test examples.
 
 An empty list means this reading found no sign. A phone may be away or
 asleep. A phone with a private address and a changed name shows neither
-sign. This command reports one moment. The planned `security_watch`
-module remembers signs for 30 days.
+sign. This command reports one moment. Security Watch leaves Apple signs out of its checks.
 
 ### 8.5 Saved reads
 

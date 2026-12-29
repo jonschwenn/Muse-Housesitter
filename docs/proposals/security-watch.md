@@ -3,7 +3,7 @@
 Original design, 2026-12-28, revised the same day with Jon's answers.
 The approved [module spec](../modules/security_watch.md) takes precedence
 where the two differ. The [core changes](security-watch-core.md) are
-implemented. The module is still **Planned**.
+implemented, as is the module.
 
 `unifi_wifi.versions` and `home_assistant.versions` are implemented.
 On 2026-12-29, Jon checked the UniFi OS console version and model and ran

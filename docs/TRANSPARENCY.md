@@ -20,7 +20,9 @@ comparisons, scores, or advice.
 The collector records attempts for issue #40. `sdk.Command` has `collects: bool = False`. A module command sets it to `True` if it
 contacts upstream or saves a result. Built-in collecting commands are
 `unifi_wifi.snapshot`, `unifi_wifi.versions`, `home_assistant.snapshot`,
-`home_assistant.history` and `home_assistant.versions`.
+`home_assistant.history`, `home_assistant.versions` and `security_watch.check`.
+Security Watch’s `get` reads a saved check and `ack` updates private module
+state. Neither leaves a run record.
 Conformance fails a command that makes HTTP calls or saves without
 declaring it, including saves made directly through `Context` and saves
 requested in a `Result`.
@@ -136,7 +138,8 @@ records at each request. A browser reload never checks the controller.
    port from `base_url` and use port 443 when omitted. Show no username,
    secret name, or URL userinfo. Show the full declared HTTP allow-list
    with Method, Host, Path pattern and Use columns. The Host column shows
-   a dash when the rule names no host. The Use column marks sign-in and
+   a dash when the rule names no host. Security Watch lists its five public
+   feed hosts in this column. The Use column marks sign-in and
    sign-out, including sign-out by GET.
    Explain the site placeholder, if used, and label rules used only by
    `doctor --check`. Say “Housesitter refuses any other request.” Reads and
@@ -153,7 +156,8 @@ records at each request. A browser reload never checks the controller.
 3. **Recent runs.** Per enabled module, show newest start first. Each row
    gives the start time, command, outcome, error code with its fixed sentence
    if any, return size in bytes for a success, and whether only a first part was returned. Link the saved id if
-   the file still exists. A pruned file leaves the run visible. A compact
+   the file still exists. For Security Watch, this gives the last check time
+   and links to retained check results. A pruned file leaves the run visible. A compact
    envelope may have `truncated: false`, so say “No follow-up page” for that
    flag. It does not establish that the envelope contained every saved field.
 4. **Doctor checks.** Show the start time, outcome, and details for each
