@@ -11429,5 +11429,171 @@
       "id": "ctx-example-1",
       "user_id": "user-example-1"
     }
+  },
+  {
+    "entity_id": "update.demo_token_title",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Demo Token Title",
+      "title": "Demo PLANTED-SECRET-ha-token-1 App",
+      "installed_version": "1.0"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_token_version",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Demo Token Version",
+      "title": "Demo Token Version",
+      "installed_version": "PLANTED-SECRET-ha-token-1"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_long_title",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Demo Long",
+      "title": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+      "installed_version": "2.0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_controls",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Demo Controls",
+      "title": "De\u200bmo\tApp\u0007",
+      "installed_version": "3.0\u202e"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_dup",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Demo Dup",
+      "title": "Demo Dup",
+      "installed_version": "4.0"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_dup",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Demo Dup Second",
+      "title": "Demo Dup Second",
+      "installed_version": "5.0"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_no_attrs",
+    "state": "off",
+    "attributes": null,
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_bad_attrs",
+    "state": "off",
+    "attributes": "nope",
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "update.demo_numeric",
+    "state": "off",
+    "attributes": {
+      "friendly_name": "Demo Numeric",
+      "title": 12345678901234567890,
+      "installed_version": true
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "device_tracker.demo_token_phone",
+    "state": "home",
+    "attributes": {
+      "friendly_name": "PLANTED-SECRET-ha-token-1 iPhone"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "device_tracker.demo_zwiphone",
+    "state": "home",
+    "attributes": {
+      "friendly_name": "De\u200bmo i\u200bPhone"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
+  },
+  {
+    "entity_id": "media_player.demo_ipaddress",
+    "state": "idle",
+    "attributes": {
+      "friendly_name": "Demo ipaddress"
+    },
+    "last_changed": "2026-01-15T12:00:00+02:00",
+    "last_updated": "2026-01-15T12:00:00.123456Z",
+    "context": {
+      "id": "ctx-example-1",
+      "user_id": "user-example-1"
+    }
   }
 ]
