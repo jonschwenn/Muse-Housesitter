@@ -4,7 +4,9 @@
   },
   "data": [
     {
-      "version": "8.1.12"
+      "version": "8.1.12",
+      "console_display_version": "3.2.12",
+      "ubnt_device_type": "UDM-Pro"
     }
   ]
 }

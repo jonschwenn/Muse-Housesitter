@@ -202,6 +202,21 @@
         "type": "wire",
         "speed": 10000
       }
+    },
+    {
+      "mac": "02:00:00:00:00:0a",
+      "name": "Main Gateway",
+      "model": "UXG-Max",
+      "version": "4.0.21",
+      "type": "ugw",
+      "state": 1,
+      "uptime": 200100,
+      "num_sta": 0,
+      "satisfaction": 100,
+      "uplink": {
+        "type": "wire",
+        "speed": 10000
+      }
     }
   ]
 }

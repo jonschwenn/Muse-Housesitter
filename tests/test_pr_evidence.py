@@ -826,6 +826,7 @@ def test_fake_scenarios_are_deterministic(tmp_path, scenario):
         "unifi-wifi-snapshot-empty",
         "unifi-wifi-snapshot-large",
         "invoke-unifi-wifi-get",
+        "unifi-wifi-versions-typical",
         "home-assistant-snapshot-typical",
         "home-assistant-snapshot-empty",
         "home-assistant-history-typical",

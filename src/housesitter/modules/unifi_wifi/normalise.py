@@ -125,6 +125,10 @@ MAX_SSID_GROUPS = 50
 TLS_WARNING = "TLS verification disabled by config (unifi_wifi.tls.insecure)"
 
 
+def _device_skipped_warning(count: int) -> str:
+    return f"UniFi device records skipped: {count}"
+
+
 def _ssid_cap_warning(groups: int, clients: int) -> str:
     if groups == 1:
         head = "1 more SSID group"
@@ -245,6 +249,14 @@ def _match_warning(text: str) -> Any:
         return found
     if text == TLS_WARNING:
         return TLS_WARNING
+    match = re.fullmatch(
+        r"UniFi device records skipped: " + _COUNT_RE, text
+    )
+    if match is not None:
+        count = _parse_count(match.group(1))
+        if count is not None:
+            return _device_skipped_warning(count)
+        return None
     match = _SSID_CAP_RE.fullmatch(text)
     if match is not None:
         groups = _parse_count(match.group(1))
