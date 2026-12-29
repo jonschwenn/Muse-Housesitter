@@ -4,10 +4,16 @@ Status: the public module API, registry, config loader, Context, runner,
 store, drop-ins, CLI, and conformance suite are implemented. The
 `housesitter conformance` CLI command is **Planned**.
 
-A module is one source of data. It is a Python package that exposes one
+A module gathers one kind of data. It is a Python package that exposes one
 `Module` subclass. It declares its config, secrets, HTTP allow-list,
 commands, and output fields. The core is responsible for CLI, SDK
 drop-ins, envelopes, size budget, identifier policy, storage, and errors.
+
+The built-in modules cover [UniFi WiFi](modules/unifi_wifi.md),
+[Home Assistant](modules/home_assistant.md), and
+[Security Watch](modules/security_watch.md). Security Watch uses named
+HTTPS hosts for public feeds and reads saved versions through
+`ctx.installed()`.
 
 ## 1. Lifecycle of a new module
 
@@ -538,6 +544,12 @@ Each module supplies `tests/fixtures/<id>/conformance.json`, with:
   absolute `path`, and integer `status` (100..599), with optional string
   `body` or fixture-relative `body_file` (not both), and string-valued
   `headers`. Unknown manifest, case, and route keys are rejected.
+- `installed`: an optional object mapping another module's id to its
+  invented `versions` rows (`title`, `model`, `version`, `count`). The
+  session enables a stub module of that id and pre-writes one good
+  `versions` save for it through the real store, so a module that reads
+  `ctx.installed()` sees it. The stubs never count as modules under
+  test, and their text is harvested as upstream text like route bodies.
 
 Every module must cover `typical`, `empty`, `error`, `large`, and `hostile`
 fixture kinds. See `tests/fixtures/conformance_demo/conformance.json` for
@@ -620,7 +632,9 @@ A module is not mergeable until it passes:
   every successful case and follow-up page:
   no control, formatting, or surrogate characters, repeated whitespace,
   or edge spaces remain. Hostile cases must also hold raw input that
-  sanitising changes. Whether fields are correctly declared untrusted is
+  sanitising changes, or show a dirty fixture string from their own
+  route bodies or `installed` rows reaching a declared untrusted field
+  in cleaned form. Whether fields are correctly declared untrusted is
   a gate 3 review responsibility, not proven by the suite.
 - Planted values containing `PLANTED-SECRET` are scanned in the serialised
   envelope, captured stdout and stderr, saved files and payloads recorded

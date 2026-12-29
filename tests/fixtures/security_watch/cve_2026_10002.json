@@ -1,0 +1,45 @@
+{
+  "cveMetadata": {
+    "cveId": "CVE-2026-10002",
+    "state": "PUBLISHED",
+    "datePublished": "2026-05-15T00:00:00Z"
+  },
+  "containers": {
+    "cna": {
+      "affected": [
+        {
+          "product": "UniFi Network Application",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "10.6.0",
+              "status": "affected"
+            }
+          ]
+        },
+        {
+          "product": "Dream Machines",
+          "versions": [
+            {
+              "version": "0",
+              "lessThan": "5.1.20",
+              "status": "affected"
+            }
+          ]
+        }
+      ],
+      "references": [
+        {
+          "url": "https://www.ui.com/releases/security-update-example-2026/"
+        }
+      ],
+      "metrics": [
+        {
+          "cvssV3_1": {
+            "baseSeverity": "critical"
+          }
+        }
+      ]
+    }
+  }
+}

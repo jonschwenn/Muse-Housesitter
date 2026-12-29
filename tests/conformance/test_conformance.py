@@ -51,7 +51,9 @@ def _case_leaves(entry, case_name):
     for case in entry["manifest"]["cases"]:
         if case["name"] != case_name:
             continue
-        return harness.case_string_leaves(case, entry["fixture_dir"])
+        return harness.case_string_leaves(
+            case, entry["fixture_dir"], entry["manifest"].get("installed")
+        )
     raise AssertionError(f"unknown case {case_name!r}")
 
 
@@ -174,7 +176,16 @@ class TestHostileNames:
         problems = []
         examined = 0
         for pos, run in enumerate(pages):
-            result = checks.check_hostile_names(run, require_dirty=(pos == 0))
+            if pos == 0:
+                result = checks.check_hostile_names(
+                    run,
+                    require_dirty=True,
+                    case=run.case,
+                    fixture_dir=entry["fixture_dir"],
+                    installed=entry["manifest"].get("installed"),
+                )
+            else:
+                result = checks.check_hostile_names(run, require_dirty=False)
             problems.extend(result.problems)
             examined += result.examined
         assert problems == []

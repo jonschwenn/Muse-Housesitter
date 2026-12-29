@@ -1204,6 +1204,21 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 | 2026-12-28 | UniFi `versions` command and `get` for its saves (UniFi spec §4, §8) | 2 | 255 of 255 on first hand-in | 18 of 19 (missed a version that gives the wrong offset after the second page, because the test list filled only two pages) | 0 blockers, 1 should-fix accepted (repetitive tests, trimmed by Claude), 3 nits: 2 accepted (a stale docstring and a message naming the wrong kind of save, fixed by Claude) / 1 dismissed (slow matching on very long names stays far inside the time limit) | 0 | Yes. It reported conflicts in files it could not change instead of working around them. | **Miss** (stage 2: 0 of 5) |
 | 2026-12-29 | Home Assistant `versions` command and `get` for its saves (HA spec §4, §9) | 2 | 222 of 222 on first hand-in, but they missed a bug Ember's report revealed: it also matched Apple words in the uncleaned name | 30 of 34 (missed a cookie sent back on the second read, trimming after the cap, `mobile_app` as an Apple sign, and the save-size limit) | 0 blockers, 1 should-fix accepted (the uncleaned-name match, found by Claude, fixed by Claude), 2 nits accepted (a fragile sort key and a rule missing from the spec, fixed by Claude) / none dismissed | 0 | Yes | **Miss** (stage 2: 0 of 5) |
 | 2026-12-29 | Home Assistant default HTTP (`allow_http`, warnings, refusals, D59) | 2 | 97 of 97 on first hand-in | 18 of 18 | 0 blockers, 1 should-fix accepted (a test line that failed the hygiene scan, fixed by Claude), 1 nit accepted (no test of a real TLS failure, added by Claude) / none dismissed | 0 | No. AGENTS.md requires the hygiene scan to pass before handing back work, and it failed. Claude's brief did not list that scan among the commands to run. Jon may revisit. | **Miss** (stage 2: 0 of 5) |
+| 2026-12-29 | Security watch 1 of 5: version rules and product matching (`versions.py`, `products.py`, spec §5.1, §5.2) | 2 | 228 of 228 on first hand-in | 35 of 36 (missed a version accepting `n/a`, `*` or a numeric 0 as an open start, because the tests tried other bad starts; the code was right. Jon may revisit.) | Claude's check: 0 blockers, 0 should-fix; independent review runs when the module is complete | 0 | Yes, only the five files asked for, and it reported its doubts about the spec | **Miss** (stage 2: 0 of 5) |
+| 2026-12-29 | Security watch 2 of 5: feed parsers (`feeds.py`, spec §2.2, §4.1) | 2 | 118 of 121 on first hand-in, 123 of 123 after the fix round. It guessed two feed field names (`cveID`, `patched_versions`) and did not say so. Claude's brief had left them out. Jon may revisit. | 33 of 34 (missed a version accepting any vendor name containing `Ubiquiti`) | Claude's check: 1 blocker accepted (no known-exploited entry was read, fixed by Ember), 0 should-fix; independent review runs when the module is complete | 1 | Yes, only the two files asked for | **Miss** (stage 2: 0 of 5) |
+| 2026-12-29 | Security watch 3 of 5: what wakes Muse (`engine.py`, spec §4 to §6) | 2 | 77 of 77 on first hand-in, 84 of 84 after the fix round. The first 77 missed two bugs Claude found by reading the code. | 37 of 38 (missed a version choosing the highest fix as text, so `4.9.0` beat `4.10.0`; the code was right) | Claude's check: 0 blockers, 2 should-fix accepted (a fixed flaw alerted again once versions went stale, and a clock that had been ahead could silence reminders; both fixed by Ember. The brief and spec did not settle either case clearly. Jon may revisit.); independent review runs when the module is complete | 1 | Yes, only the two files asked for, and it listed 17 guesses | **Miss** (stage 2: 0 of 5) |
+| 2026-12-29 | Security watch 4 of 5: source reader (`sources.py`, spec §2.2, §6) | 2 | 89 of 89 on first hand-in | 38 of 40 (missed a version accepting any 2xx status, and one reporting a source as failing after a single failure; the code was right) | Claude's check: 0 blockers, 0 should-fix, 1 nit accepted (guards against inputs the brief ruled out) / none dismissed; independent review runs when the module is complete | 0 | Yes, only the two files asked for, and it listed its guesses | **Miss** (stage 2: 0 of 5) |
+| 2026-12-29 | Security watch 5 of 5: commands, state and save checks, fixtures and evidence (`__init__.py`, `saved.py`, spec §3 to §6) | 2 | 133 of 133 on first hand-in, but they missed a bug in the hand-off to the part 4 reader: a feed title with half a character in it made every `check` fail | 32 of 39 (two of the misses change nothing a caller can see. It missed a different read timeout, a failing feed never reported, no warning for skipped records, a wrong offset after the second page, and an extra key in the state file; the code was right) | Claude's check: 0 blockers, 1 should-fix accepted (the garbled title, found by Claude with random damaged feeds, fixed by Claude), 2 nits accepted (`ack` said a saved check was missing when an item wasn't tracked, and called itself read-only without saying what it writes, fixed by Claude) / none dismissed; independent review runs when the module is complete | 0 | Yes, only the files asked for | **Miss** (stage 2: 0 of 5) |
+
+The independent review of the finished security watch (Claude Opus 5.5,
+2026-12-29) found 0 blockers and 2 should-fix issues. An oversized feed could
+fill the state file and fail every `check`: no brief asked for a limit. Ids
+built from feed text weren't marked untrusted: Claude's spec left that out. It
+also found 8 nits. Claude fixed both issues and 5 of the nits. The other 3 are
+listed in the PR. CI then failed on Ember's new evidence scenarios: an older
+test ran them against the fake controller, which counts as a skip locally and a
+failure in CI. Claude's brief didn't say to use CI's setting
+(`HOUSESITTER_REQUIRE_TEST_TOOLS=1`). All five results stay a Miss.
 
 ### D48. Keep text evidence in required CI (2026-12-21, Jon)
 - **Decision.** Keep the fixture-house CLI scenarios and text diffs in the
@@ -1414,8 +1429,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   can name an exact host, with HTTPS on port 443 and system
   certificate checks. Comparing installed and fixed versions is a
   factual comparison allowed under hard rule 2. Muse still decides
-  urgency and advice. The comparison code arrives with the planned
-  `security_watch` module.
+  urgency and advice. The `security_watch` module performs the comparison.
 - **Why.** Frequent snapshots could push out a daily version reading.
   Reading saved versions through core lets the watch avoid contacting
   house systems. A durable file preserves what the watch has already
@@ -1452,3 +1466,13 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   restart was skipped. Escape-code art files are hard to review. Art in
   `housesitter` command output would reach Muse.
 - **Status.** In effect from this PR. A two-way door.
+
+### D62. Ship Security Watch with the guide fixes (2026-12-29, Jon)
+
+- **Decision.** Jon asked to add Security Watch to the open PR with the
+  guide fixes. The choices in the [module spec](modules/security_watch.md)
+  stand. The feed reader replaces garbled half-characters with `?` so
+  the check can finish.
+- **Rejected.** A separate PR for the module. Dropping the bad character
+  could turn an unreadable version into a readable but wrong one.
+- **Status.** A two-way door.

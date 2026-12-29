@@ -613,8 +613,7 @@ share code, so each keeps its own copy and uses the same test examples.
 
 Ignore `mobile_app` because HA loads it by default and it covers Android.
 An empty list means this reading found no sign. Apple devices may still be
-present. This command reports one moment. The planned `security_watch`
-module remembers signs for 30 days.
+present. This command reports one moment. Security Watch leaves Apple signs out of its checks.
 
 ### 9.5 Saved reads
 

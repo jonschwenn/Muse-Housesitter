@@ -4,7 +4,11 @@
     "saved",
     "more.params.id",
     "data.modules.tls.port",
-    "data.modules.tls.fingerprint_sha256"
+    "data.modules.tls.fingerprint_sha256",
+    "data.acked_at",
+    "data.sources.last_success_at",
+    "data.problems.since",
+    "data.installed.read_at"
   ],
   "scenarios": [
     {
@@ -247,6 +251,56 @@
       "title": "Home Assistant doctor check with an administrator token (counted access problem)",
       "argv": ["doctor", "--check"],
       "fake": {"module": "home_assistant", "fixture_set": "typical", "admin_role": true}
+    },
+    {
+      "id": "security-watch-check-quiet",
+      "title": "Security check with current versions and no flaws (wake empty)",
+      "argv": ["invoke", "housesitter.security_watch.check"],
+      "fake": {"module": "security_watch", "fixture_set": "quiet"}
+    },
+    {
+      "id": "security-watch-check-out-of-date",
+      "title": "Security check with out-of-date versions (advisory, blog post and UniFi bulletin wake Muse)",
+      "argv": ["invoke", "housesitter.security_watch.check"],
+      "fake": {"module": "security_watch", "fixture_set": "out_of_date"}
+    },
+    {
+      "id": "security-watch-check-failing-source",
+      "title": "Security check while every feed fails (check still succeeds)",
+      "argv": ["invoke", "housesitter.security_watch.check"],
+      "fake": {"module": "security_watch", "fixture_set": "failing_source"},
+      "expect_exit": 0
+    },
+    {
+      "id": "security-watch-ack-after-check",
+      "title": "Security check, acknowledge the advisory, then check again",
+      "argv": ["invoke", "housesitter.security_watch.ack", "--params", "{\"id\": \"ha_advisory:GHSA-ab12-cd34-ef56:ha_core\", \"outcome\": \"told_owner\"}"],
+      "fake": {"module": "security_watch", "fixture_set": "out_of_date"},
+      "steps": [
+        {"argv": ["invoke", "housesitter.security_watch.check"]},
+        {"argv": ["invoke", "housesitter.security_watch.ack", "--params", "{\"id\": \"ha_advisory:GHSA-ab12-cd34-ef56:ha_core\", \"outcome\": \"told_owner\"}"]},
+        {"argv": ["invoke", "housesitter.security_watch.check"]}
+      ]
+    },
+    {
+      "id": "security-watch-get-after-check",
+      "title": "Get of the security check just taken",
+      "argv": ["invoke", "housesitter.security_watch.get", "--params", "{\"id\": \"$saved_id(0)\"}"],
+      "fake": {"module": "security_watch", "fixture_set": "out_of_date"},
+      "steps": [
+        {"argv": ["invoke", "housesitter.security_watch.check"]},
+        {"argv": ["invoke", "housesitter.security_watch.get", "--params", "{\"id\": \"$saved_id(0)\"}"]}
+      ]
+    },
+    {
+      "id": "security-watch-check-again-quiet",
+      "title": "Second security check straight after the first (nothing due, wake empty)",
+      "argv": ["invoke", "housesitter.security_watch.check"],
+      "fake": {"module": "security_watch", "fixture_set": "quiet"},
+      "steps": [
+        {"argv": ["invoke", "housesitter.security_watch.check"]},
+        {"argv": ["invoke", "housesitter.security_watch.check"]}
+      ]
     }
   ]
 }

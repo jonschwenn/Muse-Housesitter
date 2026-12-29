@@ -980,8 +980,23 @@ def _probe_redirect(module_cls: type, session: Any, path: str) -> list:
 # -- check 6: hostile names ---------------------------------------------------
 
 
-def check_hostile_names(run: Any, require_dirty: bool = True) -> CheckResult:
-    """Declared untrusted envelope strings are sanitised; the raw ones were not."""
+def check_hostile_names(
+    run: Any,
+    require_dirty: bool = True,
+    *,
+    case: dict | None = None,
+    fixture_dir: Any = None,
+    installed: dict | None = None,
+) -> CheckResult:
+    """Declared untrusted envelope strings are sanitised; the raw ones were not.
+
+    With ``require_dirty``, the case is non-vacuous when a raw untrusted
+    value is dirty — or when a dirty fixture string (route body or
+    ``installed`` row) with control, format or surrogate characters
+    reaches a declared untrusted field in cleaned form. ``case``,
+    ``fixture_dir`` and ``installed`` supply that case's fixtures; without
+    them only the raw-dirty rule applies.
+    """
     problems = []
     examined = 0
     command = _command(run.module_cls, run.command_name)
@@ -1042,12 +1057,100 @@ def check_hostile_names(run: Any, require_dirty: bool = True) -> CheckResult:
     for result in run.raw_results:
         dirty += _count_dirty(data_tree, result.data)
         dirty += _count_dirty(source_tree, result.source)
-    if require_dirty and not dirty:
+    if require_dirty and not dirty and not _cleaned_fixture_match(
+        run, data_tree, source_tree, case, fixture_dir, installed
+    ):
         problems.append(
             f"{run.full_name}: no raw untrusted value was dirty or over-long; "
             "the hostile check is vacuous"
         )
     return CheckResult(problems, examined)
+
+
+def _has_control_chars(value: str) -> bool:
+    """True when the string holds control, format, or surrogate characters."""
+    return any(
+        unicodedata.category(char) in ("Cc", "Cf", "Cs") for char in value
+    )
+
+
+def _match_normalize(value: str) -> str:
+    """The string without whitespace or Cc/Cf/Cs characters, for matching."""
+    return "".join(
+        char
+        for char in value
+        if not char.isspace()
+        and unicodedata.category(char) not in ("Cc", "Cf", "Cs")
+    )
+
+
+def _raw_untrusted_values(node: dict, value: Any) -> list:
+    """Raw strings at declared untrusted string paths (dirty or clean)."""
+    found = []
+    if isinstance(value, dict):
+        for key, sub in value.items():
+            plain = node["kids"].get((key, False))
+            listed = node["kids"].get((key, True))
+            if plain is None and listed is None:
+                continue
+            if isinstance(sub, (list, tuple)) and listed is not None:
+                kid = listed
+            else:
+                kid = plain if plain is not None else listed
+            leaf = kid["leaf"]
+            if leaf is not None and leaf.untrusted and leaf.type == "string":
+                if isinstance(sub, str):
+                    found.append(sub)
+                elif isinstance(sub, (list, tuple)):
+                    found.extend(
+                        item for item in sub if isinstance(item, str)
+                    )
+            found.extend(_raw_untrusted_values(kid, sub))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            found.extend(_raw_untrusted_values(node, item))
+    return found
+
+
+def _cleaned_fixture_match(
+    run: Any,
+    data_tree: dict,
+    source_tree: dict,
+    case: dict | None,
+    fixture_dir: Any,
+    installed: dict | None,
+) -> bool:
+    """True when a dirty fixture string reaches an untrusted field cleaned.
+
+    Each fixture string carrying control, format, or surrogate
+    characters (over-long alone does not count) is normalised with each
+    raw untrusted value by removing all whitespace and Cc/Cf/Cs
+    characters; the raw value must keep at least 16 characters and equal
+    the start of the fixture string (a cap may have cut the end). A
+    dirty string that was dropped, or that only reaches an undeclared
+    or trusted field, matches nothing.
+    """
+    if case is None or fixture_dir is None:
+        return False
+    from harness import case_body_strings, installed_strings
+
+    fixtures = case_body_strings(case, Path(fixture_dir))
+    fixtures.extend(installed_strings(installed))
+    raws = []
+    for result in run.raw_results:
+        raws.extend(_raw_untrusted_values(data_tree, result.data))
+        raws.extend(_raw_untrusted_values(source_tree, result.source))
+    for text in fixtures:
+        if not _has_control_chars(text):
+            continue
+        normalised_fixture = _match_normalize(text)
+        for raw in raws:
+            normalised_raw = _match_normalize(raw)
+            if len(normalised_raw) >= 16 and normalised_fixture.startswith(
+                normalised_raw
+            ):
+                return True
+    return False
 
 
 def _is_dirty_text(value: str, max_len: int) -> bool:
