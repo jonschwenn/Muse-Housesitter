@@ -181,11 +181,11 @@ def _prepare(ctx: sdk.Context) -> tuple:
             "config_invalid", "TLS verification must not be disabled."
         )
     if _uses_plain_http(ctx.config):
-        if ctx.config.get("allow_http", False) is not True:
+        if ctx.config.get("allow_http", True) is not True:
             raise sdk.CommandError(
                 "config_invalid",
-                "Plain HTTP is off. Use an HTTPS address, or set "
-                "allow_http to true to accept the risk.",
+                "This config only allows HTTPS. Use an HTTPS address, "
+                "or remove allow_http to use plain HTTP.",
             )
         if isinstance(tls, Mapping) and any(
             tls.get(key) is not None
@@ -496,7 +496,7 @@ class HomeAssistant(sdk.Module):
         "token_secret": sdk.Setting(
             type="string", required=True, pattern=_SECRET_NAME_PATTERN
         ),
-        "allow_http": sdk.Setting(type="boolean", default=False),
+        "allow_http": sdk.Setting(type="boolean", default=True),
         "tls": sdk.TLS_SETTING,
         "request_timeout_s": sdk.Setting(
             type="number", default=15, minimum=1, maximum=60
@@ -642,8 +642,6 @@ class HomeAssistant(sdk.Module):
         if len(encoded) > _MAX_SAVED_BYTES:
             raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
         warnings: list[str] = []
-        if _uses_plain_http(ctx.config):
-            warnings.append(_HTTP_WARNING)
         if shaped["invalid_rows"] > 0:
             warnings.append(
                 f"invalid state rows skipped: {shaped['invalid_rows']}"
@@ -708,8 +706,6 @@ class HomeAssistant(sdk.Module):
         if len(encoded) > _MAX_SAVED_BYTES:
             raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
         warnings: list[str] = []
-        if _uses_plain_http(ctx.config):
-            warnings.append(_HTTP_WARNING)
         if shaped["invalid_rows"] > 0:
             warnings.append(
                 f"invalid history rows skipped: {shaped['invalid_rows']}"
@@ -756,8 +752,6 @@ class HomeAssistant(sdk.Module):
         if len(encoded) > _MAX_SAVED_BYTES:
             raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
         warnings: list[str] = []
-        if _uses_plain_http(ctx.config):
-            warnings.append(_HTTP_WARNING)
         if shaped["invalid_rows"] > 0:
             warnings.append(
                 f"invalid state rows skipped: {shaped['invalid_rows']}"

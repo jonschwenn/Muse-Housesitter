@@ -20,6 +20,7 @@ against a real systemd when one is installed.
 from __future__ import annotations
 
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -75,6 +76,20 @@ def test_example_config_passes_config_check(tmp_path):
     assert code == 0
     assert "config ok:" in out.getvalue()
     assert "unifi_wifi: enabled" in out.getvalue()
+
+
+def test_example_config_passes_with_home_assistant_enabled(tmp_path):
+    raw = json.loads(EXAMPLE_CONFIG.read_text(encoding="utf-8"))
+    raw["modules"]["home_assistant"]["enabled"] = True
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    module = load_config(load_registry(), path).module("home_assistant")
+    assert module.enabled is True
+    # Home Assistant's own default: plain HTTP, no extra setting (D59).
+    assert module.settings["base_url"] == "http://192.0.2.10:8123"
+    assert "allow_http" not in raw["modules"]["home_assistant"]
+    assert module.settings["allow_http"] is True
+    assert raw["modules"]["home_assistant"]["tls"] == {}
 
 
 def parse_directives(text):

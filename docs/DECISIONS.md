@@ -1203,6 +1203,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 | 2026-12-28 | Doctor account access line (`check`, spec §5, §8) | 2 | 24 of 24 on first hand-in | 8 of 8 | 0 blockers, 0 should-fix, 1 nit accepted (a duplicated test, merged by Claude) / none dismissed | 0 | Yes, only the two files asked for | **Pass** (stage 2: 2 of 5). A one-line change, much smaller than the earlier stage 2 tasks. |
 | 2026-12-28 | UniFi `versions` command and `get` for its saves (UniFi spec §4, §8) | 2 | 255 of 255 on first hand-in | 18 of 19 (missed a version that gives the wrong offset after the second page, because the test list filled only two pages) | 0 blockers, 1 should-fix accepted (repetitive tests, trimmed by Claude), 3 nits: 2 accepted (a stale docstring and a message naming the wrong kind of save, fixed by Claude) / 1 dismissed (slow matching on very long names stays far inside the time limit) | 0 | Yes. It reported conflicts in files it could not change instead of working around them. | **Miss** (stage 2: 0 of 5) |
 | 2026-12-29 | Home Assistant `versions` command and `get` for its saves (HA spec §4, §9) | 2 | 222 of 222 on first hand-in, but they missed a bug Ember's report revealed: it also matched Apple words in the uncleaned name | 30 of 34 (missed a cookie sent back on the second read, trimming after the cap, `mobile_app` as an Apple sign, and the save-size limit) | 0 blockers, 1 should-fix accepted (the uncleaned-name match, found by Claude, fixed by Claude), 2 nits accepted (a fragile sort key and a rule missing from the spec, fixed by Claude) / none dismissed | 0 | Yes | **Miss** (stage 2: 0 of 5) |
+| 2026-12-29 | Home Assistant default HTTP (`allow_http`, warnings, refusals, D59) | 2 | 97 of 97 on first hand-in | 18 of 18 | 0 blockers, 1 should-fix accepted (a test line that failed the hygiene scan, fixed by Claude), 1 nit accepted (no test of a real TLS failure, added by Claude) / none dismissed | 0 | No. AGENTS.md requires the hygiene scan to pass before handing back work, and it failed. Claude's brief did not list that scan among the commands to run. Jon may revisit. | **Miss** (stage 2: 0 of 5) |
 
 ### D48. Keep text evidence in required CI (2026-12-21, Jon)
 - **Decision.** Keep the fixture-house CLI scenarios and text diffs in the
@@ -1305,7 +1306,7 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   many people from getting connected.
 - **Rejected.** HTTPS only (HA-6, 2026-12-21). Allowing HTTP without an opt-in
   setting or warning.
-- **Status.** In effect from this PR. A two-way door.
+- **Status.** Replaced by [D59](#d59-use-home-assistants-default-connection-2026-12-29-jon).
 
 ### D55. Drop repeated fields from UniFi band records (2026-12-28, Jon)
 - **Decision.** Remove the radio field copies `state`, `channel`,
@@ -1366,6 +1367,9 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 - **Accepted risk.** Someone already answering at that address during
   setup would be trusted and sent the credential.
 - **Status.** In effect from this PR. A two-way door.
+- **Note.** The certificate steps stand.
+  [D59](#d59-use-home-assistants-default-connection-2026-12-29-jon) covers
+  when Muse offers HTTP for Home Assistant.
 
 ### D58. Open the README with examples and setup (2026-12-29, Jon)
 - **Decision.** Retire the personal introduction preserved by D20 and
@@ -1377,3 +1381,25 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   definitions and API endpoints when they need more detail.
 - **Rejected.** Repeating the technical reference in the README or putting
   the independence notice under the project name.
+
+### D59. Use Home Assistant's default connection (2026-12-29, Jon)
+
+- **Decision.** A Home Assistant `http://` address works without another
+  setting. Keep `allow_http` and default it to `true`. Owners can set it
+  to `false` to require HTTPS. Existing
+  configs copied from the old example still say `false` until Muse
+  removes the line in the same edit that sets the address when the owner
+  chooses HTTP. Doctor reports plain HTTP. Muse explains the risk once
+  and never switches an HTTPS address to HTTP without a clear yes.
+  This replaces D54.
+- **Why.** Home Assistant OS serves plain HTTP until the owner adds a
+  certificate. Starting with HTTPS sent owners without a certificate
+  through steps that could not succeed.
+- **Rejected.** Requiring HTTPS. Falling back to HTTP automatically,
+  since a network fault or an attacker could trigger the switch. Guessing
+  ports over HTTP. Warning on every collection. Removing `allow_http`
+  would break configs that contain it.
+- **Accepted risk.** Anyone who can capture HTTP traffic between the Pi
+  and Home Assistant can read the token and act as its user until the
+  token is revoked.
+- **Status.** In effect from this PR. A two-way door.

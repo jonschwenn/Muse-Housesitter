@@ -3,6 +3,10 @@
 Original design, 2026-12-18. See the [module spec](../modules/home_assistant.md)
 for current behaviour.
 
+The HTTPS requirement below is historical.
+[D59](../DECISIONS.md#d59-use-home-assistants-default-connection-2026-12-29-jon)
+records the current decision.
+
 ## Questions for Jon
 
 Jon approved the design on 2026-12-21: three GET routes for config, states
@@ -157,7 +161,7 @@ without filling gaps, averaging, or inferring what happened between them.
 - **HA-5.** **Planned** behind its own decision entry and hard-rule
   amendment: a WebSocket read transport for area and device names.
 - **HA-6.** Decided: verified HTTPS only (Jon, 2026-12-21).
-  [D54](../DECISIONS.md#d54-opt-in-plain-http-for-home-assistant-2026-12-25-jon)
+  [D59](../DECISIONS.md#d59-use-home-assistants-default-connection-2026-12-29-jon)
   supersedes this decision.
 - **HA-7.** Confirm history response mapping on a test
   instance. Review the limits and schemas in the

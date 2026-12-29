@@ -680,10 +680,12 @@ def test_history_get_repeats_plain_http_warning_and_drops_near_miss(
     try:
         saved_id = hist.envelope["saved"]
         saved, path = home.load_saved(saved_id)
+        assert http_warning not in saved["warnings"]
         saved["warnings"] = [
             http_warning,
             http_warning + " ",
             http_warning.upper(),
+            "plain HTTP: something else entirely",
             "bogus warning",
             "invalid history rows skipped: 2",
             http_warning,

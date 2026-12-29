@@ -3,8 +3,9 @@
 Draft, 2026-12-28, revised the same day with Jon's answers.
 `unifi_wifi.versions` and `home_assistant.versions` are implemented.
 `security_watch` is **Planned**. Jon checked the UniFi OS console version
-and model live on 2026-12-29. Live checks against a classic UniFi
-controller and a Home Assistant (HA) instance are pending.
+and model and ran `home_assistant.versions` on a Home Assistant (HA) OS
+install on 2026-12-29. A live check against a classic UniFi controller is
+still pending. [Home Assistant live check](../modules/home_assistant.md#98-apple-name-check-and-live-checks)
 The feed facts were checked on 2026-12-28 with
 plain anonymous requests to the public feeds. The HA facts come from HA's
 source at 2026.12.3.
