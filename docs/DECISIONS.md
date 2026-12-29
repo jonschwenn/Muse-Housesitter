@@ -1476,3 +1476,19 @@ failure in CI. Claude's brief didn't say to use CI's setting
 - **Rejected.** A separate PR for the module. Dropping the bad character
   could turn an unreadable version into a readable but wrong one.
 - **Status.** A two-way door.
+
+### D63. Fail the evidence job on an unexpected exit (2026-12-29, Jon)
+
+- **Decision.** The `evidence` job fails when a scenario's head run exits
+  with a code other than its `"expect_exit"`. The report is still written
+  and shown. `ci-guard` also protects `scripts/fake_unifi.py` and
+  `scripts/fake_feeds.py`, which answer the evidence scenarios. This
+  amends D48.
+- **Why.** On PR #110 all six new scenarios showed only an error and every
+  check was green. The warning was in the report, where someone had to look.
+  A changed fake could hide a problem the same way a changed report builder
+  could.
+- **Rejected.** Relying on `tests/test_pr_evidence.py` alone. It ran the
+  same scenarios with absolute paths and passed. Failing on a skip caused
+  by a tool missing on someone's own machine: CI already refuses skips.
+- **Status.** In effect from this PR. A two-way door.
