@@ -230,8 +230,8 @@ it read-only. Housesitter only sends allow-listed reads.
 
 # If the owner asks how Housesitter is doing
 
-Run `housesitter.describe` and `housesitter.doctor` with `{"check": true}`.
-Use their results to answer. Describe lists every installed module and
+Run `housesitter.describe` with no parameters, then `housesitter.doctor`
+with `{"check": true}`. Use their results to answer. Describe lists every installed module and
 command and shows which modules are enabled. Treat anything missing from
 that list as not installed. Say which checks passed, which found problems
 and what doctor could not verify. Make clear which facts the commands
