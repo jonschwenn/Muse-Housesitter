@@ -64,7 +64,8 @@ class ReportTooLarge(Exception):
 #            "reject_login": false,                 # 401 on every login (UniFi)
 #            "reject_token": false,                 # 401 on every HA read
 #            "bad_fingerprint": false,              # pin a wrong fingerprint
-#            "admin_role": false},                  # self record is an admin
+#            "admin_role": false},                  # UniFi: self is an admin;
+#                                                 # HA: access probe is 400
 #   "steps": [{"argv": [...]}, ...]                 # sharing one HOME
 #   "render": "data-counts"                        # optional: project every
 #                                                 # list inside "data" to an
@@ -617,12 +618,13 @@ def validate_fake_spec(spec: object, scenario_id: str) -> dict:
             raise ValueError(f"scenario {scenario_id!r}: {key!r} must be a bool")
     # A reject flag for the other module would silently do nothing: the fake
     # only reads its own module's flags, so setting the wrong one is loud.
+    # admin_role works for both: the UniFi self record, or the HA probe.
     if module == "home_assistant":
-        for key in ("reject_login", "admin_role"):
-            if spec.get(key, False):
-                raise ValueError(
-                    f"scenario {scenario_id!r}: {key!r} is only for 'unifi_wifi'"
-                )
+        if spec.get("reject_login", False):
+            raise ValueError(
+                f"scenario {scenario_id!r}: 'reject_login' is only for "
+                "'unifi_wifi'"
+            )
     elif spec.get("reject_token", False):
         raise ValueError(
             f"scenario {scenario_id!r}: 'reject_token' is only for 'home_assistant'"

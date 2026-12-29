@@ -42,6 +42,7 @@ packages = [
 # The installer writes _build.json into its source copy before the pip
 # build; a missing file (dev checkouts, CI) builds fine without it.
 "housesitter" = ["_build.json"]
+"housesitter.core" = ["SKILL.md"]
 "housesitter.web" = ["status.css"]
 "housesitter.modules.home_assistant" = ["SKILL.md"]
 "housesitter.modules.unifi_wifi" = ["SKILL.md"]

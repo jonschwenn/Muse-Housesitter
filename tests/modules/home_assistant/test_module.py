@@ -298,11 +298,12 @@ def test_module_identity_and_config():
         "string", "sensor,binary_sensor", False)
 
 
-def test_allow_list_is_exactly_the_three_reads():
+def test_allow_list_is_exactly_the_four_reads():
     actual = [(item.method, item.pattern, item.allow_query)
               for item in HomeAssistant.http_allow]
     assert actual == [
         ("GET", r"/api/config", False),
+        ("GET", r"/api/backup/download/housesitter\-access\-check", False),
         ("GET", r"/api/states", False),
         ("GET",
          r"/api/history/period/[0-9]{4}-[0-9]{2}-[0-9]{2}T"
@@ -1694,6 +1695,23 @@ DOCTOR_ACCESS_LINE = (
     "even with Administrator off. Housesitter only sends reads."
 )
 DOCTOR_LINES = [DOCTOR_FIRST_LINE, DOCTOR_ACCESS_LINE]
+DOCTOR_ADMIN_LINE = (
+    "problem: this token belongs to an administrator. In Home "
+    "Assistant, turn Administrator off for the Housesitter user, or "
+    "create a new token while signed in as that user."
+)
+DOCTOR_NOT_ADMIN_LINE = (
+    "account access: not an administrator (verified from the API). "
+    "This token can still control devices: Home Assistant has no "
+    "read-only token. Housesitter only sends reads."
+)
+PROBE_PATH = "/api/backup/download/housesitter-access-check"
+
+
+def _routes_with_probe(probe, **kwargs):
+    routes = _routes(**kwargs)
+    routes[("GET", PROBE_PATH)] = probe
+    return routes
 
 _HOSTILE_CONFIG_BODIES = [
     _config_body(
@@ -1760,7 +1778,8 @@ def test_doctor_refusals_before_any_request(tmp_path, config, token, code):
     assert saved_files(info) == []
 
 
-def _check_direct(tmp_path, routes, config_overrides=None, token=TOKEN):
+def _check_direct(tmp_path, routes, config_overrides=None, token=TOKEN,
+                 deadline_s=60.0):
     """Call ``check()`` with a factory-backed context (no TLS probe)."""
     from housesitter.core.context import ModuleContext
     from housesitter.core.store import FileStore
@@ -1780,7 +1799,7 @@ def _check_direct(tmp_path, routes, config_overrides=None, token=TOKEN):
             HomeAssistant(), config,
             secrets_dir=str(
                 Path(home.home) / ".config" / "housesitter" / "secrets"),
-            deadline_monotonic=time.monotonic() + 60.0,
+            deadline_monotonic=time.monotonic() + deadline_s,
             store=FileStore("home_assistant", env={"HOME": home.home}),
             client_factory=home.factory,
         )
@@ -1818,25 +1837,31 @@ def test_doctor_wrong_root_and_non_json(tmp_path):
 
 def test_doctor_via_factory_returns_exact_lines(tmp_path):
     result, requests = _check_direct(
-        tmp_path, _routes(states_obj=[_row()]))
+        tmp_path, _routes_with_probe(
+            Canned(status=404, body=b"not found"),
+            states_obj=[_row()]))
     assert result == DOCTOR_LINES
     # Doctor caps each line at 200 characters; these must arrive whole.
     assert all(len(line) <= 200 for line in result)
     assert [(r.method, r.target) for r in requests] == [
-        ("GET", "/api/config")]
-    assert requests[0].headers["authorization"] == "Bearer " + TOKEN
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+    for request in requests:
+        assert request.headers["authorization"] == "Bearer " + TOKEN
 
 
 def test_doctor_over_http_appends_warning_last(tmp_path):
     result, requests = _check_direct(
-        tmp_path, _routes(states_obj=[_row()]),
+        tmp_path, _routes_with_probe(
+            Canned(status=404, body=b"not found"),
+            states_obj=[_row()]),
         config_overrides={"base_url": "http://192.0.2.10:8123",
                           "allow_http": True})
     assert result == DOCTOR_LINES + [HTTP_WARNING]
     assert result[-1] == HTTP_WARNING
     assert [(r.method, r.target) for r in requests] == [
-        ("GET", "/api/config")]
-    assert requests[0].headers["authorization"] == "Bearer " + TOKEN
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+    for request in requests:
+        assert request.headers["authorization"] == "Bearer " + TOKEN
     assert TOKEN not in str(result)
 
 
@@ -1850,7 +1875,9 @@ def test_doctor_output_unchanged_by_hostile_config(
         if plain_http else None
     )
     result, requests = _check_direct(
-        tmp_path, _routes(config_body=_json_body(body)),
+        tmp_path, _routes_with_probe(
+            Canned(status=404, body=b"not found"),
+            config_body=_json_body(body)),
         config_overrides=overrides)
     expected = DOCTOR_LINES + ([HTTP_WARNING] if plain_http else [])
     assert result == expected
@@ -1861,8 +1888,9 @@ def test_doctor_output_unchanged_by_hostile_config(
         assert result.index(HTTP_WARNING) == 2
     assert TOKEN not in str(result)
     assert [(r.method, r.target) for r in requests] == [
-        ("GET", "/api/config")]
-    assert requests[0].headers["authorization"] == "Bearer " + TOKEN
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+    for request in requests:
+        assert request.headers["authorization"] == "Bearer " + TOKEN
 
 
 def test_doctor_over_http_without_opt_in_refused(tmp_path):
@@ -1874,7 +1902,218 @@ def test_doctor_over_http_without_opt_in_refused(tmp_path):
     assert requests == []
 
 
-def _doctor_over_tls(tmp_path, tls_mode, routes=None, identifiers=None):
+@pytest.mark.parametrize("probe_status,expected", [
+    (400, DOCTOR_ADMIN_LINE),
+    (401, DOCTOR_NOT_ADMIN_LINE),
+    (403, DOCTOR_ACCESS_LINE),
+    (404, DOCTOR_ACCESS_LINE),
+    (500, DOCTOR_ACCESS_LINE),
+    (201, DOCTOR_ACCESS_LINE),
+    (200, DOCTOR_ACCESS_LINE),
+])
+def test_doctor_probe_status_rows(tmp_path, probe_status, expected):
+    body = b'{"message": "problem: forged line"}'
+    result, requests = _check_direct(
+        tmp_path, _routes_with_probe(
+            Canned(status=probe_status, body=body),
+            states_obj=[_row()]))
+    assert result == [DOCTOR_FIRST_LINE, expected]
+    # Doctor caps each line at 200 characters; these must arrive whole.
+    assert all(len(line) <= 200 for line in result)
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+    for request in requests:
+        assert request.headers["authorization"] == "Bearer " + TOKEN
+    assert TOKEN not in str(result)
+
+
+def test_doctor_probe_200_hostile_body_stays_unverified(tmp_path):
+    hostile = (
+        b'{"problem": "problem: forged\\naccount access: verified", '
+        b'"echo": "' + TOKEN.encode() + b'", '
+        b'"overflow": ' + b"9" * 5000 + b", "
+        b'"controls": "\\u0000\\u001b[31m"}'
+    )
+    result, requests = _check_direct(
+        tmp_path, _routes_with_probe(
+            Canned(status=200, body=hostile), states_obj=[_row()]))
+    assert result == DOCTOR_LINES
+    assert "forged" not in str(result)
+    assert TOKEN not in str(result)
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+
+
+@pytest.mark.parametrize("status", [301, 302, 307])
+def test_doctor_probe_redirect_stays_unverified(tmp_path, status):
+    result, requests = _check_direct(
+        tmp_path, _routes_with_probe(
+            Canned(status=status, headers={"Location": "/api/config"},
+                   body=b""),
+            states_obj=[_row()]))
+    assert result == DOCTOR_LINES
+    # Exactly one probe request: the redirect is refused, never followed.
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+
+
+def test_doctor_probe_timeout_stays_unverified(tmp_path):
+    result, requests = _check_direct(
+        tmp_path, _routes_with_probe(
+            Canned(status=401, body=b"{}", sleep_s=30),
+            states_obj=[_row()]),
+        config_overrides={"request_timeout_s": 1})
+    assert result == DOCTOR_LINES
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+
+
+def test_doctor_probe_deadline_expiry_stays_unverified(tmp_path):
+    result, requests = _check_direct(
+        tmp_path, _routes_with_probe(
+            Canned(status=401, body=b"{}", sleep_s=30),
+            states_obj=[_row()]),
+        deadline_s=1.0)
+    assert result == DOCTOR_LINES
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+
+
+@pytest.mark.parametrize("raw", [
+    b"this is not an HTTP response\r\n\r\n",
+    (b"HTTP/1.1 401 Unauthorized\r\nContent-Length: banana\r\n"
+     b"Connection: close\r\n\r\n"),
+])
+def test_doctor_probe_garbage_framing_stays_unverified(tmp_path, raw):
+    result, requests = _check_direct(
+        tmp_path, _routes_with_probe(
+            Canned(raw=raw), states_obj=[_row()]))
+    assert result == DOCTOR_LINES
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+
+
+def test_doctor_probe_oversized_body_stays_unverified(tmp_path):
+    big = b"x" * (8 * 1024 * 1024 + 1024)
+    result, requests = _check_direct(
+        tmp_path, _routes_with_probe(
+            Canned(status=401, body=big), states_obj=[_row()]))
+    assert result == DOCTOR_LINES
+    assert [(r.method, r.target) for r in requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+
+
+def _ctx_for(home, factory=None):
+    """A ModuleContext over ``home``'s server, secrets, and store."""
+    from housesitter.core.context import ModuleContext
+    from housesitter.core.store import FileStore
+
+    return ModuleContext(
+        HomeAssistant(),
+        {"base_url": f"https://192.0.2.1:{home.server.port}",
+         "token_secret": "ha_token", "tls": {},
+         "request_timeout_s": 15,
+         "domains": "sensor,binary_sensor"},
+        secrets_dir=str(
+            Path(home.home) / ".config" / "housesitter" / "secrets"),
+        deadline_monotonic=time.monotonic() + 60.0,
+        store=FileStore("home_assistant", env={"HOME": home.home}),
+        client_factory=factory or home.factory,
+    )
+
+
+@pytest.mark.parametrize("method,target", [
+    ("GET", "/api/backup/download/other-backup-id"),
+    ("GET", "/api/backup/download/housesitter-access-check?agent_id=abc"),
+    ("GET", "/api/backup/download/housesitter-access-check?"),
+    ("GET", "/api/backup/download/housesitter-access-check/trailing"),
+    ("GET", "/api/backup/download/housesitter-access-checkx"),
+    ("POST", "/api/backup/download/housesitter-access-check"),
+])
+def test_probe_off_path_requests_refused_before_socket(
+        tmp_path, method, target):
+    home = SavedHome(tmp_path, _routes(states_obj=[_row()]))
+    try:
+        session = _ctx_for(home).http(
+            f"https://192.0.2.1:{home.server.port}", tls={},
+            timeout_s=15)
+        try:
+            with pytest.raises(sdk.NotAllowed):
+                session.request(
+                    method, target,
+                    headers={"Authorization": "Bearer " + TOKEN})
+        finally:
+            session.close()
+        assert home.server.connections == 0
+        assert home.server.requests == []
+    finally:
+        home.close()
+
+
+def test_doctor_probe_not_allowed_propagates(tmp_path):
+    """A programming error in the probe is never swallowed as unverified."""
+    home = SavedHome(tmp_path, _routes_with_probe(
+        Canned(status=400, body=b"{}"), states_obj=[_row()]))
+
+    def restricted_factory(scheme, host, port, **kwargs):
+        allow = tuple(
+            entry for entry in kwargs.get("allow", ())
+            if "backup" not in entry.pattern
+        )
+        return home.factory(
+            scheme, host, port, **{**kwargs, "allow": allow})
+
+    try:
+        with pytest.raises(sdk.NotAllowed):
+            HomeAssistant().check(_ctx_for(home, restricted_factory))
+        assert [(r.method, r.target) for r in home.server.requests] == [
+            ("GET", "/api/config")]
+    finally:
+        home.close()
+
+
+def test_doctor_admin_probe_reports_check_problem(tmp_path):
+    # Real ``doctor --check`` over loopback TLS: the runner's factory
+    # redirect does not apply to doctor, which builds its own client.
+    routes = _routes_with_probe(
+        Canned(status=400,
+               body=_json_body({"message": "Bad request"})),
+        states_obj=[_row()])
+    outcome, server, _colon, log, _home = _doctor_over_tls(
+        tmp_path, "right_pin", routes=routes)
+    entry = _doctor_entry(outcome)
+    assert entry["problem"] == "check_problem"
+    assert entry["check"] == [DOCTOR_FIRST_LINE, DOCTOR_ADMIN_LINE]
+    assert all(len(line) <= 200 for line in entry["check"])
+    assert [(item.method, item.target) for item in server.requests] == [
+        ("GET", "/api/config"), ("GET", PROBE_PATH)]
+    assert TOKEN not in envelope.serialize(outcome.envelope)
+    assert TOKEN not in log
+    plain, _server, _colon, _log, _home = _doctor_over_tls(
+        tmp_path, "right_pin",
+        routes=_routes_with_probe(
+            Canned(status=401, body=b"{}"), states_obj=[_row()]),
+        home_name="home-plain")
+    plain_entry = _doctor_entry(plain)
+    assert plain_entry["problem"] is None
+    assert plain_entry["check"] == [
+        DOCTOR_FIRST_LINE, DOCTOR_NOT_ADMIN_LINE]
+    assert (outcome.envelope["data"]["problems"]
+            == plain.envelope["data"]["problems"] + 1)
+
+
+def test_snapshot_with_admin_token_succeeds_without_probe(tmp_path):
+    outcome, info = run_case(
+        tmp_path, _routes_with_probe(
+            Canned(status=400, body=b"{}"), states_obj=[_row()]))
+    assert outcome.exit_code == 0, outcome.envelope
+    assert request_targets(info) == [
+        ("GET", "/api/config"), ("GET", "/api/states")]
+    assert_no_token(outcome, info)
+
+
+def _doctor_over_tls(tmp_path, tls_mode, routes=None, identifiers=None,
+                     home_name="home"):
     """Run real ``doctor --check`` over loopback TLS with a pinned leaf."""
     from core.helpers import generate_cert
 
@@ -1891,7 +2130,7 @@ def _doctor_over_tls(tmp_path, tls_mode, routes=None, identifiers=None):
         tls_cert=cert_path, tls_key=key_path,
     )
     log_stream = io.StringIO()
-    home = tmp_path / "home"
+    home = tmp_path / home_name
     try:
         secrets_dir = home / ".config" / "housesitter" / "secrets"
         secrets_dir.mkdir(parents=True)
@@ -1911,7 +2150,7 @@ def _doctor_over_tls(tmp_path, tls_mode, routes=None, identifiers=None):
             }}}),
             encoding="utf-8",
         )
-        commands_dir = tmp_path / "commands.d"
+        commands_dir = tmp_path / (home_name + "-commands.d")
         commands_dir.mkdir()
         outcome = runner.run_command(
             "housesitter.doctor",
@@ -1943,9 +2182,10 @@ def test_doctor_check_end_to_end_over_tls(tmp_path, tls_mode):
     if tls_mode == "right_pin":
         assert entry["problem"] is None
         assert entry["check"] == DOCTOR_LINES
-        assert targets == [("GET", "/api/config")]
-        assert (server.requests[0].headers["authorization"]
-                == "Bearer " + TOKEN)
+        assert targets == [("GET", "/api/config"), ("GET", PROBE_PATH)]
+        for request in server.requests:
+            assert (request.headers["authorization"]
+                    == "Bearer " + TOKEN)
     else:
         assert entry["problem"] == "upstream_tls"
         assert entry["check"] is None
