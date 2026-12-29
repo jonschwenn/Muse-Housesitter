@@ -1215,7 +1215,10 @@ The independent review of the finished security watch (Claude Opus 5.5,
 fill the state file and fail every `check`: no brief asked for a limit. Ids
 built from feed text weren't marked untrusted: Claude's spec left that out. It
 also found 8 nits. Claude fixed both issues and 5 of the nits. The other 3 are
-listed in the PR. All five results stay a Miss.
+listed in the PR. CI then failed on Ember's new evidence scenarios: an older
+test ran them against the fake controller, which counts as a skip locally and a
+failure in CI. Claude's brief didn't say to use CI's setting
+(`HOUSESITTER_REQUIRE_TEST_TOOLS=1`). All five results stay a Miss.
 
 ### D48. Keep text evidence in required CI (2026-12-21, Jon)
 - **Decision.** Keep the fixture-house CLI scenarios and text diffs in the

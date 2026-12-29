@@ -1564,3 +1564,56 @@ def test_one_failure_is_not_failing_yet(source):
         first.saved, ALL_ON, handler, now=NOW + timedelta(minutes=25)
     )
     assert source in second.failing
+
+
+# ------------------------------------------------------------ waiting CVE ids
+
+
+def _waiting(count):
+    return {
+        f"CVE-2026-{n}": {"failures": 0, "runs": 0}
+        for n in range(100_000, 100_000 + count)
+    }
+
+
+def _no_cve_records(kev=()):
+    def handler(host, target, headers):
+        if host == "cveawg.mitre.org":
+            raise UpstreamError("upstream_unreachable", "down")
+        if host == "www.cisa.gov":
+            return json_response(kev_body(kev))
+        return ok_handler(host, target, headers)
+
+    return handler
+
+
+@pytest.mark.parametrize("waiting,read", [(9_999, True), (10_000, False)])
+def test_nvd_search_past_the_waiting_limit_fails(waiting, read):
+    saved = saved_with(pending=_waiting(waiting))
+    result, _fake = run(saved, {"unifi_wifi"}, _no_cve_records())
+    row = rows_by_name(result)["nvd"]
+    assert row["result"] == ("read" if read else "failed")
+    # A failed search is asked for again in full, so the id isn't lost.
+    assert (row["last_success_at"] is None) is not read
+    pending = result.saved["facts"]["pending"]
+    assert ("CVE-2026-8001" in pending) is read
+    assert len(pending) == 10_000
+
+
+def test_ids_already_waiting_do_not_count_twice():
+    pending = {**_waiting(9_999), "CVE-2026-8001": {"failures": 0, "runs": 0}}
+    result, _fake = run(
+        saved_with(pending=pending), {"unifi_wifi"}, _no_cve_records())
+    assert rows_by_name(result)["nvd"]["result"] == "read"
+
+
+def test_kev_ids_join_as_the_waiting_list_empties():
+    kev = [("CVE-2026-9001", "Ubiquiti")]
+    full = saved_with(pending=_waiting(10_000))
+    result, _fake = run(full, {"unifi_wifi"}, _no_cve_records(kev))
+    assert len(result.saved["facts"]["pending"]) == 10_000
+    saved = copy.deepcopy(result.saved)
+    del saved["facts"]["pending"]["CVE-2026-100000"]
+    again, _fake = run(
+        saved, {"unifi_wifi"}, _no_cve_records(kev), now=NOW + timedelta(minutes=5))
+    assert "CVE-2026-9001" in again.saved["facts"]["pending"]

@@ -35,6 +35,8 @@ _USER_AGENT = "feed-reader/1.0"
 _MAX_FEED_BYTES = 256 * 1024
 _MAX_CVE_BYTES = 64 * 1024
 _MAX_ALL_CVES_BYTES = 1024 * 1024
+# CVE ids waiting to be read; about 0.5 MB at most.
+_MAX_PENDING = 10_000
 
 
 class Collected(NamedTuple):
@@ -420,12 +422,15 @@ class _Runner:
             ids = parsed.records.get("ids")
             if isinstance(ids, list):
                 found.extend(item for item in ids if isinstance(item, str))
+        pending = self.facts["pending"]
+        # Dropping some ids would lose them: the next search starts later.
+        if failure_code is None and len(pending.keys() | set(found)) > _MAX_PENDING:
+            failure_code = "upstream_unexpected"
         if failure_code is not None:
             self.mark_failure(state)
             return self.row(name, "failed", failure_code, state)
         self.mark_success(state)
         state["records_skipped"] = skipped_total
-        pending = self.facts["pending"]
         for cve_id in found:
             if cve_id not in pending:
                 pending[cve_id] = {"failures": 0, "runs": 0}
@@ -441,6 +446,9 @@ class _Runner:
         cves = self.facts["cves"]
         pending = self.facts["pending"]
         for cve_id in ubiquiti:
+            # The rest stay in KEV and are added as the list empties.
+            if len(pending) >= _MAX_PENDING:
+                break
             if (
                 isinstance(cve_id, str)
                 and cve_id not in cves

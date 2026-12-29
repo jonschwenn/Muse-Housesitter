@@ -78,7 +78,8 @@ the stored facts.
 
 - **Size.** Facts from one feed may take 256 KB of the state file, one CVE record
   64 KB and all CVE records 1 MB. Anything over that is a failed read of that
-  feed or record. The file can't pass 4 MB, and one full file would stop every
+  feed or record. At most 10,000 CVE ids can wait. A search that would pass that
+  has failed, and ids from KEV join as others are read. The file can't pass 4 MB, and one full file would stop every
   check.
 - **NVD search.** `keywordSearch=UniFi`. The first run covers the last 365 days
   by publication date, in windows of at most 120 days. Later runs ask for

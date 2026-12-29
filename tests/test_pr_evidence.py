@@ -802,7 +802,25 @@ def test_repo_lists_home_assistant_fake_scenarios():
     } <= ids
 
 
-@pytest.mark.parametrize("scenario", REPO_FAKES, ids=[s["id"] for s in REPO_FAKES])
+REPO_FEEDS = [s for s in REPO_FAKES if s["fake"].get("module") == "security_watch"]
+REPO_CONTROLLERS = [s for s in REPO_FAKES if s not in REPO_FEEDS]
+
+
+@pytest.mark.parametrize("scenario", REPO_FEEDS, ids=[s["id"] for s in REPO_FEEDS])
+def test_feeds_scenarios_are_deterministic(scenario):
+    first, second = (
+        pr_evidence.run_scenario(ROOT, scenario, None, REPO_VOLATILE)
+        for _ in range(2)
+    )
+    assert first["exit"] == second["exit"] == scenario.get("expect_exit", 0)
+    text = pr_evidence.render(first, REPO_VOLATILE)
+    assert text == pr_evidence.render(second, REPO_VOLATILE)
+    # The runs may share a second, so equality alone would prove little.
+    assert text.count(pr_evidence.VOLATILE) >= 2
+
+
+@pytest.mark.parametrize(
+    "scenario", REPO_CONTROLLERS, ids=[s["id"] for s in REPO_CONTROLLERS])
 def test_fake_scenarios_are_deterministic(tmp_path, scenario):
     require_test_tool(openssl is not None, "openssl is not installed")
     volatile = REPO_VOLATILE
