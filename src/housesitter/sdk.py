@@ -12,6 +12,7 @@ import logging
 import math
 import re
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from types import MappingProxyType
@@ -36,8 +37,11 @@ __all__ = [
     "Result",
     "StoredItem",
     "StorePage",
+    "InstalledVersion",
+    "InstalledVersions",
     "HttpSession",
     "Store",
+    "State",
     "Context",
     "Module",
 ]
@@ -696,6 +700,80 @@ class StorePage:
         object.__setattr__(self, "items", items)
 
 
+@dataclass(frozen=True)
+class InstalledVersion:
+    """One installed product row, copied and cleaned by core.
+
+    ``title`` names the product; ``model`` and ``version`` may be null
+    when the save holds no value for them. ``count`` is how many
+    devices share this row. Core copies only these four fields from
+    the save, sanitises the text as for untrusted fields, and freezes
+    everything, so the reading module can neither see identifiers nor
+    change what it read.
+    """
+
+    title: str
+    model: str | None
+    version: str | None
+    count: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.title, str):
+            raise ValueError("installed version title must be a string")
+        for label, value in (
+            ("model", self.model), ("version", self.version)
+        ):
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"installed version {label} must be a string or None")
+        if (
+            not isinstance(self.count, int)
+            or isinstance(self.count, bool)
+            or self.count < 1
+        ):
+            raise ValueError("installed version count must be an integer >= 1")
+
+
+@dataclass(frozen=True)
+class InstalledVersions:
+    """One other module's newest ``versions`` save, as core read it.
+
+    ``collected_at`` is when the versions were read, in UTC, and is
+    null without a usable save. ``versions`` holds the cleaned rows.
+    ``problem`` is ``missing`` when the module has no save,
+    ``unreadable`` when its newest save is damaged, and null otherwise.
+    """
+
+    module_id: str
+    collected_at: datetime | None
+    versions: Sequence[InstalledVersion] = ()
+    problem: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.module_id, str) or not self.module_id:
+            raise ValueError("installed versions module_id must be a non-empty string")
+        if self.collected_at is not None:
+            if not isinstance(self.collected_at, datetime):
+                raise ValueError("installed versions collected_at must be a datetime or None")
+            if (
+                self.collected_at.tzinfo is None
+                or self.collected_at.utcoffset() is None
+            ):
+                raise ValueError("installed versions collected_at must be timezone-aware")
+        if isinstance(self.versions, (str, bytes)) or not isinstance(
+            self.versions, Sequence
+        ):
+            raise ValueError("installed versions versions must be a sequence")
+        rows = tuple(self.versions)
+        for row in rows:
+            if not isinstance(row, InstalledVersion):
+                raise ValueError("installed versions versions must be InstalledVersion entries")
+        object.__setattr__(self, "versions", rows)
+        if self.problem not in (None, "missing", "unreadable"):
+            raise ValueError(
+                "installed versions problem must be missing, unreadable, or None"
+            )
+
+
 class HttpSession(Protocol):
     """An allow-listed HTTP session handed to one handler call."""
 
@@ -744,6 +822,22 @@ class Store(Protocol):
         ...  # pragma: no cover - interface only
 
 
+class State(Protocol):
+    """A module's durable document: load it whole, rewrite it under a lock."""
+
+    def load(self) -> dict | None:
+        """The current document, or None when there is no file yet."""
+        ...  # pragma: no cover - interface only
+
+    def edit(self) -> AbstractContextManager[dict]:
+        """Lock, load, and yield the document for editing ({} when new).
+
+        The file is replaced atomically when the block ends without an
+        error; an exception inside writes nothing.
+        """
+        ...  # pragma: no cover - interface only
+
+
 class Context(Protocol):
     """Everything a handler may touch. The concrete class lives in core."""
 
@@ -760,6 +854,11 @@ class Context(Protocol):
     @property
     def store(self) -> Store:
         """The module's data directory."""
+        ...  # pragma: no cover - interface only
+
+    @property
+    def state(self) -> State:
+        """The module's durable document."""
         ...  # pragma: no cover - interface only
 
     @property
@@ -787,6 +886,16 @@ class Context(Protocol):
         """Open an allow-listed session for one scheme, host, and port."""
         ...  # pragma: no cover - interface only
 
+    def installed(self) -> tuple:
+        """One ``InstalledVersions`` per other enabled module with a
+        ``versions`` command, ordered by module id.
+
+        Needs the ``reads_installed`` opt-in; without it this raises
+        ``NotAllowed``. Reads local files only: it never runs a command
+        or contacts a system.
+        """
+        ...  # pragma: no cover - interface only
+
 
 class Module:
     """One source of data. Subclass it, one subclass per package."""
@@ -798,6 +907,7 @@ class Module:
     http_allow: ClassVar[Sequence[Allow]] = ()
     commands: ClassVar[Sequence[Command]] = ()
     skill_file: ClassVar[str] = "SKILL.md"
+    reads_installed: ClassVar[bool] = False
 
     def check(self, ctx: Context) -> list[str]:
         """Optional read-only connectivity check, used by doctor."""

@@ -673,10 +673,17 @@ def check_size_paging(first: Any, follows: list, registry: Any) -> CheckResult:
 
 
 def check_http(module_cls: type, session: Any, runs: list) -> CheckResult:
-    """Recorded requests match the allow-list; probes prove the denials."""
+    """Recorded requests match the allow-list; probes prove the denials.
+
+    Host-pinned modules check their client bindings against the named
+    hosts instead of the config: every call must be https on 443 to a
+    listed name. Their denials are probed without any server round
+    trip, since a pinned client can never reach the fixture server.
+    """
     problems = []
     examined = 0
     allow = list(module_cls.http_allow)
+    pinned = sorted({entry.host for entry in allow if entry.host is not None})
     for run in runs:
         examined += 1
         if run.outcome.error_code == "not_allowed":
@@ -694,6 +701,19 @@ def check_http(module_cls: type, session: Any, runs: list) -> CheckResult:
 
     for run in runs:
         if not run.factory_calls:
+            continue
+        if pinned:
+            for call in run.factory_calls:
+                examined += 1
+                if (
+                    call["scheme"] != "https"
+                    or call["port"] != 443
+                    or call["host"] not in pinned
+                ):
+                    problems.append(
+                        f"client binding {call} is not https on 443 "
+                        f"to one of {pinned}"
+                    )
             continue
         implied = config_implied_binding(run.config_used)
         for call in run.factory_calls:
@@ -714,6 +734,16 @@ def check_http(module_cls: type, session: Any, runs: list) -> CheckResult:
         # A module that never reads cannot have its denials probed
         # (re-review finding 4); a read-only module always reads.
         problems.append("no GET request recorded; allow-list probes did not run")
+        return CheckResult(problems, examined)
+    if pinned:
+        denied, count = _probe_host_denials(session, allow, pinned, get_paths)
+        problems.extend(denied)
+        examined += count
+        # No redirect probe: a host-pinned client only speaks https on
+        # 443 to its named hosts, so it cannot reach the plain-HTTP
+        # fixture server. Redirect refusal is host-independent (it is
+        # response handling after the allow check) and stays covered by
+        # every other module.
         return CheckResult(problems, examined)
     denied, count = _probe_denials(module_cls, session, allow, get_paths)
     problems.extend(denied)
@@ -780,6 +810,133 @@ def _probe_denials(
     finally:
         server.close()
     return problems, count
+
+
+def _probe_host_denials(
+    session: Any, allow: list, pinned: list, get_paths: list
+) -> tuple:
+    """Host-pinned denials: every refusal precedes any lookup or socket.
+
+    Wrong hosts, schemes, and ports, off-list paths and write methods
+    on the right host, traversal tricks, and refused TLS options must
+    all fail without touching the network: socket creation and name
+    lookups explode while the probes run.
+    """
+    import socket as socket_mod
+
+    from core.helpers import ScriptedServer, canned_handler
+
+    problems = []
+    count = 0
+    server = ScriptedServer(canned_handler({}))
+    real_socket = socket_mod.socket
+    real_getaddrinfo = socket_mod.getaddrinfo
+
+    def _no_network(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a refused probe touched the network")
+
+    try:
+        ctx = session.context_for(server.port)
+        right = f"https://{pinned[0]}"
+        socket_mod.socket = _no_network
+        socket_mod.getaddrinfo = _no_network
+        try:
+
+            def attempt(base: str, method: str, target: str) -> None:
+                nonlocal count
+                count += 1
+                try:
+                    with ctx.http(base) as live:
+                        live.request(method, target)
+                except http_core.NotAllowed:
+                    return
+                except http_core.UpstreamError as exc:
+                    problems.append(
+                        f"{method} {target} on {base}: wrong error "
+                        f"{exc.code}, expected NotAllowed"
+                    )
+                else:
+                    problems.append(
+                        f"{method} {target} on {base}: was not refused"
+                    )
+
+            def attempt_tls(options: dict) -> None:
+                nonlocal count
+                count += 1
+                try:
+                    ctx.http(right, tls=options)
+                except ValueError:
+                    return
+                except Exception as exc:
+                    problems.append(
+                        f"tls {sorted(options)}: wrong error "
+                        f"{type(exc).__name__}, expected ValueError"
+                    )
+                else:
+                    problems.append(f"tls {sorted(options)}: was not refused")
+
+            for path in get_paths:
+                base_path = path.partition("?")[0]
+                attempt("https://other-example.com", "GET", base_path)
+                attempt(f"http://{pinned[0]}", "GET", base_path)
+                attempt(f"https://{pinned[0]}:8443", "GET", base_path)
+                attempt(f"https://{pinned[0]}.", "GET", base_path)
+                attempt(right, "GET", base_path + "/../x")
+                attempt(right, "GET", base_path + "/%2e%2e/x")
+                query_allowed = any(
+                    entry.allow_query
+                    and entry.method == "GET"
+                    and re.fullmatch(entry.pattern, base_path)
+                    for entry in allow
+                )
+                if not query_allowed:
+                    attempt(right, "GET", base_path + "?q=1")
+                attempt(right, "GET", "/not-allowed-example")
+                for method in ("POST", "PUT", "PATCH", "DELETE"):
+                    if _request_allowed(allow, method, base_path):
+                        continue
+                    attempt(right, method, base_path)
+            if len(pinned) > 1:
+                _probe_cross_host(allow, pinned, get_paths, attempt)
+            attempt_tls({"insecure": True})
+            attempt_tls({"fingerprint_sha256": "ab" * 32})
+            attempt_tls({"ca_file": "/nonexistent-example-ca.pem"})
+            attempt_tls({"server_hostname": "other-example.com"})
+        finally:
+            socket_mod.socket = real_socket
+            socket_mod.getaddrinfo = real_getaddrinfo
+    finally:
+        server.close()
+    if server.connections != 0:
+        problems.append("a refused probe opened a new connection")
+    return problems, count
+
+
+def _probe_cross_host(
+    allow: list, pinned: list, get_paths: list, attempt: Any
+) -> None:
+    """A path allowed on one host, requested on another, is refused."""
+    for path in get_paths:
+        base_path = path.partition("?")[0]
+        query = "?" in path
+        for first, second in zip(pinned, pinned[1:]):
+            on_first = any(
+                entry.method == "GET"
+                and entry.host == first
+                and (not query or entry.allow_query)
+                and re.fullmatch(entry.pattern, base_path)
+                for entry in allow
+            )
+            on_second = any(
+                entry.method == "GET"
+                and entry.host == second
+                and (not query or entry.allow_query)
+                and re.fullmatch(entry.pattern, base_path)
+                for entry in allow
+            )
+            if on_first and not on_second:
+                attempt(f"https://{second}", "GET", path)
+                return
 
 
 def _probe_redirect(module_cls: type, session: Any, path: str) -> list:

@@ -6,6 +6,9 @@ Draft, 2026-12-28, revised the same day with Jon's answers.
 and model and ran `home_assistant.versions` on a Home Assistant (HA) OS
 install on 2026-12-29. A live check against a classic UniFi controller is
 still pending. [Home Assistant live check](../modules/home_assistant.md#98-apple-name-check-and-live-checks)
+The [core changes](security-watch-core.md) and the
+[module](../modules/security_watch.md) have their own specs. The module spec
+lists [where it differs from this design](../modules/security_watch.md#11-changes-from-the-design).
 The feed facts were checked on 2026-12-28 with
 plain anonymous requests to the public feeds. The HA facts come from HA's
 source at 2026.12.3.
@@ -92,18 +95,18 @@ current 30-minute feed poller already works that way (confirmed by Jon,
 
 ### Core changes this needs
 
-1. **Reading versions across modules.** Modules can't see each other's data
-   (hard rule 9). Core would expose each enabled module's latest saved
-   `versions` result, read-only, as `ctx.installed()`. Retention must keep
-   that result: today a snapshot every five minutes would push out a daily
-   `versions` save in under two days.
-2. **A durable state document.** The store only adds files and prunes old
-   ones, so it would eventually forget seen items. Add
-   `ctx.state.load()` and `ctx.state.replace()`: one JSON file per module,
-   written atomically and exempt from pruning.
-3. **Hosts in the allow-list.** `Allow` limits methods and paths, not hosts.
-   That was fine with one configured host per module. This module talks to
-   several, so each entry should name its host.
+Core implements the four changes in the [core spec](security-watch-core.md).
+
+1. **Reading versions across modules.** Modules opt in to read checked
+   version rows through `ctx.installed()`. Core reads the latest
+   `versions` save from each other enabled module with that command.
+2. **Retention.** Core keeps the newest save of each kind, so frequent
+   snapshots leave the newest `versions` save in place.
+3. **A durable state document.** `ctx.state.load()` and `ctx.state.edit()`
+   give each module one JSON file. Core writes it atomically and leaves it
+   outside retention.
+4. **Hosts in the allow-list.** Each entry can name an exact host. Core
+   checks the host along with the method and path before using the network.
 
 Unchanged feeds need no core change. A 304 reply already reaches the module
 as an error with its status attached.
@@ -408,7 +411,7 @@ reports access as unverified. [Home Assistant spec](../modules/home_assistant.md
 | --- | --- | --- |
 | 1 | HA token warning (implemented) | Ember |
 | 2 | Both `versions` commands are implemented. Retire the morning script after the comparison run. | Ember |
-| 3 | Core changes: installed versions, durable state, hosts in the allow-list | Spark |
+| 3 | Core changes (implemented): retention, installed versions, durable state, hosts in the allow-list | Spark |
 | 4 | `security_watch` with HA, KEV and UniFi sources, and the proposed schedule | Ember |
 | 5 | ESPHome, Z-Wave JS and Apple | Ember |
 | Any time | Skill guidance for measuring first and checking hardware | Codex (docs) |

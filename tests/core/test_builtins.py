@@ -198,6 +198,57 @@ class TestDescribe:
         assert by_path["data.setup_skill"].type == "string"
         assert by_path["data.setup_skill"].nullable is True
 
+    def test_describe_shows_reads_installed(self, tmp_path):
+        registry = Registry.from_classes([
+            make_module("plain_mod"),
+            make_module("watcher_mod", reads_installed=True),
+        ])
+        config = make_config(tmp_path)
+        result = self.run_describe(tmp_path, registry, config)
+        by_id = {entry["id"]: entry for entry in result.data["modules"]}
+        assert by_id["plain_mod"]["reads_installed"] is False
+        assert by_id["watcher_mod"]["reads_installed"] is True
+
+    def test_describe_fields_declare_reads_installed(self):
+        from housesitter.core.builtins import DESCRIBE_FIELDS
+
+        by_path = {field.path: field for field in DESCRIBE_FIELDS}
+        assert by_path["data.modules[].reads_installed"].type == "boolean"
+
+    def test_describe_shows_http_allow(self, tmp_path):
+        registry = Registry.from_classes([
+            make_module(
+                "host_mod",
+                http_allow=(
+                    sdk.Allow("GET", r"/feed", host="feeds-example.com"),
+                    sdk.Allow("GET", r"/other", host="other-example.com"),
+                ),
+            ),
+            make_module(
+                "plain_mod",
+                http_allow=(sdk.Allow("POST", "/api/auth/login"),),
+            ),
+        ])
+        config = make_config(tmp_path)
+        result = self.run_describe(tmp_path, registry, config)
+        by_id = {entry["id"]: entry for entry in result.data["modules"]}
+        assert by_id["host_mod"]["http_allow"] == [
+            {"method": "GET", "host": "feeds-example.com", "pattern": "/feed"},
+            {"method": "GET", "host": "other-example.com", "pattern": "/other"},
+        ]
+        assert by_id["plain_mod"]["http_allow"] == [
+            {"method": "POST", "host": None, "pattern": "/api/auth/login"},
+        ]
+
+    def test_describe_fields_declare_http_allow(self):
+        from housesitter.core.builtins import DESCRIBE_FIELDS
+
+        by_path = {field.path: field for field in DESCRIBE_FIELDS}
+        assert by_path["data.modules[].http_allow[].method"].type == "string"
+        assert by_path["data.modules[].http_allow[].host"].type == "string"
+        assert by_path["data.modules[].http_allow[].host"].nullable is True
+        assert by_path["data.modules[].http_allow[].pattern"].type == "string"
+
     def test_setup_skill_with_no_modules(self, tmp_path):
         from housesitter.core import builtins as builtins_mod
 

@@ -117,6 +117,34 @@ class TestValidateModuleClass:
                 make_module("demo", config={reserved: sdk.Setting(type="string")})
             )
 
+    @pytest.mark.parametrize("bad", ["yes", 1, None])
+    def test_reads_installed_must_be_a_boolean(self, bad):
+        with pytest.raises(RegistryError):
+            validate_module_class(make_module("demo", reads_installed=bad))
+
+    def test_reads_installed_defaults_to_false(self):
+        validate_module_class(make_module("demo"))
+        assert make_module("demo").reads_installed is False
+
+    def test_host_mix_refused(self):
+        with pytest.raises(RegistryError, match="every entry or none"):
+            validate_module_class(make_module(
+                "demo",
+                http_allow=(
+                    sdk.Allow("GET", r"/a", host="a-example.com"),
+                    sdk.Allow("GET", r"/b"),
+                ),
+            ))
+
+    def test_all_hosts_allowed(self):
+        validate_module_class(make_module(
+            "demo",
+            http_allow=(
+                sdk.Allow("GET", r"/a", host="a-example.com"),
+                sdk.Allow("GET", r"/b", host="b-example.com"),
+            ),
+        ))
+
     def test_empty_allow_list_is_allowed(self):
         # A module with no network access declares no allow-list entries.
         validate_module_class(make_module("demo", http_allow=()))

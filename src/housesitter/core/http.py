@@ -94,11 +94,19 @@ class Allow:
     off and only the path part is matched. Percent-escapes and ``..``
     segments are always refused: no module needs them, and encoded
     traversal must not depend on how carefully a pattern is written.
+
+    ``host`` pins the entry to one exact lowercase DNS name: no
+    wildcards, IP addresses, ports, or upper case. Such an entry
+    matches only ``https`` on port 443 to that name; the client
+    enforces this before any name lookup or socket, and refuses every
+    TLS option (system verification only). :meth:`matches` checks the
+    method and path only; the client applies the host rule.
     """
 
     method: str
     pattern: str
     allow_query: bool = False
+    host: str | None = None
     _compiled: Any = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -108,9 +116,31 @@ class Allow:
         except re.error as exc:
             raise ValueError(f"invalid allow-list pattern: {self.pattern!r}") from exc
         object.__setattr__(self, "_compiled", compiled)
+        if self.host is not None:
+            _check_host(self.host)
 
     def matches(self, method: str, path: str) -> bool:
         return self.method == method.upper() and self._compiled.fullmatch(path) is not None
+
+
+# One DNS label: letters, digits, and hyphens, never leading or
+# trailing with one. Lowercase only: the client matches exactly.
+_HOST_LABEL = r"(?!-)[a-z0-9-]{1,63}(?<!-)"
+_HOST_RE = re.compile(_HOST_LABEL + r"(\." + _HOST_LABEL + r")*")
+
+
+def _check_host(host: str) -> None:
+    """Refuse anything that is not an exact lowercase DNS name."""
+    if (
+        not isinstance(host, str)
+        or not host
+        or len(host) > 253
+        or _HOST_RE.fullmatch(host) is None
+        # Resolvers read a numeric last label as an IPv4 address, even
+        # in short or hex forms such as 127.1 or 0x7f.1.
+        or re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host.rpartition(".")[2])
+    ):
+        raise ValueError(f"invalid allow-list host: {host!r}")
 
 
 @dataclass(frozen=True)
@@ -492,7 +522,8 @@ class Client:
     """An allow-listed session bound to one scheme, host, and port.
 
     ``allow`` is a sequence of :class:`Allow` entries (or
-    ``(method, pattern)`` / ``(method, pattern, allow_query)`` tuples).
+    ``(method, pattern)`` / ``(method, pattern, allow_query)`` /
+    ``(method, pattern, allow_query, host)`` tuples).
     ``default_timeout_s`` bounds each request when the call passes no
     deadline; ``deadline_s`` on a call is a total bound for the whole
     request — connect, TLS handshake, send, headers, and body share the
@@ -528,12 +559,22 @@ class Client:
         for entry in allow:
             if isinstance(entry, Allow):
                 entries.append(entry)
-            elif isinstance(entry, tuple) and len(entry) in (2, 3):
+            elif isinstance(entry, tuple) and len(entry) in (2, 3, 4):
                 entries.append(Allow(*entry))
             else:
                 raise ValueError(f"invalid allow-list entry: {entry!r}")
         if not entries:
             raise ValueError("allow-list must not be empty")
+        if any(entry.host is not None for entry in entries):
+            if (
+                tls.fingerprint_sha256 is not None
+                or tls.ca_file is not None
+                or tls.server_hostname is not None
+                or tls.insecure
+            ):
+                raise ValueError(
+                    "TLS options are refused when the allow-list names hosts"
+                )
         if default_timeout_s <= 0:
             raise ValueError("default_timeout_s must be positive")
         self.scheme = scheme
@@ -581,6 +622,14 @@ class Client:
                 continue
             if query is not None and not entry.allow_query:
                 continue
+            if entry.host is not None:
+                # A host entry matches only https on 443 to that exact
+                # name. This runs before any name lookup or socket, and
+                # a path allowed on one host never matches another.
+                if self.scheme != "https" or self.port != 443:
+                    continue
+                if self.host != entry.host:
+                    continue
             if entry.matches(upper, path):
                 return target
         # The message carries the method and bare path only: query values

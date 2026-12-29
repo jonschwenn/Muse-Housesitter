@@ -94,6 +94,10 @@ class _Session:
         json: Any = None,
         headers: Mapping[str, str] | None = None,
     ) -> _http.Response:
+        if self._ctx.state.held:
+            raise _http.NotAllowed(
+                "not allowed: HTTP is refused while the state file is locked"
+            )
         if self._ctx.deadline <= 0:
             raise _http.UpstreamError(
                 "timeout", "deadline passed before the request was sent"
@@ -149,6 +153,20 @@ class _NoStore:
         raise NotImplementedError("no store is attached to this context")
 
 
+class _NoState:
+    """What ``ctx.state`` is when no state was injected.
+
+    Like :class:`_NoStore`, every use raises ``NotImplementedError`` —
+    except ``held``, which reads False: with nothing attached, no lock
+    can be held, so the HTTP refusal below never misfires.
+    """
+
+    held = False
+
+    def __getattr__(self, name: str) -> Any:
+        raise NotImplementedError("no state is attached to this context")
+
+
 class ModuleContext:
     """The concrete ``sdk.Context``. Core-internal; modules see the protocol."""
 
@@ -163,6 +181,8 @@ class ModuleContext:
         client_factory: Callable[..., _http.Client] | None = None,
         store: Any = None,
         record_https_peers: bool = False,
+        installed_reader: Callable[[], tuple] | None = None,
+        state: Any = None,
     ) -> None:
         self._module = module
         self._config = _freeze(dict(config))
@@ -174,6 +194,13 @@ class ModuleContext:
         # is a stub that raises on use. Modules see only the sdk.Store
         # protocol either way.
         self._store = store if store is not None else _NoStore()
+        # The runner injects a zero-argument installed-versions reader;
+        # without one, installed() is a wiring bug, like the store.
+        self._installed_reader = installed_reader
+        # The runner injects a real ModuleState (or a read-only one for
+        # doctor and the status page); without one the state is a stub
+        # that raises on use.
+        self._state = state if state is not None else _NoState()
         self.warnings: list[str] = []
         # HTTPS peers this context's sessions connected to (doctor only):
         # bounded metadata recorded as connections happen, never clients.
@@ -202,6 +229,10 @@ class ModuleContext:
         return self._store
 
     @property
+    def state(self) -> Any:
+        return self._state
+
+    @property
     def log(self) -> logging.Logger:
         return self._log
 
@@ -216,6 +247,17 @@ class ModuleContext:
         if value.tzinfo is None or value.utcoffset() is None:
             raise ValueError("now() must return a timezone-aware datetime")
         return value.astimezone(timezone.utc)
+
+    def installed(self) -> tuple:
+        if not getattr(self._module, "reads_installed", False):
+            raise _http.NotAllowed(
+                "not allowed: this module does not read installed versions"
+            )
+        if self._installed_reader is None:
+            raise NotImplementedError(
+                "no installed-versions reader is attached to this context"
+            )
+        return self._installed_reader()
 
     def secret(self, name: str) -> str:
         try:
@@ -236,6 +278,12 @@ class ModuleContext:
         tls: Mapping[str, Any] | None = None,
         timeout_s: float | None = None,
     ) -> _Session:
+        # A slow feed inside edit() would block every other state user,
+        # so network reads belong before the block, never inside it.
+        if self._state.held:
+            raise _http.NotAllowed(
+                "not allowed: HTTP is refused while the state file is locked"
+            )
         # Every error below is raised outside its ``except`` block and never
         # quotes base_url: a URL may carry userinfo (a password), and the
         # parser's own messages echo the text into ``__context__``.
