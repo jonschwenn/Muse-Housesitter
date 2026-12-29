@@ -1070,6 +1070,17 @@ def test_https_failure_never_falls_back_to_plain_http(tmp_path):
     assert saved_files(info) == []
 
 
+def test_tls_failure_never_falls_back_to_plain_http(tmp_path):
+    # A real HTTPS attempt against a plain HTTP port on loopback.
+    _routes_dict, server = _shared_server()
+    outcome, info = run_case(
+        tmp_path, _routes(states_obj=[_row()]), real_http=True,
+        config={"base_url": f"https://127.0.0.1:{server.port}"})
+    assert_error(outcome, "upstream_tls")
+    assert info["requests"] == []
+    assert saved_files(info) == []
+
+
 def test_get_repeats_plain_http_warning_and_drops_near_miss(tmp_path):
     home = SavedHome(tmp_path, _routes(states_obj=[_row()]))
     try:
