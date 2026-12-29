@@ -221,6 +221,22 @@
       ]
     },
     {
+      "id": "home-assistant-versions-typical",
+      "title": "Home Assistant installed versions from the fake, plus a get of that save",
+      "argv": ["invoke", "housesitter.home_assistant.versions"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical"},
+      "steps": [
+        {"argv": ["invoke", "housesitter.home_assistant.versions"]},
+        {"argv": ["invoke", "housesitter.home_assistant.get", "--params", "{\"id\": \"$saved_id(0)\"}"]}
+      ]
+    },
+    {
+      "id": "home-assistant-versions-no-updates",
+      "title": "Home Assistant installed versions with no update entities",
+      "argv": ["invoke", "housesitter.home_assistant.versions"],
+      "fake": {"module": "home_assistant", "fixture_set": "empty"}
+    },
+    {
       "id": "home-assistant-doctor-check",
       "title": "Home Assistant doctor check against the fake",
       "argv": ["doctor", "--check"],
