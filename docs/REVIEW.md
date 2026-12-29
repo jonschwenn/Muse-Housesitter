@@ -33,8 +33,9 @@ PR. It checks out the PR merge commit as the head tree, fetches the event's
 exact base and head commits by SHA at depth 1, and adds a base worktree
 (D38). [`scripts/pr_evidence.py`](../scripts/pr_evidence.py) runs the
 scenarios on both trees. A report build failure fails `evidence` and
-`ci-ok`. The report flags head exits that differ from `"expect_exit"`
-(default 0). [`tests/test_pr_evidence.py`](../tests/test_pr_evidence.py) fails on them.
+`ci-ok`. So does a scenario whose head exit differs from its `"expect_exit"`
+(default 0). The report is still written, shown and uploaded, and names the
+scenario at the top (D63).
 
 The table shows each scenario's status (including new and removed),
 exit codes and raw stdout size as the Muse SDK measures it. For a stepped
@@ -178,7 +179,7 @@ environment variables. PR content stays data throughout.
 A test in `tests/test_ci_guard.py`
 checks that local imports from `tests/` and file loads from `scripts/`
 used by protected suites are also protected (the full path list is in
-D16). It follows imports transitively, including static imports at any
+[`scripts/ci_guard.py`](../scripts/ci_guard.py)). It follows imports transitively, including static imports at any
 depth, relative imports, `from package import submodule`, parent package
 `__init__.py` files, and `tests.*` imports from the repository root.
 It also covers literal-string `import_module` and `__import__` calls,

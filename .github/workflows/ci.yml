@@ -16,8 +16,9 @@
 #   fake the evidence in its own run, but it cannot get a green
 #   `ci-ok`/`ci-guard` pair onto `main` through the guard.
 # - The evidence job runs PR code (the report builder) with a read-only
-#   token. A report build failure fails `evidence` and `ci-ok`. See
-#   docs/REVIEW.md, "Evidence".
+#   token. A report build failure, or a scenario that exits with a code it
+#   doesn't expect (D63), fails `evidence` and `ci-ok`. See docs/REVIEW.md,
+#   "Evidence".
 # - Checkouts don't persist credentials.
 name: CI
 
@@ -146,8 +147,12 @@ jobs:
           --base-tree base --head-tree head --out evidence.md
           --results-out results.json
           --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
+      # Also after a failed build: an unexpected exit fails that step but
+      # still writes the report that explains it. A refused leak or an
+      # oversized report leaves no evidence.md to show.
       - name: Show it in the job summary
-        run: cat evidence.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+        run: if [ -f evidence.md ]; then cat evidence.md >> "$GITHUB_STEP_SUMMARY"; fi
       # Always runs: when the report itself cannot fit its budget, the
       # build step fails but results.json still uploads (docs/REVIEW.md,
       # "Evidence").

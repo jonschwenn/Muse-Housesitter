@@ -16,6 +16,9 @@ marker that every planted test value contains. If the marker appears anywhere,
 it writes neither file and exits 2, so a bug that prints a planted secret can
 never publish it.
 
+When a scenario's head run exits with a code it doesn't expect, both files are
+still written, and the script exits 3 so the job fails with the report to read.
+
 Usage:
     python scripts/pr_evidence.py --base-tree BASE --head-tree HEAD \
         --out evidence.md --results-out results.json \
@@ -462,8 +465,9 @@ def load_scenarios(tree: Path) -> tuple[list[dict], list[str]]:
     Every scenario must be an object with an id matching
     ``[A-Za-z0-9_.-]{1,64}`` and, if present, a string title of at most 200
     characters with no control characters or lone surrogates; ids must be
-    unique. Errors name the scenario's position and show only a short
-    escaped piece of the bad value.
+    unique; ``expect_exit`` is a whole number from 0 to 255.
+    Errors name the scenario's position and show only a short escaped piece
+    of the bad value.
     """
     path = tree / SCENARIOS
     if not path.exists():
@@ -511,6 +515,13 @@ def load_scenarios(tree: Path) -> tuple[list[dict], list[str]]:
         seen[ident] = index
         if "title" in scenario:
             _check_title(where, scenario["title"])
+        # A boolean is refused too: True == 1, so it would accept exit 1.
+        expected = scenario.get("expect_exit", 0)
+        if type(expected) is not int or not 0 <= expected <= 255:
+            raise ScenariosError(
+                f"{where} has a bad expect_exit: must be a whole number from "
+                f"0 to 255, got {_preview(expected)}"
+            )
     return scenarios, data.get("volatile_keys", [])
 
 
@@ -1778,7 +1789,7 @@ def text_parts_from_results(
             status = "unchanged"
         else:
             status = "changed"
-        if entry["exit_after"] != entry["expected_exit"]:
+        if _exit_is_unexpected(entry):
             unexpected.append(
                 f"{code_span(_inline(entry['id']))} exited "
                 f"{entry['exit_after']}, expected {entry['expected_exit']}"
@@ -1914,6 +1925,10 @@ def _refuse_leak(out: Path, results_out: Path, hits: list[str]) -> int:
     return 2
 
 
+def _exit_is_unexpected(entry: dict) -> bool:
+    return entry["exit_after"] != entry["expected_exit"]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base-tree", type=Path, required=True)
@@ -1978,6 +1993,23 @@ def main(argv: list[str] | None = None) -> int:
         return _refuse_leak(args.out, args.results_out, ["side report, report text"])
     args.results_out.write_text(serialized, encoding="utf-8")
     args.out.write_text(report, encoding="utf-8")
+    strict = tools_required()
+    wrong = [
+        entry["id"]
+        for entry in results["scenarios"]
+        if _exit_is_unexpected(entry)
+        # A missing local tool is a visible skip. In CI it already failed the
+        # build above, so nothing is excused there.
+        and (strict or "\n(skipped" not in entry["after"])
+    ]
+    if wrong:
+        print(
+            "pr_evidence: unexpected exit in: "
+            + ", ".join(_inline(ident) for ident in wrong)
+            + "; the report was still written",
+            file=sys.stderr,
+        )
+        return 3
     return 0
 
 

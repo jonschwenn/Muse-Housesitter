@@ -46,6 +46,10 @@ EXACT_PROTECTED = {
     # The evidence report builder and the test-results parser: PR code that
     # produces the evidence report and the test job summaries.
     "scripts/pr_evidence.py": "builds the evidence report",
+    "scripts/fake_unifi.py": "answers the evidence scenarios as UniFi and "
+    "Home Assistant",
+    "scripts/fake_feeds.py": "answers the security watch evidence scenarios "
+    "and blocks the network",
     "scripts/test_results.py": "parses test XML for the job summary table",
     # The guard itself and the tests that pin all of the above: editing the
     # tests could mask a weakened script, so they are protected too.

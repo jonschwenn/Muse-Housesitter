@@ -31,6 +31,8 @@ SPEC.loader.exec_module(ci_guard)
         "tests/conformance/test_example.py",
         "tests/evidence/scenarios.json",
         "scripts/pr_evidence.py",
+        "scripts/fake_unifi.py",
+        "scripts/fake_feeds.py",
         "scripts/ci_guard.py",
         "scripts/hygiene_scan.py",
         "scripts/test_results.py",
@@ -84,7 +86,6 @@ def test_protected_paths_are_caught(path):
         "docs/GITHUB.md",
         "README.md",
         "web/status.css",
-        "scripts/fake_unifi.py",
         # D48 deleted the publisher, the UI capture, and the shared checks
         # outright; their paths are no longer protected.
         "scripts/ui_evidence.py",
