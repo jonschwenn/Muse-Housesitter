@@ -44,7 +44,7 @@ supplies them:
 |------|-----|
 | **Drop-in commands** (primary) | `housesitter install-commands` writes one SDK drop-in JSON file per command into `/etc/musegadget/commands.d/`. Muse sees them next to the built-ins, with their descriptions and parameters. After a `systemctl restart musegadget` they are callable. |
 | **CLI via `system.run`** (fallback) | `housesitter invoke <command> --params '{...}'` prints the same envelope. This is useful before the drop-ins are installed, and for Muse to explore. |
-| **`housesitter.describe`** | Returns the list of installed modules and each module's `SKILL.md`, so Muse gets its guidance from the device, versioned with the code. |
+| **`housesitter.describe`** | Returns the core setup guide, the list of installed modules, and each module's `SKILL.md`, so Muse gets its guidance from the device, versioned with the code. |
 | **Paging via `get`** | A module can save full results and declare a paging command (often `get`). When output is truncated, `more` gives the next call. Paging handlers run through the same identifier policy. |
 
 Housesitter does **not** use `musegadget send-user-msg` in v1. Muse
@@ -90,7 +90,7 @@ These come from the SDK's `commands.py`, `executor.py`, and README, as of
 | Command | Output and behaviour |
 |---------|----------------------|
 | `--version` | Prints the package version. With a build stamp, adds the first 12 commit digits in parentheses, followed by `, modified` inside the parentheses if tracked files differed from the commit at install time. |
-| `invoke <full name> [--params JSON]` | One compact JSON envelope on stdout. Params come from `--params` when supplied, otherwise stdin; blank input means `{}`. A failed stdin read gives `bad_params`, "cannot read params from stdin". Failure exits 1 and prints the error line last on stderr. |
+| `invoke <full name> [--params JSON]` | One compact JSON envelope on stdout. Params come from `--params` when supplied, otherwise stdin; blank input means `{}`. An interactive terminal stdin is not read and also means `{}`. A failed stdin read gives `bad_params`, "cannot read params from stdin". Failure exits 1 and prints the error line last on stderr. |
 | `list [--json]` | Sorted commands, including disabled modules and core commands. Text is tab-separated name, status (`enabled`, `disabled`, or `core`), and first sentence of the description. `--json` returns an array of `{name, status, description}`. |
 | `describe` | Same as `invoke housesitter.describe` (§3.2). |
 | `doctor [--check]` | Same as `invoke housesitter.doctor`, with `{"check": true}` when requested (§3.2). |
@@ -133,7 +133,11 @@ they print the musegadget restart command and warning.
 The core commands run through the runner and return envelopes with module
 `housesitter` and schemas `housesitter.describe/1` and `housesitter.doctor/1`.
 
-`describe` returns `data.modules` and `data.core_commands`. Each module has
+`describe` returns `data.modules`, `data.core_commands`, and `data.setup_skill`.
+`setup_skill` contains the text of the packaged `core/SKILL.md` even
+when no module is enabled. It is null with an envelope warning if the
+guide is missing or over 32 KiB. The schema remains `housesitter.describe/1`.
+Each module has
 `id`, `title`, `version`, `third_party`, `enabled`, `skill`, and `commands`.
 Each command has `name`, `description`, `required`, `optional`, and
 `timeout_ms`. `required` and `optional` are lists sorted by parameter name,
@@ -200,9 +204,9 @@ uppercase hex, or null. It is an identifier, so it is left out under
 `upstream_tls`, `upstream_unexpected`) or null. The fingerprint is the
 certificate seen on that second handshake. If one address fronts several
 TLS servers, or the certificate changes between the two connections, it can
-differ from what the check saw. It is for the owner to compare with the
-console's own display. An unverified handshake
-does not authenticate the console. A plain-HTTP session has no entry.
+differ from what the check saw. An unverified handshake does not
+authenticate the console. Comparing the result with a fingerprint from
+the console is an optional check (D57). A plain-HTTP session has no entry.
 
 Installed drop-in reads use non-blocking, no-follow opens and accept only
 regular files. They read at most 64 KiB + 1 bytes, so a huge file is never

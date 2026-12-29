@@ -241,6 +241,12 @@
       "title": "Home Assistant doctor check against the fake",
       "argv": ["doctor", "--check"],
       "fake": {"module": "home_assistant", "fixture_set": "typical"}
+    },
+    {
+      "id": "home-assistant-doctor-check-admin",
+      "title": "Home Assistant doctor check with an administrator token (counted access problem)",
+      "argv": ["doctor", "--check"],
+      "fake": {"module": "home_assistant", "fixture_set": "typical", "admin_role": true}
     }
   ]
 }

@@ -692,6 +692,12 @@ class TestPackaging:
             if (d / "SKILL.md").is_file()
         }
         assert expected, "no module SKILL.md found in the source tree"
+        # The core setup guide ships the same way: describe returns it
+        # as data.setup_skill instead of a "SKILL.md ... is missing"
+        # warning for housesitter.
+        core_skill = ROOT / "src" / "housesitter" / "core" / "SKILL.md"
+        assert core_skill.is_file(), "no core SKILL.md found in the source tree"
+        expected.add("housesitter/core/SKILL.md")
         assert expected <= names, f"missing from the wheel: {sorted(expected - names)}"
         # A wheel install in a fresh venv describes the skill, not a
         # "missing" warning. A failing describe fails the test.
@@ -714,6 +720,12 @@ class TestPackaging:
             / "unifi_wifi" / "SKILL.md"
         ).read_text(encoding="utf-8")
         assert source[:200] in skill
+        setup_skill = envelope["data"]["setup_skill"]
+        assert setup_skill, "installed describe has no setup guide text"
+        core_source = (
+            ROOT / "src" / "housesitter" / "core" / "SKILL.md"
+        ).read_text(encoding="utf-8")
+        assert core_source[:200] in setup_skill
 
 
 # -- review findings (adversarial review of #14) -----------------------------

@@ -137,7 +137,8 @@ verification applies. That fails on self-signed consoles with a clear
 `upstream_tls` error that names the three `tls` options above.
 `housesitter doctor --check` shows the fingerprint the console presents, in
 `data.modules[].tls[]`, even when verification fails (ARCHITECTURE §3.2).
-The owner compares it with the one the console shows before pinning it.
+Muse can save the pin with the owner's approval. The owner can supply a
+fingerprint from the console for Muse to compare before saving (D57).
 The fingerprint is not a secret. **Planned (core):** include it in the
 `upstream_tls` error itself.
 
@@ -663,7 +664,13 @@ call any local account "admin" (INSTALL §2).
 Rows are checked top to bottom: a sign of write access wins. The
 `problem:` line makes doctor count a problem (MODULES §2). A failed role
 read never fails the check. A sysinfo failure still fails it before the role
-is read. `snapshot` never reads `self`.
+is read.
+
+### 5.1 Account access during setup and collection
+
+Housesitter permits collection with an admin account. During setup,
+Muse explains the risk and lets the owner choose whether to continue
+with that account. Neither `snapshot` nor `versions` reads `self`.
 
 ## 6. Tests
 

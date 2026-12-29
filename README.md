@@ -26,6 +26,9 @@ the two systems below. Housesitter is still early in development.
 3. Run [`housesitter config-check` and `housesitter doctor --check`](docs/INSTALL.md#5-check-the-connection) on the Pi.
 4. [Ask Muse for a first reading](docs/INSTALL.md#6-try-it-in-muse).
 
+After installation, you can ask Muse to walk you through connecting and
+checking your systems.
+
 ## Ask Muse
 
 <img align="right" src="docs/images/mascot.png" width="108" alt="Housesitter mascot">

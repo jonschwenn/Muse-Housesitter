@@ -78,7 +78,7 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
      including adversarial testing that tries to break code.
    - Codex writes the front end (`web/`) and documentation prose
      (`docs/`, `AGENTS.md`, `docs/DECISIONS.md` entries, module `SKILL.md`
-     files, and `README.md`, following D56 for the README).
+     files, and `README.md`, following D58 for the README).
    - Claude handles orchestration, backend design, briefs, final verification,
      and PRs.
 
@@ -315,7 +315,7 @@ scripts/   pr_evidence.py
 web/       status.css
 src/housesitter/
   sdk.py              public module API: Module, Command, Param, Context, Result
-  core/               CLI, registry, config, secrets, http, envelope, storage, dropins
+  core/               CLI, registry, config, secrets, http, envelope, storage, dropins, SKILL.md
   modules/<id>/       __init__.py (the Module), SKILL.md, normalise.py, ...
 tests/
   conformance/  modules/<id>/  fixtures/<id>/  live/

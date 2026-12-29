@@ -392,19 +392,14 @@ at first.
 | Skill | Where it goes |
 | --- | --- |
 | **Watch-state bookkeeping** | The `ctx.state` addition and the rules above. Reuse them for the next watch, and don't build a general framework yet. |
-| **Access-scope check** | `doctor --check`. UniFi already checks for View Only, though its field names are unconfirmed on a real console. HA checks token acceptance and reports account access as unverified. |
+| **Access-scope check** | `doctor --check`. UniFi checks for View Only, though its field names are unconfirmed on a real console. HA verifies that the token works and checks whether it belongs to an administrator. |
 | **Measure before recommending** | `unifi_wifi` `SKILL.md`: take a snapshot first. When a metric jumps, compare firmware between snapshots and read the release notes before calling it a fault. Your 6.7.63 example fits here once its release note is linked. I haven't checked it. |
 | **Identifier hygiene** | Aggregate-only output in the new commands. The wider default is still open. |
 | **Hardware verification** | `unifi_wifi` `SKILL.md`: confirm the exact model, part location and indicator meaning from records or the manufacturer. If that isn't possible, say so. |
 
-Doctor tells owners to treat the HA token as able to control devices,
-even with Administrator off. That line is informational. HA Settings
-cannot assign the Read only group
-([spec](../modules/home_assistant.md#8-account-access-in-doctor)).
-
-None of the current HA reads reveals the group. One admin-only read, an
-invented config-flow ID, might tell administrators apart, but it is
-untested. It would not separate ordinary users from Read only.
+Doctor counts an administrator token as a problem. A verified non-admin
+token can still control devices. If the check is inconclusive, doctor
+reports access as unverified. [Home Assistant spec](../modules/home_assistant.md#8-account-access-in-doctor)
 
 ## Order of work
 

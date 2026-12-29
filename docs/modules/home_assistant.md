@@ -3,8 +3,8 @@
 Status: implemented in version 0.1.0. The module collects current states,
 recorded history and installed versions, and reads saved results. Live
 checks against a Home Assistant instance are still open (§7, §9.8). Jon
-approved the doctor and `versions` specs on 2026-12-28. The doctor line
-(§8) and the `versions` command (§9) are implemented.
+approved the doctor and `versions` specs on 2026-12-28. Doctor checks
+administrator access (§8). The `versions` command (§9) is implemented.
 
 Schemas: `housesitter.home_assistant.snapshot/1`,
 `housesitter.home_assistant.history/1`, `housesitter.home_assistant.versions/1`
@@ -63,6 +63,7 @@ Run REST reads through `ctx.http` on demand.
 | Method | Full path match | Query | Used by |
 |--------|-----------------|-------|---------|
 | GET | `/api/config` | refused | Doctor, snapshot source and versions |
+| GET | `/api/backup/download/housesitter-access-check` | refused | Doctor access check (§8.1) |
 | GET | `/api/states` | refused | Snapshot and versions |
 | GET | `/api/history/period/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z` | allowed | History |
 
@@ -383,17 +384,18 @@ unless changed). Set 0 to keep all files. A save that lands out of order
 can briefly leave one extra file. Saved states retain identifiers and can
 reveal routines.
 
-With `doctor --check`, the module makes one request, `GET /api/config`,
-under doctor's shared deadline. The response does not reveal the account's group.
-The core maps 401 and 403 to `upstream_auth`. A successful check returns
-these lines in order.
+With `doctor --check`, the module first sends `GET /api/config` under
+doctor's shared deadline. A failed token check ends the module check
+without a second request. A 401 or 403 from this first request gives
+`upstream_auth`. On success, the module sends the access request in §8.1
+under the same deadline and returns these lines in order.
 
-- `Home Assistant answered and accepted the token`
-- `account access: not verified. Treat this token as able to control devices: Home Assistant users made in Settings can, even with Administrator off. Housesitter only sends reads.`
+1. `Home Assistant answered and accepted the token`
+2. The fixed account access line from §8.1.
+3. Over plain HTTP only, the plain HTTP warning from §4.0.
 
-Over HTTP only, doctor adds the plain HTTP warning from §4.0 as the last
-check line. The account access line and the HTTP warning are fixed
-informational text. Neither counts as a problem.
+Of these lines, only the administrator finding counts as a problem. It sets
+the module's `problem` to `check_problem`.
 
 ## 6. Tests
 
@@ -407,6 +409,11 @@ and absence of a request after invalid params.
 Check transport refusals before token reads or requests. Check the warning
 and its order in HTTP collections, saved reads and doctor, and
 its absence over HTTPS.
+
+For doctor, pin request order, no second request on token-check failure,
+and the fixed lines for administrator, non-administrator and unverified
+access. Check that only the administrator line sets `check_problem` and
+that collection never calls the access route.
 
 Include long, injection-style strings, controls, bidi, zero-width and
 surrogate characters, huge numbers and non-finite values. Plant secrets
@@ -423,11 +430,10 @@ versions cases.
 
 - **HA-1.** Verify unencoded `Z` timestamps in the history path and query
   against a real Home Assistant instance.
-- **HA-2.** The UI gives owners no way to assign Read only. This comes
-  from a source check of HA 2026.12.3 and its frontend on 2026-12-28.
-  Live verification is open. HA's admin WebSocket call accepts the group,
-  but nobody has tested that here. Saving the user in Settings later would
-  move it back to Users. Decide later whether to document that route. See §8.
+- **HA-2.** The UI gives owners no way to assign Read only, based on the
+  2026-12-28 source check of HA 2026.12.3 and its frontend. Live UI
+  verification is open. The Read only group has been ruled out as a
+  setup option because it can still run commands in HA 2026.12.3. See §8.
 - **HA-3 (dropped).** HEAD error-log probe needs test evidence to revisit.
 - **HA-4.** Measure a large states response against the 8 MiB cap.
 - **HA-5.** **Planned**: WebSocket transport for area and device names
@@ -443,8 +449,53 @@ versions cases.
 
 In the Home Assistant 2026.12.3 source, Users and Administrators share
 the policy `{entities: true}`, which lets both groups control devices.
-Only the Read only group is limited to reads. Doctor reports account
-access as unverified because its request cannot distinguish these groups (§5).
+Doctor checks whether a token belongs to an administrator. If the check
+cannot establish that, it reports access as unverified (§5 and §8.1).
+
+In Claude's 2026-12-29 test on a throwaway HA 2026.12.3 instance, a
+Read only group token got 401 when toggling a helper. The token could
+still call `shell_command`, which ran, and `script.turn_on` returned
+200, although the toggle inside the script had no effect. The group
+can perform actions, so Housesitter does not document it as a read-only
+setup option. This has not been tested on Jon's own Home Assistant.
+
+### 8.1 Access check
+
+After `GET /api/config` succeeds, doctor sends
+`GET /api/backup/download/housesitter-access-check` with no query. The
+allow-list permits that exact GET path and refuses queries. HA requires
+`agent_id` before it looks up a backup, so this request cannot download
+one. Doctor uses the probe status for the account access line.
+
+| Probe response | Doctor line |
+| --- | --- |
+| 400 (administrator, missing `agent_id`) | `problem: this token belongs to an administrator. In Home Assistant, turn Administrator off for the Housesitter user, or create a new token while signed in as that user.` |
+| 401 (non-administrator) | `account access: not an administrator (verified from the API). This token can still control devices: Home Assistant has no read-only token. Housesitter only sends reads.` |
+| Any other outcome, including 404 without the backup integration or on HA before 2025.1, 403, 5xx, redirect, or timeout | `account access: not verified. Treat this token as able to control devices: Home Assistant users made in Settings can, even with Administrator off. Housesitter only sends reads.` |
+
+Doctor interprets 401 from the probe as an access finding because
+`/api/config` already accepted the token. Probe failures leave access
+unverified and keep the token-accepted line. A reverse proxy that answers
+this path with its own 401 would make an administrator token read as
+non-administrator, because doctor sees only the status.
+
+Claude tested this on 2026-12-29 with a throwaway HA 2026.12.3 instance
+installed with pip on loopback, invented users, and real long-lived tokens.
+The owner and an administrator got 400. A non-admin and a Read only user
+got 401. HA showed no notification. The 2025.1.0 and 2025.12.0 source has
+the same handler logic.
+
+The rejected `GET /api/config/config_entries/flow/<invented id>` probe
+also distinguished administrators (404) from non-admins (401). Every
+non-admin run raised HA's “Login attempt failed” notification and the
+source shows that it counts toward an IP ban. A write probe would
+violate hard rule 1.
+
+### 8.2 Account access during setup and collection
+
+Housesitter permits collection with an administrator token. During setup,
+Muse explains the risk and lets the owner choose whether to continue
+with that token. Collection never runs the access check.
 
 ## 9. `versions` command
 

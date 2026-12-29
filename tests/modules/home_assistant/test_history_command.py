@@ -330,6 +330,19 @@ def test_history_typical_exact_output_path_auth_and_save(tmp_path):
     assert_no_token(outcome, info)
 
 
+def test_history_with_admin_token_sends_no_probe(tmp_path):
+    path = hist_path("2026-12-01T00:00:00Z", [ID_A])
+    routes = hist_routes([hrow()])
+    routes[("GET", "/api/backup/download/housesitter-access-check")] = Canned(
+        status=400, body=b"{}")
+    outcome, info = run_case(
+        tmp_path, routes,
+        params={"entity_ids": [ID_A], "hours": 1, "end_time": END})
+    assert outcome.exit_code == 0, outcome.envelope
+    assert request_targets(info) == [("GET", path)]
+    assert_no_token(outcome, info)
+
+
 def test_history_empty_payload(tmp_path):
     outcome, info = run_case(
         tmp_path, hist_routes([]),
