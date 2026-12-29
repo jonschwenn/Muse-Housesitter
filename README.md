@@ -122,6 +122,8 @@ You need a Raspberry Pi paired with Muse, the updated Linux gadget SDK, Python 3
 3. [Connect Home Assistant](docs/INSTALL.md#4-connect-home-assistant) if you use it.
 4. Run [`housesitter doctor --check`](docs/INSTALL.md#5-check-the-connection) on the Pi, then [try a question in Muse](docs/INSTALL.md#6-try-it-in-muse).
 
+After installation, you can ask Muse to walk you through connecting and checking your systems.
+
 Housesitter is still early in development.
 
 ## Principles

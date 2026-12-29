@@ -1,6 +1,7 @@
 # Home Assistant as a Housesitter data source
 
-Draft, 2026-12-18. **Planned**. No code exists.
+Original design, 2026-12-18. See the [module spec](../modules/home_assistant.md)
+for current behaviour.
 
 ## Questions for Jon
 
@@ -42,8 +43,9 @@ reader can treat them like any other eligible entity.
 
 - **REST.** GET reads include health, configuration, states, history,
   logbook, calendars, cameras, error logs, and lists of components, events
-  and services. V1 allows exactly three GET routes for config, states and
-  filtered history. The core rejects the health route's trailing slash.
+  and services. Collection uses three GET routes for config, states and
+  filtered history. Doctor also uses an allow-listed access check.
+  The core rejects the health route's trailing slash.
   Template rendering and config checking use admin POSTs, outside the v1
   allow-list. Setting or deleting state, firing events, calling services and
   submitting intents or conversation requests are also outside it.
@@ -65,7 +67,7 @@ reader can treat them like any other eligible entity.
 
 | Option | What it needs | Hard rule 1 verdict |
 |--------|---------------|---------------------|
-| REST reader | Core HTTP client and three allow-listed GET routes. | Meets the rule with the proposed allow-list. |
+| REST reader | Core HTTP client and fixed allow-listed GET routes. | Meets the rule with the documented allow-list. |
 | WebSocket | A new core transport and message-type allow-list. Python's stdlib has no WebSocket client. | Outside the current rule. Requires Jon's explicit amendment and a decision entry. |
 | HA's MCP server | OAuth, streaming and HA tool exposure settings. | Outside the current rule. The path allow-list cannot distinguish reads from controls and Housesitter cannot verify HA's read-only switch. |
 | Add-on or custom integration | Deployment in HA and work tied to its releases. An integration runs with the full `hass` object. | Outside the proposed read boundary. In-process access bypasses the core allow-list, and the deployment moves collection away from the SDK on the Pi. |
@@ -76,8 +78,9 @@ Use a dedicated HA user with Administrator off. This account can still
 control devices. Long-lived tokens are created in the user's profile, are
 valid for ten years, and act as that user without separate token scopes.
 The owner can revoke the token in the profile. With `doctor --check`,
-the module checks token acceptance with `GET /api/config` and reports
-account access as unverified.
+the module checks token acceptance with `GET /api/config`, then checks
+whether the token belongs to an administrator. An inconclusive result
+leaves access unverified. [Doctor access check](../modules/home_assistant.md#81-access-check)
 [HA authentication](https://developers.home-assistant.io/docs/auth_api/)
 · [HA permissions](https://developers.home-assistant.io/docs/auth_permissions/)
 
