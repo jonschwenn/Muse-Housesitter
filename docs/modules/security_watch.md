@@ -207,7 +207,8 @@ fixes for one product, one for each release line (the first two groups):
 9.0.118, 10.1.89 and 10.2.97. These replace lines 2 to 4 above:
 
 1. If a fix is on the installed version's line, the installed version is
-   `affected` below it and `not_affected` from it onwards.
+   `affected` below it and `not_affected` from it onwards. If several are, use the
+   highest.
 2. Otherwise, below every fix it is `affected`, above every fix it is
    `not_affected`, and in between it is `unknown`.
 
