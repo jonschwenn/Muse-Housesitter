@@ -78,8 +78,7 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
      including adversarial testing that tries to break code.
    - Codex writes the front end (`web/`) and documentation prose
      (`docs/`, `AGENTS.md`, `docs/DECISIONS.md` entries, module `SKILL.md`
-     files, and `README.md`, leaving Jon's own introduction as he wrote
-     it, D20).
+     files, and `README.md`, following D56 for the README).
    - Claude handles orchestration, backend design, briefs, final verification,
      and PRs.
 
