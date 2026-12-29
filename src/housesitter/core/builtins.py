@@ -85,6 +85,10 @@ DESCRIBE_FIELDS = (
     sdk.Field("data.modules[].version", "string"),
     sdk.Field("data.modules[].third_party", "boolean"),
     sdk.Field("data.modules[].enabled", "boolean"),
+    sdk.Field("data.modules[].reads_installed", "boolean"),
+    sdk.Field("data.modules[].http_allow[].method", "string"),
+    sdk.Field("data.modules[].http_allow[].host", "string", nullable=True),
+    sdk.Field("data.modules[].http_allow[].pattern", "string"),
     sdk.Field("data.modules[].skill", "string", nullable=True),
     sdk.Field("data.modules[].commands[].name", "string"),
     sdk.Field("data.modules[].commands[].description", "string"),
@@ -358,6 +362,14 @@ class CoreCommands:
                 _command_shape(f"housesitter.{module_id}.{cmd.name}", cmd)
                 for cmd in entry.cls.commands
             ]
+            http_allow = [
+                {
+                    "method": allow_entry.method,
+                    "host": allow_entry.host,
+                    "pattern": allow_entry.pattern,
+                }
+                for allow_entry in entry.cls.http_allow
+            ]
             skill, warning = _read_skill_text(entry.cls, module_id)
             if warning is not None:
                 warnings.append(warning)
@@ -368,6 +380,10 @@ class CoreCommands:
                     "version": entry.cls.version,
                     "third_party": bool(entry.third_party),
                     "enabled": enabled,
+                    "reads_installed": bool(
+                        getattr(entry.cls, "reads_installed", False)
+                    ),
+                    "http_allow": http_allow,
                     "commands": commands,
                     "skill": skill,
                 }
@@ -814,6 +830,8 @@ class CoreCommands:
         self, entry: Any, endpoints: list, deadline: float, warnings: list
     ) -> tuple:
         from housesitter.core import context as _ctx_mod
+        from housesitter.core import installed as _installed_mod
+        from housesitter.core import state as _state_mod
 
         # A module whose turn comes after the shared deadline is not even
         # constructed: its setup could fail or eat the report's reserve.
@@ -846,6 +864,13 @@ class CoreCommands:
             deadline_monotonic=deadline,
             store=_ReadOnlyStore(data_store),
             record_https_peers=True,
+            installed_reader=_installed_mod.reader_for(
+                module_id, self._registry, self._config, self._env
+            ),
+            state=_state_mod.ReadOnlyState(
+                _state_mod.ModuleState(module_id, env=self._env),
+                "doctor checks are read-only",
+            ),
         )
         try:
             raw = instance.check(check_ctx)
@@ -886,6 +911,7 @@ class CoreCommands:
 def _mapped_code(exc: Exception) -> str:
     """Map a module check failure to a stable code, never its text."""
     from housesitter.core import http as _http
+    from housesitter.core import state as _state_mod
 
     if isinstance(exc, sdk.CommandError):
         return exc.code
@@ -894,6 +920,8 @@ def _mapped_code(exc: Exception) -> str:
     if isinstance(exc, _http.NotAllowed):
         return "not_allowed"
     if isinstance(exc, _store.StoreError):
+        return exc.code
+    if isinstance(exc, _state_mod.StateError):
         return exc.code
     try:
         from housesitter.core import secrets as _secrets_mod

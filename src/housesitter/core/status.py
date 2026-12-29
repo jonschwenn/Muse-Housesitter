@@ -29,7 +29,9 @@ from urllib.parse import urlsplit
 from housesitter import __version__, sdk
 from housesitter.core import activity as _activity
 from housesitter.core import build as _build
+from housesitter.core import installed as _installed
 from housesitter.core import runner as _runner
+from housesitter.core import state as _state_mod
 from housesitter.core.config import ConfigError
 from housesitter.core.context import ModuleContext
 from housesitter.core.envelope import sanitize_label
@@ -304,9 +306,12 @@ class _StatusContext:
     modes; the server never writes regardless of permissions.
     """
 
-    def __init__(self, inner: ModuleContext, store: Any) -> None:
+    def __init__(self, inner: ModuleContext, store: Any, state: Any) -> None:
         self._inner = inner
         self._store = _ReadOnlyStore(store)
+        self._state = _state_mod.ReadOnlyState(
+            state, "the status page is read-only"
+        )
 
     @property
     def module_id(self) -> str:
@@ -319,6 +324,10 @@ class _StatusContext:
     @property
     def store(self) -> Any:
         return self._store
+
+    @property
+    def state(self) -> Any:
+        return self._state
 
     @property
     def log(self) -> Any:
@@ -338,6 +347,10 @@ class _StatusContext:
     def secret(self, name: str) -> str:
         raise RuntimeError("the status page never reads secrets")
 
+    def installed(self) -> tuple:
+        # Local files only, like the store reads above.
+        return self._inner.installed()
+
     def http(
         self, base_url: str, *, tls: Any = None, timeout_s: float | None = None
     ) -> Any:
@@ -353,6 +366,7 @@ def _status_context(
     data_store = FileStore(
         module_id, env=env, retention=config.module(module_id).retention
     )
+    module_state = _state_mod.ModuleState(module_id, env=env)
     inner = ModuleContext(
         instance,
         dict(config.module(module_id).settings),
@@ -361,8 +375,11 @@ def _status_context(
         now=lambda: now,
         store=data_store,
         client_factory=_refuse_upstream,
+        installed_reader=_installed.reader_for(
+            module_id, registry, config, env
+        ),
     )
-    return _StatusContext(inner, data_store), instance
+    return _StatusContext(inner, data_store, module_state), instance
 
 
 def _get_command(registry: Any, module_id: str) -> Any | None:
@@ -790,17 +807,23 @@ def _systems_html(registry: Any, config: Any) -> str:
         if allow:
             lines.append(
                 '      <table>\n'
-                '        <tr><th>Method</th><th>Path pattern</th>'
-                '<th>Use</th></tr>'
+                '        <tr><th>Method</th><th>Host</th>'
+                '<th>Path pattern</th><th>Use</th></tr>'
             )
             for rule in allow:
                 try:
                     method = rule.method
                     pattern = rule.pattern
+                    host = rule.host
                 except AttributeError:
                     continue
+                if host is None:
+                    host_cell = "—"
+                else:
+                    host_cell = f"<code>{_t(host)}</code>"
                 lines.append(
                     f"        <tr><td>{_t(method)}</td>"
+                    f"<td>{host_cell}</td>"
                     f"<td><code>{_t(pattern)}</code></td>"
                     f"<td>{_t(_allow_use(rule))}</td></tr>"
                 )

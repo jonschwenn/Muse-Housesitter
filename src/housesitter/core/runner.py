@@ -30,6 +30,8 @@ from housesitter import __version__, sdk
 from housesitter.core import activity as _activity
 from housesitter.core import builtins as _builtins
 from housesitter.core import envelope
+from housesitter.core import installed as _installed
+from housesitter.core import state as _state
 from housesitter.core.config import ConfigError, load_config
 from housesitter.core.context import ModuleContext
 from housesitter.core.http import NotAllowed, UpstreamError
@@ -1113,6 +1115,14 @@ def run_command(
                 now=now,
                 store=data_store,
                 client_factory=client_factory,
+                installed_reader=_installed.reader_for(
+                    module_id, registry, config, env_map
+                ),
+                state=_state.ModuleState(
+                    module_id,
+                    env=env_map,
+                    deadline=lambda: max(0.0, deadline_monotonic - clock()),
+                ),
             )
         except Exception:
             return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
@@ -1158,7 +1168,7 @@ def run_command(
                     return _fail(module_id, exc.code, exc.message)
                 if isinstance(exc, NotAllowed):
                     return _fail(module_id, "not_allowed", _NOT_ALLOWED_REASON)
-                if isinstance(exc, StoreError):
+                if isinstance(exc, (StoreError, _state.StateError)):
                     return _fail(module_id, exc.code, exc.reason)
                 return _fail(module_id, "upstream_unexpected", _FAILED_REASON)
             result = box.get("value")

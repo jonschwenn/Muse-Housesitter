@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import multiprocessing
 import os
 import re
 import stat
@@ -425,6 +426,126 @@ class TestSave:
             thread.join(timeout=30)
         assert len(set(ids)) == 8
         assert len(os.listdir(store.module_dir)) == 8
+
+
+def _mp_retention_worker(home: str, kind: str, count: int) -> None:
+    store = FileStore("demo_sensor", env={"HOME": home}, retention=4)
+    for n in range(count):
+        store.save(kind, {"n": n})
+
+
+class TestRetentionNewestOfKind:
+    def test_versions_survives_many_snapshots(self, tmp_path):
+        # One versions save followed by more than retention snapshots:
+        # it is the newest of its kind, so it stays while older
+        # snapshots go. Nothing is deleted in its place.
+        store = make_store(
+            tmp_path,
+            retention=2,
+            clock=clock_over(0, 1, 2, 3, 4),
+            suffix=suffixes("0001", "0002", "0003", "0004", "0005"),
+        )
+        versions = store.save("versions", {"v": 1})
+        for n in range(4):
+            store.save("snapshot", {"n": n})
+        remaining = sorted(os.listdir(store.module_dir))
+        assert versions + ".json" in remaining
+        assert len(remaining) == 3
+
+    def test_retention_one_with_three_kinds(self, tmp_path):
+        store = make_store(
+            tmp_path,
+            retention=1,
+            clock=clock_over(0, 1, 2, 3),
+            suffix=suffixes("0001", "0002", "0003", "0004"),
+        )
+        first = store.save("alpha", {"n": 1})
+        beta = store.save("beta", {"n": 2})
+        gamma = store.save("gamma", {"n": 3})
+        second = store.save("alpha", {"n": 4})
+        remaining = sorted(os.listdir(store.module_dir))
+        assert remaining == sorted(
+            [second + ".json", beta + ".json", gamma + ".json"]
+        )
+        assert first + ".json" not in remaining
+
+    def test_same_second_tiebreak_by_id(self, tmp_path):
+        # Two saves of one kind in the same second: newest by
+        # (timestamp, id), so the higher id survives and the lower id,
+        # which sorts older, is pruned once another kind lands.
+        store = make_store(
+            tmp_path,
+            retention=1,
+            clock=clock_over(0, 0, 1),
+            suffix=suffixes("ffff", "0000", "0001"),
+        )
+        first = store.save("snapshot", {"n": 1})
+        store.save("snapshot", {"n": 2})
+        store.save("versions", {"v": 1})
+        remaining = sorted(os.listdir(store.module_dir))
+        assert first + ".json" in remaining
+        assert len(remaining) == 2
+
+    def test_clock_step_back_keeps_newest_of_kind(self, tmp_path):
+        # The backdated file survives its own prune (D40) but is oldest
+        # by filename order, so a later save prunes it while the
+        # newer-stamped file of the same kind stays.
+        store = make_store(
+            tmp_path,
+            retention=1,
+            clock=clock_over(5, 2, 6),
+            suffix=suffixes("0001", "0002", "0003"),
+        )
+        first = store.save("snapshot", {"n": 1})
+        backdated = store.save("snapshot", {"n": 2})
+        assert store.load(backdated) == {"n": 2}
+        store.save("versions", {"v": 1})
+        remaining = sorted(os.listdir(store.module_dir))
+        assert first + ".json" in remaining
+        assert backdated + ".json" not in remaining
+
+    def test_kind_prefix_does_not_cover_other_kind(self, tmp_path):
+        # snap and snap_full are different kinds: the newest of each
+        # survives even though one name starts with the other.
+        store = make_store(
+            tmp_path,
+            retention=1,
+            clock=clock_over(0, 1, 2),
+            suffix=suffixes("0001", "0002", "0003"),
+        )
+        old_snap = store.save("snap", {"n": 1})
+        full = store.save("snap_full", {"n": 2})
+        store.save("snap", {"n": 3})
+        remaining = sorted(os.listdir(store.module_dir))
+        assert full + ".json" in remaining
+        assert old_snap + ".json" not in remaining
+        assert len(remaining) == 2
+
+    def test_overlapping_processes_keep_newest_of_kind(self, tmp_path):
+        # Two processes saving different kinds at once: at least one
+        # file of each kind survives, however the saves interleave.
+        procs = [
+            multiprocessing.Process(
+                target=_mp_retention_worker,
+                args=(str(tmp_path), "snapshot", 10),
+            ),
+            multiprocessing.Process(
+                target=_mp_retention_worker,
+                args=(str(tmp_path), "versions", 10),
+            ),
+        ]
+        for proc in procs:
+            proc.start()
+        for proc in procs:
+            proc.join(timeout=120)
+            assert proc.exitcode == 0
+        module_dir = tmp_path / ".local" / "share" / "housesitter" / "demo_sensor"
+        names = sorted(os.listdir(module_dir))
+        # Retention plus the number of kinds, plus one when the last
+        # prune's own save landed out of order (D40).
+        assert len(names) <= 4 + 2 + 1
+        assert any(name.startswith("snapshot_") for name in names)
+        assert any(name.startswith("versions_") for name in names)
 
 
 class TestList:

@@ -61,6 +61,11 @@ def validate_module_class(cls: Any, *, expected_id: str | None = None) -> None:
             raise RegistryError(
                 f"module {name!r} config key {key!r} is not a Setting"
             )
+    reads_installed = getattr(cls, "reads_installed", False)
+    if not isinstance(reads_installed, bool):
+        raise RegistryError(
+            f"module {name!r} reads_installed must be a boolean"
+        )
     allow = getattr(cls, "http_allow", None)
     if isinstance(allow, (str, bytes)) or not isinstance(allow, Sequence):
         raise RegistryError(f"module {name!r} http_allow must be a sequence")
@@ -75,6 +80,13 @@ def validate_module_class(cls: Any, *, expected_id: str | None = None) -> None:
             raise RegistryError(
                 f"module {name!r} POST allow-list entry must be a literal "
                 "login or logout path"
+            )
+    if allow:
+        named = [entry.host is not None for entry in allow]
+        if any(named) and not all(named):
+            raise RegistryError(
+                f"module {name!r} allow-list must name a host "
+                "in every entry or none"
             )
     commands = getattr(cls, "commands", None)
     if (

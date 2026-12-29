@@ -437,11 +437,25 @@ class CaseSession:
             factory_calls.append(
                 {"scheme": scheme, "host": host, "port": port}
             )
+            allow = kwargs.get("allow")
+            if allow is not None and any(
+                entry.host is not None for entry in allow
+            ):
+                # Host-pinned entries could never match the fixture
+                # server, so the redirected client checks paths only;
+                # the requested scheme, host, and port are checked
+                # against the entries instead (checks.check_http).
+                allow = [
+                    http_core.Allow(
+                        entry.method, entry.pattern, entry.allow_query
+                    )
+                    for entry in allow
+                ]
             return http_core.Client(
                 "http",
                 "127.0.0.1",
                 server.port,
-                allow=kwargs.get("allow"),
+                allow=allow,
                 default_timeout_s=kwargs.get("default_timeout_s"),
             )
 
@@ -609,14 +623,21 @@ class CaseSession:
     def context_for(self, server_port: int, timeout_s: float = 60.0):
         """A live module Context whose HTTP sessions reach one server."""
         from housesitter.core.context import ModuleContext
+        from housesitter.core.state import ModuleState
 
         config = _substitute_ports(dict(self.manifest["config"]), server_port)
+        deadline_monotonic = time.monotonic() + timeout_s
         return ModuleContext(
             self.module_cls(),
             config,
             secrets_dir=self.secrets_dir,
-            deadline_monotonic=time.monotonic() + timeout_s,
+            deadline_monotonic=deadline_monotonic,
             store=FileStore(self.module_id, env=self.env),
+            state=ModuleState(
+                self.module_id,
+                env=self.env,
+                deadline=lambda: max(0.0, deadline_monotonic - time.monotonic()),
+            ),
         )
 
 

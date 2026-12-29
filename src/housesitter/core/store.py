@@ -294,9 +294,12 @@ class FileStore:
 
         Every save computes the same deletion set — the oldest
         ``len(owned) - retention`` store-shaped files by (timestamp, id)
-        — then removes only its own id (``keep``) from that set. A save
-        that lands out of order therefore survives its own prune, and the
-        directory may hold ``retention + 1`` files until the next save.
+        — then removes its own id (``keep``) and the newest file of each
+        kind from that set, deleting nothing in their place. A save that
+        lands out of order therefore survives its own prune, and a daily
+        ``versions`` save survives frequent snapshots: the directory may
+        hold ``retention`` plus the number of kinds until a later save
+        prunes again.
         """
         if self._retention == 0:
             return
@@ -318,8 +321,23 @@ class FileStore:
 
         owned.sort(key=key)
         victims = owned[: len(owned) - self._retention]
-        if keep is not None:
-            victims = [name for name in victims if name != keep + ".json"]
+        # The newest file of each kind survives: kinds are matched exactly
+        # (``snap`` never covers ``snap_full_...``), newest by the same
+        # (timestamp, id) order, and nothing is deleted in their place.
+        newest: dict[str, str] = {}
+        for name in owned:
+            kind = _id_kind(name[:-5])
+            if kind is None:  # pragma: no cover - owned all matched above
+                continue
+            if kind not in newest or key(name) > key(newest[kind]):
+                newest[kind] = name
+        protected = set(newest.values())
+        victims = [
+            name
+            for name in victims
+            if name not in protected
+            and (keep is None or name != keep + ".json")
+        ]
         for stale in victims:
             try:
                 os.unlink(self._dir / stale)
