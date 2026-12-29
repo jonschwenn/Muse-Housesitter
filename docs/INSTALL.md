@@ -83,10 +83,17 @@ receive the credential. Rerun doctor and check that `pin_matches` is true.
 
 ## 4. Connect Home Assistant
 
+Open Home Assistant in your browser and copy the address you use at home.
+Keep the scheme (`http://` or `https://`), host and any port. Drop the
+path. Home Assistant defaults to plain HTTP, for example
+`http://192.0.2.10:8123`. Anyone who captures HTTP traffic between the Pi
+and Home Assistant can read the token and act as its user, including
+controlling devices, until you revoke the token.
+
 In **Settings → People → Users**, add a dedicated user with
 **Administrator** off. Sign in as that user, open **Security** in its
 profile, and create a **Long-lived access token**. A non-admin user can
-still control devices, so the token is powerful. Housesitter only sends reads.
+still control devices, so keep the token private. Housesitter only sends reads.
 
 Enter the token at this hidden prompt in Bash on the Pi.
 
@@ -99,20 +106,15 @@ Enter the token at this hidden prompt in Bash on the Pi.
 The example config includes a disabled `home_assistant` section. If yours
 is missing it, copy the section from `install/config.example.json` into
 `modules`. Set `modules.home_assistant.enabled` to `true` and
-`base_url` in that section to your Home Assistant address. Leave
+`base_url` in that section to the address you copied. Leave
 `token_secret` set to `ha_token`. If you're skipping UniFi, set
 `modules.unifi_wifi.enabled` to `false`.
 
-Use the Home Assistant HTTPS address, including the port if needed.
-Leave `"tls": {}` for a trusted certificate. For a self-signed certificate,
-follow [Check HTTPS and save a certificate](#check-https-and-save-a-certificate)
-in the Home Assistant section of the config.
-
-If your Home Assistant has no HTTPS or you choose to use plain HTTP,
-set `base_url` to the HTTP address (for example,
-`http://192.0.2.10:8123`), set `allow_http` to `true` and leave `"tls": {}`.
-Anyone who captures traffic between the Pi and Home Assistant can read the
-token and act as that account, including controlling devices it has access to.
+Leave `"tls": {}` for HTTP or for HTTPS with a trusted certificate. If
+you choose HTTP, remove `allow_http` if it is in your config. For HTTPS
+with a self-signed certificate, follow
+[Check HTTPS and save a certificate](#check-https-and-save-a-certificate)
+using the Home Assistant section of the config.
 
 ## 5. Check the connection
 
@@ -123,6 +125,8 @@ housesitter doctor --check
 
 `config-check` should print `config ok:` and show each module you set up as
 `enabled`. In the doctor report, each enabled module should show `"problem": null`.
+Over HTTP, the Home Assistant check also ends with a plain HTTP warning.
+That is expected.
 
 - **UniFi:** Look for `account role: View Only (verified from the API)`.
   If doctor says the role is unverified, confirm it in **Admins & Users**.
@@ -175,6 +179,11 @@ Run this yourself on the Pi. Your settings and saved data are kept.
 cd ~/Muse-Housesitter && git pull --ff-only && bash install/install.sh upgrade --restart-musegadget
 ```
 
+If you want to connect Home Assistant over HTTP after upgrading, give Muse
+the HTTP address you use at home. Muse updates the settings and checks
+the connection. See [Connect Home Assistant](#4-connect-home-assistant)
+to update the config yourself.
+
 ## 9. Uninstall
 
 Run this yourself on the Pi to remove Housesitter and its Muse commands.
@@ -196,6 +205,7 @@ Delete the UniFi account and revoke the Home Assistant token you created.
 
 | What you see | What to check |
 | --- | --- |
+| Home Assistant · `config_invalid` with "only allows HTTPS" | The config has `allow_http: false`. Use an HTTPS address, or remove `allow_http` if you choose HTTP. |
 | `config_invalid` | Check the named config field, JSON syntax, and address. For UniFi, check the flavor. |
 | `secret_unreadable` | Check the file path, run-as ownership, and mode 600. Use `ls -l` to check permissions. |
 | `upstream_tls` | [Check HTTPS and save a certificate](#check-https-and-save-a-certificate). A null fingerprint points to an HTTPS address or port problem. For a changed pin, confirm the certificate was replaced. |

@@ -1,8 +1,8 @@
 # Module spec: `home_assistant` — Home Assistant states, history and versions
 
 Status: implemented in version 0.1.0. The module collects current states,
-recorded history and installed versions, and reads saved results. Live
-checks against a Home Assistant instance are still open (§7, §9.8). Jon
+recorded history and installed versions, and reads saved results. The
+`versions` live check is complete (§9.8). Other live checks are open (§7). Jon
 approved the doctor and `versions` specs on 2026-12-28. Doctor checks
 administrator access (§8). The `versions` command (§9) is implemented.
 
@@ -46,10 +46,9 @@ config. The module reads it through `ctx.secret` for Context log redaction.
 After the secret reader removes one optional trailing line ending, the
 token must be nonempty and contain only printable ASCII characters
 U+0021 through U+007E. The module sends it as a bearer token in the
-Authorization header only to the configured origin. HTTPS is the default.
-With plain HTTP, anyone who can capture traffic between the Pi and Home
-Assistant can read the token and use the account's permissions, which can
-include controlling devices. Housesitter itself only sends reads.
+Authorization header only to the configured origin. Home Assistant
+serves plain HTTP by default and supports HTTPS. See §2.4 for connection
+options and the risk of plain HTTP. Housesitter only sends reads.
 Keep it out of arguments, config values, output, logs, saves and errors.
 The core refuses redirects.
 
@@ -88,12 +87,32 @@ and logbook can expose personal data. See the [design](../proposals/home-assista
 
 ### 2.4 HTTPS and plain HTTP
 
-Use verified HTTPS by default (HA-6). Use system trust, a
-trusted `tls.ca_file` with `tls.server_hostname` when needed, or a leaf
-certificate pin in `tls.fingerprint_sha256`. Over HTTPS the client sends
-the token only after TLS verification. To use a plain HTTP address, set
-`allow_http` to `true` and leave `tls` empty. The module refuses
-`tls.insecure: true` for both schemes.
+Home Assistant serves plain HTTP until the owner adds a certificate.
+The defaults below were checked against Home Assistant source and docs on
+2026-12-29.
+
+| Installation | Default HTTP port |
+| --- | --- |
+| Home Assistant OS, including the Raspberry Pi image, new installs since 2026.8 | 80 |
+| Home Assistant OS installed before 2026.8 | Usually still 8123 |
+| Home Assistant Container | 8123 |
+
+The owner can change the port or add a certificate in **Settings →
+System → Network → HTTP server**. Ask for the address the owner uses in
+their browser, including any port.
+
+An `http://` address works with an empty `tls` object and the default
+`allow_http` setting (see §5). Anyone who captures traffic between the
+Pi and Home Assistant can read the token and act as that user, including
+controlling devices, until the token is revoked. A dedicated non-admin
+account limits the damage.
+
+For HTTPS, use system trust, a trusted `tls.ca_file` with
+`tls.server_hostname` when needed, or a leaf certificate pin in
+`tls.fingerprint_sha256`. The client sends the token only after TLS
+verification. The module refuses `tls.insecure: true` for both schemes.
+Housesitter never falls back from HTTPS to HTTP. Muse needs the owner's
+clear consent before switching to HTTP (HA-6).
 
 ## 3. Commands
 
@@ -127,7 +146,7 @@ Before opening a connection for `snapshot`, `history`, `versions` or
 
 1. Refuse `tls.insecure: true` with `config_invalid`.
 2. Refuse an HTTP URL when `allow_http` is `false` with `config_invalid`
-   and “Plain HTTP is off. Use an HTTPS address, or set allow_http to true to accept the risk.”
+   and “This config only allows HTTPS. Use an HTTPS address, or remove allow_http to use plain HTTP.”
 3. Refuse an HTTP URL with `tls.ca_file`, `tls.server_hostname` or
    `tls.fingerprint_sha256` set with `config_invalid` and “TLS settings need an HTTPS address.”
 4. Refuse an invalid `domains` setting with `config_invalid`.
@@ -191,11 +210,8 @@ are parsed and rebuilt as described below. The module checks label and
 entity ID arguments for the same exact match before collection. Errors
 and collection warnings use fixed text.
 
-Every successful collection over HTTP puts this ahead of
-the module's other warnings:
-`plain HTTP: the Home Assistant token and data cross the network unencrypted`.
-A core warning, such as a failed run-history write, can come before it.
-HTTPS collection omits this warning.
+New collections omit the plain HTTP warning listed in §5. Older saves
+can still carry it (see §4.4).
 
 Each command includes the listed fields in `data`.
 
@@ -328,8 +344,9 @@ The module rebuilds the result from known fields. For snapshots and
 histories it recomputes totals and uses null for missing nullable row or
 source fields. Versions saves have additional rules in §9.5.
 Saved reads repeat only the recognised warnings for that kind with
-duplicates removed. For versions, these are the two state-row warnings
-(§9.3) and the plain HTTP warning (§4.0), when present in the save.
+duplicates removed. This includes the exact plain HTTP warning from §5
+if an older save contains it. For versions, the other recognised
+warnings are the two state-row warnings in §9.3.
 
 The runner saves the sanitised full result once with mode 600. The store
 caps loads and listing metadata reads at 32 MiB. Before the runner
@@ -367,10 +384,11 @@ HA's default units.
 ## 5. Config
 
 Within `modules.home_assistant`, require string settings `base_url` and
-`token_secret` (e.g. `ha_token`). Supply an `https://` or `http://` origin
-with only an optional slash after the authority and no userinfo. For
-example, use `https://192.0.2.1:8123`. The boolean `allow_http` defaults to
-`false`. Use the shared `tls` object under the policy in §2.4. The
+`token_secret` (e.g. `ha_token`). Supply an `http://` or `https://` origin
+with no userinfo and no path beyond an optional trailing slash. For HTTP,
+`http://192.0.2.10` uses port 80 and `http://192.0.2.10:8123` uses port
+8123. The boolean `allow_http` defaults to `true`. Set it to `false` to
+require HTTPS. Use the shared `tls` object under the policy in §2.4. The
 `request_timeout_s` number defaults to 15 seconds and accepts 1–60.
 
 The string setting `domains` defaults to `sensor,binary_sensor`. Accept up
@@ -392,7 +410,7 @@ under the same deadline and returns these lines in order.
 
 1. `Home Assistant answered and accepted the token`
 2. The fixed account access line from §8.1.
-3. Over plain HTTP only, the plain HTTP warning from §4.0.
+3. Over plain HTTP only, `plain HTTP: the Home Assistant token and data cross the network unencrypted`.
 
 Of these lines, only the administrator finding counts as a problem. It sets
 the module's `problem` to `check_problem`.
@@ -406,9 +424,19 @@ including ordering, counts, sources, units, nulls and initial history
 records. Test unexpected history IDs, a minimal series, window limits,
 and absence of a request after invalid params.
 
-Check transport refusals before token reads or requests. Check the warning
-and its order in HTTP collections, saved reads and doctor, and
-its absence over HTTPS.
+For `snapshot`, `history`, `versions` and doctor, cover HTTP with
+`allow_http` omitted, `true` and `false`, HTTP with TLS options, verified
+HTTPS with each `allow_http` setting, and refusal of insecure TLS. Check
+refusals before token reads or requests. Confirm that HTTP defaults to
+port 80 and honours an explicit 8123. Check that an HTTPS failure never
+causes an HTTP request and that an HTTP-to-HTTPS redirect is refused.
+Check that new collections omit the HTTP warning and preserve the other
+warnings and their order. An older save repeats the exact warning and
+drops near-miss text. Doctor puts the warning last over HTTP and omits it
+over HTTPS. The warning does not set `problem`.
+
+Check that the example config passes `config-check` with Home Assistant
+enabled and that the setup guide stays under 32 KiB.
 
 For doctor, pin request order, no second request on token-check failure,
 and the fixed lines for administrator, non-administrator and unverified
@@ -438,8 +466,8 @@ versions cases.
 - **HA-4.** Measure a large states response against the 8 MiB cap.
 - **HA-5.** **Planned**: WebSocket transport for area and device names
   needs Jon's hard-rule amendment and a separate decision entry.
-- **HA-6.** Jon approved verified HTTPS by default and opt-in plain HTTP
-  on 2026-12-25. See [D54](../DECISIONS.md#d54-opt-in-plain-http-for-home-assistant-2026-12-25-jon).
+- **HA-6 (decided).** Follow Home Assistant's HTTP default and support
+  verified HTTPS. See [D59](../DECISIONS.md#d59-use-home-assistants-default-connection-2026-12-29-jon).
 - **HA-7.** Confirm the implemented history mapping on a test instance,
   including the minimal-response shape and initial boundary record.
 - **HA-8.** V1 has no command to list saved results, like `unifi_wifi`
@@ -640,9 +668,9 @@ the last `versions` save
 - **Saved reads:** no network, rejection of damaged saves (§9.5), extra
   keys ignored, saved row order, recognised warnings and every follow-up
   page.
-- **Paths:** the narrow default `domains`, invalid `domains`, plain HTTP,
-  the allow-list, run history, the saved-result page, mixed runs on the
-  status page, shared retention and conformance.
+- **Paths:** the narrow default `domains`, invalid `domains`, transport
+  and warnings (§6), the allow-list, run history, the saved-result page,
+  mixed runs on the status page, shared retention and conformance.
 - **Evidence:** one typical scenario, with a `get` of its save, and one
   with no `update` entities.
 
@@ -651,6 +679,6 @@ the last `versions` save
 - **V-1 (decided 2026-12-28).** Jon agreed to reading `device_tracker` and
   `media_player` rows outside `domains`. Only the yes-or-no sign leaves the
   command. `snapshot` already downloads the same rows and drops them.
-- **V-2 (open).** No live check of the command has been done. With Jon's
-  OK, check the titles for Supervisor, OS and apps and what the account
-  can read on a live instance.
+- **V-2 (closed 2026-12-29).** Jon ran `versions` on a live Home Assistant
+  OS install with a non-admin account. It returned Core, Supervisor, OS
+  and app rows.
