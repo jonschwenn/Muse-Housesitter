@@ -79,6 +79,11 @@ of 1 for Home Assistant Core. Core is always listed. A `null` Core version
 means HA did not report a usable version. The whole result includes
 `data.summary.update_entities_not_listed`, the number of update entities
 left out because their title or installed version was unusable.
+The result gives only the count, with no list of those entities or reasons
+for individual omissions. The count does not measure integrations, devices,
+outdated software or flaws whose effect is unknown. When reporting versions,
+state the count as a gap in version coverage.
+
 `data.apple_signs` lists the kinds of clue seen. An `integration` sign
 means HA loaded an Apple integration. A `device_name` sign means an entity
 ID or display name contained an Apple device word.

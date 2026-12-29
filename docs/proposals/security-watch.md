@@ -1,14 +1,17 @@
 # Security watch: design recommendation
 
-Draft, 2026-12-28, revised the same day with Jon's answers.
+Original design, 2026-12-28, revised the same day with Jon's answers.
+The approved [module spec](../modules/security_watch.md) takes precedence
+where the two differ. The [core changes](security-watch-core.md) are
+implemented. The module is still **Planned**.
+
 `unifi_wifi.versions` and `home_assistant.versions` are implemented.
-`security_watch` is **Planned**. Jon checked the UniFi OS console version
-and model and ran `home_assistant.versions` on a Home Assistant (HA) OS
-install on 2026-12-29. A live check against a classic UniFi controller is
+On 2026-12-29, Jon checked the UniFi OS console version and model and ran
+`home_assistant.versions` on a Home Assistant (HA) OS install.
+A live check against a classic UniFi controller is
 still pending. [Home Assistant live check](../modules/home_assistant.md#98-apple-name-check-and-live-checks)
-The [core changes](security-watch-core.md) and the
-[module](../modules/security_watch.md) have their own specs. The module spec
-lists [where it differs from this design](../modules/security_watch.md#11-changes-from-the-design).
+The module spec lists
+[where it differs from this design](../modules/security_watch.md#11-changes-from-the-design).
 The feed facts were checked on 2026-12-28 with
 plain anonymous requests to the public feeds. The HA facts come from HA's
 source at 2026.12.3.

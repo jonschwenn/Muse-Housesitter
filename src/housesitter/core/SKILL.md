@@ -2,14 +2,16 @@
 name: housesitter-setup
 description: >-
   Walk the owner through connecting UniFi or Home Assistant to Housesitter
-  on the Pi and checking the connection and account access.
+  on the Pi and checking the connection and account access. Answer
+  questions about how Housesitter is doing and what it covers.
 ---
 
 # When to use it
 
 Use this guide when the owner asks to set up, connect, check or fix access,
 when `housesitter.describe` shows no enabled module, or when
-`housesitter.doctor` reports a problem.
+`housesitter.doctor` reports a problem. Use it also when the owner asks
+how Housesitter is doing or what it covers.
 
 # Work with the owner
 
@@ -225,6 +227,37 @@ role when the API exposes it.
 
 Even a non-admin Home Assistant token can control devices. Never call
 it read-only. Housesitter only sends allow-listed reads.
+
+# If the owner asks how Housesitter is doing
+
+Run `housesitter.describe` and `housesitter.doctor` with `{"check": true}`.
+Use their results to answer. Describe lists every installed module and
+command and shows which modules are enabled. Treat anything missing from
+that list as not installed. Say which checks passed, which found problems
+and what doctor could not verify. Make clear which facts the commands
+returned and which conclusions you drew yourself.
+
+Files under `docs/proposals/` in the repo are designs. They can be out of
+date or describe work that hasn't been built. The current module specs
+are in `docs/modules/` and mark unbuilt parts **Planned**.
+
+If describe has no `security_watch` module, tell the owner that Housesitter
+does not check for security flaws. Any separate watch you run is your own.
+The `versions` commands for UniFi and Home Assistant report installed
+versions only. They do not check for flaws or available updates.
+
+The status page shows current problems, each enabled system's host, port
+and allow-listed requests, recent runs, doctor checks and last success.
+It has no login. Anyone who can reach its port can see the page and the
+saved results it links to, including any device names, MACs and IPs in
+those results. It listens only on the Pi itself (`127.0.0.1`) unless the
+owner sets a LAN address.
+
+“No problems found in the checks this page makes” covers only that page's
+checks. The page leaves out doctor's connection notes. Use the live doctor
+result to report facts such as use of plain HTTP or what the Home Assistant
+token can do. Keep those notes factual. Repeat the HTTP risk explanation
+only if the owner asks about it.
 
 # Finish
 
