@@ -403,11 +403,48 @@ write_unit() {
     fi
 }
 
-systemctl_is_active() {
+# serve_state: print the housesitter-serve state word from systemctl
+# (active, activating, reloading, inactive, failed, ...). A missing
+# systemctl, or an answer that cannot be read, counts as "unknown",
+# which callers treat as not running: a stopped unit is never started.
+serve_state() {
+    local state=""
     if ! command -v systemctl >/dev/null 2>&1; then
-        return 1
+        printf 'unknown\n'
+        return 0
     fi
-    systemctl is-active --quiet "$1" 2>/dev/null
+    # is-active exits nonzero for every state but active; the || true
+    # keeps set -e from firing, the word on stdout is what matters.
+    state=$(systemctl is-active housesitter-serve 2>/dev/null || true)
+    state=${state%%$'\n'*}
+    if [ -z "$state" ]; then
+        state="unknown"
+    fi
+    printf '%s\n' "$state"
+}
+
+# serve_stable: poll until housesitter-serve has answered "active" five
+# times in a row, at most 20 polls one second apart; any other answer
+# resets the count. The unit is Type=simple, so it reports active the
+# moment the process starts, before Python can fail. Returns 0 when the
+# unit stays up, 1 when the polls run out.
+serve_stable() {
+    local polls=0 streak=0 state=""
+    while [ "$polls" -lt 20 ]; do
+        polls=$((polls + 1))
+        state=$(serve_state)
+        case "$state" in
+            active) streak=$((streak + 1)) ;;
+            *) streak=0 ;;
+        esac
+        if [ "$streak" -ge 5 ]; then
+            return 0
+        fi
+        if [ "$polls" -lt 20 ]; then
+            sleep 1
+        fi
+    done
+    return 1
 }
 
 # musegadget_step: restart the musegadget service when asked, and
@@ -453,12 +490,29 @@ install_commands() {
     RETIRED_REMOVED=$(printf '%s\n' "$dropin_output" | grep -c '^removed retired drop-in ' || true)
 }
 
+# show_art KIND: print the installer's terminal art (hello/done) when the
+# terminal wants it. Never fails and never blocks the install: a missing
+# helper, a missing python3, or any helper failure is silently skipped,
+# and the helper's stderr is hidden. Runs as the owner, never via sudo.
+show_art() {
+    if [ ! -f "$SCRIPT_DIR/art.py" ]; then
+        return 0
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        return 0
+    fi
+    python3 -I "$SCRIPT_DIR/art.py" "$1" 2>/dev/null || true
+}
+
 # finish_summary KIND VERSION_LINE: the closing block for a successful
 # install or upgrade (real runs only). KIND is "install" or "upgrade";
 # VERSION_LINE is the version change to report. Restart lines only name
 # restarts that actually ran: anything else gets a not-restarted line.
 finish_summary() {
     local restarted=""
+    if [ "$SERVE_UNSTABLE" -eq 0 ] && [ "$SERVE_RESTART_FAILED" -eq 0 ]; then
+        show_art done
+    fi
     say "done: $1 complete"
     say "version: $2"
     if [ "$RETIRED_REMOVED" -gt 0 ]; then
@@ -481,6 +535,12 @@ finish_summary() {
     fi
     if [ "$SERVE_STOPPED" -eq 1 ]; then
         say "housesitter-serve: not running; left stopped"
+    fi
+    if [ "$SERVE_RESTART_FAILED" -eq 1 ]; then
+        say "housesitter-serve: restart failed (run: sudo systemctl restart housesitter-serve)"
+    fi
+    if [ "$SERVE_UNSTABLE" -eq 1 ]; then
+        say "housesitter-serve: restarted, but not staying up (see: sudo journalctl -u housesitter-serve -n 20)"
     fi
     if [ "$MUSEGADGET_RESTARTED" -eq 0 ]; then
         say "not restarted: musegadget (run: sudo systemctl restart musegadget)"
@@ -549,7 +609,7 @@ cmd_install() {
 }
 
 cmd_upgrade() {
-    local old_version="" new_version="" unit_user="" unit_home=""
+    local old_version="" new_version="" unit_user="" unit_home="" state=""
     preflight
     if [ ! -d "$PREFIX" ] || [ -L "$PREFIX" ]; then
         die "$PREFIX is not installed; run '$0 install --run-as USER' first"
@@ -570,16 +630,27 @@ cmd_upgrade() {
         unit_user=$(grep -m1 '^User=' "$UNIT_PATH" | cut -d= -f2-)
         unit_home=$(check_user "$unit_user")
         write_unit "$unit_user" "$unit_home"
-        if systemctl_is_active housesitter-serve; then
-            run sudo systemctl restart housesitter-serve
-            if [ "$DRY_RUN" -eq 0 ]; then
-                SERVE_RESTARTED=1
-            fi
-        elif [ "$DRY_RUN" -eq 1 ]; then
-            say "housesitter-serve is not running; left stopped"
-        else
-            SERVE_STOPPED=1
-        fi
+        # active, activating or reloading all mean running: a unit
+        # waiting for its automatic restart answers "activating".
+        state=$(serve_state)
+        case "$state" in
+            active | activating | reloading)
+                if run sudo systemctl restart housesitter-serve; then
+                    if [ "$DRY_RUN" -eq 0 ]; then
+                        SERVE_RESTARTED=1
+                    fi
+                else
+                    SERVE_RESTART_FAILED=1
+                fi
+                ;;
+            *)
+                if [ "$DRY_RUN" -eq 1 ]; then
+                    say "housesitter-serve is not running; left stopped"
+                else
+                    SERVE_STOPPED=1
+                fi
+                ;;
+        esac
     fi
     musegadget_step
     if [ "$DRY_RUN" -eq 1 ]; then
@@ -589,6 +660,15 @@ cmd_upgrade() {
     new_version=$("$PREFIX/bin/housesitter" --version 2>/dev/null || true)
     if [ -z "$new_version" ]; then
         new_version="unknown"
+    fi
+    # After the musegadget restart, so the owner's restart is not
+    # delayed: check the restarted unit stays up.
+    if [ "$SERVE_RESTARTED" -eq 1 ]; then
+        say "checking that housesitter-serve stays up"
+        if ! serve_stable; then
+            SERVE_RESTARTED=0
+            SERVE_UNSTABLE=1
+        fi
     fi
     finish_summary upgrade "$old_version -> $new_version"
 }
@@ -675,6 +755,8 @@ INSTALLED_DROPINS=0
 RETIRED_REMOVED=0
 SERVE_RESTARTED=0
 SERVE_STOPPED=0
+SERVE_UNSTABLE=0
+SERVE_RESTART_FAILED=0
 MUSEGADGET_RESTARTED=0
 
 if [ $# -eq 0 ]; then
@@ -731,6 +813,8 @@ esac
 if [ "$(id -u)" -eq 0 ]; then
     die "refusing to run as root; run as the owner's admin account"
 fi
+
+show_art hello
 
 case "$COMMAND" in
     install) cmd_install "$RUN_AS" ;;
