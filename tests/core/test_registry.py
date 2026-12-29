@@ -306,6 +306,7 @@ class TestEntryPoints:
         ) == [
             "housesitter.unifi_wifi.get",
             "housesitter.unifi_wifi.snapshot",
+            "housesitter.unifi_wifi.versions",
         ]
 
 

@@ -343,7 +343,7 @@ def test_boot_stops_child_when_startup_fails(tmp_path, monkeypatch, failure):
 def test_fake_unifi_fixture_sets(tmp_path):
     require_test_tool(openssl is not None, "openssl is not installed")
     cases = {
-        "typical": ("unifi_os_sta.json", 16),
+        "typical": ("unifi_os_sta.json", 17),
         "empty": ("empty_sta.json", 0),
         "large": ("large_sta.json", 600),
     }
@@ -379,7 +379,7 @@ def test_fake_unifi_reject_login(tmp_path):
         # Only the login is gated: the stat routes still serve the fixtures.
         status, sta = _tls_get(port, "/proxy/network/api/s/default/stat/sta")
         assert status == 200
-        assert len(sta["data"]) == 16
+        assert len(sta["data"]) == 17
     finally:
         _stop(proc)
 

@@ -1,0 +1,6407 @@
+{
+  "meta": {
+    "rc": "ok"
+  },
+  "data": [
+    {
+      "mac": "02:00:00:00:00:00",
+      "name": "Device 0",
+      "model": "Model-0000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:01",
+      "name": "Device 1",
+      "model": "Model-0001-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:02",
+      "name": "Device 2",
+      "model": "Model-0002-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:03",
+      "name": "Device 3",
+      "model": "Model-0003-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:04",
+      "name": "Device 4",
+      "model": "Model-0004-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:05",
+      "name": "Device 5",
+      "model": "Model-0005-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:06",
+      "name": "Device 6",
+      "model": "Model-0006-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:07",
+      "name": "Device 7",
+      "model": "Model-0007-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:08",
+      "name": "Device 8",
+      "model": "Model-0008-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:09",
+      "name": "Device 9",
+      "model": "Model-0009-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:0a",
+      "name": "Device 10",
+      "model": "Model-0010-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:0b",
+      "name": "Device 11",
+      "model": "Model-0011-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:0c",
+      "name": "Device 12",
+      "model": "Model-0012-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:0d",
+      "name": "Device 13",
+      "model": "Model-0013-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:0e",
+      "name": "Device 14",
+      "model": "Model-0014-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:0f",
+      "name": "Device 15",
+      "model": "Model-0015-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:10",
+      "name": "Device 16",
+      "model": "Model-0016-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:11",
+      "name": "Device 17",
+      "model": "Model-0017-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:12",
+      "name": "Device 18",
+      "model": "Model-0018-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:13",
+      "name": "Device 19",
+      "model": "Model-0019-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:14",
+      "name": "Device 20",
+      "model": "Model-0020-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:15",
+      "name": "Device 21",
+      "model": "Model-0021-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:16",
+      "name": "Device 22",
+      "model": "Model-0022-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:17",
+      "name": "Device 23",
+      "model": "Model-0023-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:18",
+      "name": "Device 24",
+      "model": "Model-0024-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:19",
+      "name": "Device 25",
+      "model": "Model-0025-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:1a",
+      "name": "Device 26",
+      "model": "Model-0026-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:1b",
+      "name": "Device 27",
+      "model": "Model-0027-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:1c",
+      "name": "Device 28",
+      "model": "Model-0028-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:1d",
+      "name": "Device 29",
+      "model": "Model-0029-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:1e",
+      "name": "Device 30",
+      "model": "Model-0030-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:1f",
+      "name": "Device 31",
+      "model": "Model-0031-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:20",
+      "name": "Device 32",
+      "model": "Model-0032-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:21",
+      "name": "Device 33",
+      "model": "Model-0033-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:22",
+      "name": "Device 34",
+      "model": "Model-0034-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:23",
+      "name": "Device 35",
+      "model": "Model-0035-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:24",
+      "name": "Device 36",
+      "model": "Model-0036-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:25",
+      "name": "Device 37",
+      "model": "Model-0037-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:26",
+      "name": "Device 38",
+      "model": "Model-0038-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:27",
+      "name": "Device 39",
+      "model": "Model-0039-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:28",
+      "name": "Device 40",
+      "model": "Model-0040-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:29",
+      "name": "Device 41",
+      "model": "Model-0041-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:2a",
+      "name": "Device 42",
+      "model": "Model-0042-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:2b",
+      "name": "Device 43",
+      "model": "Model-0043-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:2c",
+      "name": "Device 44",
+      "model": "Model-0044-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:2d",
+      "name": "Device 45",
+      "model": "Model-0045-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:2e",
+      "name": "Device 46",
+      "model": "Model-0046-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:2f",
+      "name": "Device 47",
+      "model": "Model-0047-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:30",
+      "name": "Device 48",
+      "model": "Model-0048-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:31",
+      "name": "Device 49",
+      "model": "Model-0049-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:32",
+      "name": "Device 50",
+      "model": "Model-0050-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:33",
+      "name": "Device 51",
+      "model": "Model-0051-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:34",
+      "name": "Device 52",
+      "model": "Model-0052-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:35",
+      "name": "Device 53",
+      "model": "Model-0053-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:36",
+      "name": "Device 54",
+      "model": "Model-0054-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:37",
+      "name": "Device 55",
+      "model": "Model-0055-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:38",
+      "name": "Device 56",
+      "model": "Model-0056-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:39",
+      "name": "Device 57",
+      "model": "Model-0057-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:3a",
+      "name": "Device 58",
+      "model": "Model-0058-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:3b",
+      "name": "Device 59",
+      "model": "Model-0059-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:3c",
+      "name": "Device 60",
+      "model": "Model-0060-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:3d",
+      "name": "Device 61",
+      "model": "Model-0061-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:3e",
+      "name": "Device 62",
+      "model": "Model-0062-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:3f",
+      "name": "Device 63",
+      "model": "Model-0063-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:40",
+      "name": "Device 64",
+      "model": "Model-0064-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:41",
+      "name": "Device 65",
+      "model": "Model-0065-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:42",
+      "name": "Device 66",
+      "model": "Model-0066-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:43",
+      "name": "Device 67",
+      "model": "Model-0067-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:44",
+      "name": "Device 68",
+      "model": "Model-0068-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:45",
+      "name": "Device 69",
+      "model": "Model-0069-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:46",
+      "name": "Device 70",
+      "model": "Model-0070-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:47",
+      "name": "Device 71",
+      "model": "Model-0071-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:48",
+      "name": "Device 72",
+      "model": "Model-0072-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:49",
+      "name": "Device 73",
+      "model": "Model-0073-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:4a",
+      "name": "Device 74",
+      "model": "Model-0074-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:4b",
+      "name": "Device 75",
+      "model": "Model-0075-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:4c",
+      "name": "Device 76",
+      "model": "Model-0076-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:4d",
+      "name": "Device 77",
+      "model": "Model-0077-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:4e",
+      "name": "Device 78",
+      "model": "Model-0078-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:4f",
+      "name": "Device 79",
+      "model": "Model-0079-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:50",
+      "name": "Device 80",
+      "model": "Model-0080-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:51",
+      "name": "Device 81",
+      "model": "Model-0081-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:52",
+      "name": "Device 82",
+      "model": "Model-0082-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:53",
+      "name": "Device 83",
+      "model": "Model-0083-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:54",
+      "name": "Device 84",
+      "model": "Model-0084-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:55",
+      "name": "Device 85",
+      "model": "Model-0085-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:56",
+      "name": "Device 86",
+      "model": "Model-0086-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:57",
+      "name": "Device 87",
+      "model": "Model-0087-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:58",
+      "name": "Device 88",
+      "model": "Model-0088-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:59",
+      "name": "Device 89",
+      "model": "Model-0089-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:5a",
+      "name": "Device 90",
+      "model": "Model-0090-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:5b",
+      "name": "Device 91",
+      "model": "Model-0091-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:5c",
+      "name": "Device 92",
+      "model": "Model-0092-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:5d",
+      "name": "Device 93",
+      "model": "Model-0093-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:5e",
+      "name": "Device 94",
+      "model": "Model-0094-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:5f",
+      "name": "Device 95",
+      "model": "Model-0095-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:60",
+      "name": "Device 96",
+      "model": "Model-0096-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:61",
+      "name": "Device 97",
+      "model": "Model-0097-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:62",
+      "name": "Device 98",
+      "model": "Model-0098-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:63",
+      "name": "Device 99",
+      "model": "Model-0099-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:64",
+      "name": "Device 100",
+      "model": "Model-0100-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:65",
+      "name": "Device 101",
+      "model": "Model-0101-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:66",
+      "name": "Device 102",
+      "model": "Model-0102-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:67",
+      "name": "Device 103",
+      "model": "Model-0103-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:68",
+      "name": "Device 104",
+      "model": "Model-0104-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:69",
+      "name": "Device 105",
+      "model": "Model-0105-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:6a",
+      "name": "Device 106",
+      "model": "Model-0106-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:6b",
+      "name": "Device 107",
+      "model": "Model-0107-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:6c",
+      "name": "Device 108",
+      "model": "Model-0108-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:6d",
+      "name": "Device 109",
+      "model": "Model-0109-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:6e",
+      "name": "Device 110",
+      "model": "Model-0110-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:6f",
+      "name": "Device 111",
+      "model": "Model-0111-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:70",
+      "name": "Device 112",
+      "model": "Model-0112-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:71",
+      "name": "Device 113",
+      "model": "Model-0113-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:72",
+      "name": "Device 114",
+      "model": "Model-0114-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:73",
+      "name": "Device 115",
+      "model": "Model-0115-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:74",
+      "name": "Device 116",
+      "model": "Model-0116-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:75",
+      "name": "Device 117",
+      "model": "Model-0117-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:76",
+      "name": "Device 118",
+      "model": "Model-0118-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:77",
+      "name": "Device 119",
+      "model": "Model-0119-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:78",
+      "name": "Device 120",
+      "model": "Model-0120-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:79",
+      "name": "Device 121",
+      "model": "Model-0121-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:7a",
+      "name": "Device 122",
+      "model": "Model-0122-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:7b",
+      "name": "Device 123",
+      "model": "Model-0123-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:7c",
+      "name": "Device 124",
+      "model": "Model-0124-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:7d",
+      "name": "Device 125",
+      "model": "Model-0125-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:7e",
+      "name": "Device 126",
+      "model": "Model-0126-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:7f",
+      "name": "Device 127",
+      "model": "Model-0127-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:80",
+      "name": "Device 128",
+      "model": "Model-0128-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:81",
+      "name": "Device 129",
+      "model": "Model-0129-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:82",
+      "name": "Device 130",
+      "model": "Model-0130-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:83",
+      "name": "Device 131",
+      "model": "Model-0131-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:84",
+      "name": "Device 132",
+      "model": "Model-0132-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:85",
+      "name": "Device 133",
+      "model": "Model-0133-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:86",
+      "name": "Device 134",
+      "model": "Model-0134-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:87",
+      "name": "Device 135",
+      "model": "Model-0135-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:88",
+      "name": "Device 136",
+      "model": "Model-0136-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:89",
+      "name": "Device 137",
+      "model": "Model-0137-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:8a",
+      "name": "Device 138",
+      "model": "Model-0138-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:8b",
+      "name": "Device 139",
+      "model": "Model-0139-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:8c",
+      "name": "Device 140",
+      "model": "Model-0140-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:8d",
+      "name": "Device 141",
+      "model": "Model-0141-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:8e",
+      "name": "Device 142",
+      "model": "Model-0142-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:8f",
+      "name": "Device 143",
+      "model": "Model-0143-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:90",
+      "name": "Device 144",
+      "model": "Model-0144-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:91",
+      "name": "Device 145",
+      "model": "Model-0145-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:92",
+      "name": "Device 146",
+      "model": "Model-0146-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:93",
+      "name": "Device 147",
+      "model": "Model-0147-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:94",
+      "name": "Device 148",
+      "model": "Model-0148-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:95",
+      "name": "Device 149",
+      "model": "Model-0149-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:96",
+      "name": "Device 150",
+      "model": "Model-0150-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:97",
+      "name": "Device 151",
+      "model": "Model-0151-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:98",
+      "name": "Device 152",
+      "model": "Model-0152-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:99",
+      "name": "Device 153",
+      "model": "Model-0153-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:9a",
+      "name": "Device 154",
+      "model": "Model-0154-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:9b",
+      "name": "Device 155",
+      "model": "Model-0155-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:9c",
+      "name": "Device 156",
+      "model": "Model-0156-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:9d",
+      "name": "Device 157",
+      "model": "Model-0157-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:9e",
+      "name": "Device 158",
+      "model": "Model-0158-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:9f",
+      "name": "Device 159",
+      "model": "Model-0159-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a0",
+      "name": "Device 160",
+      "model": "Model-0160-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a1",
+      "name": "Device 161",
+      "model": "Model-0161-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a2",
+      "name": "Device 162",
+      "model": "Model-0162-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a3",
+      "name": "Device 163",
+      "model": "Model-0163-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a4",
+      "name": "Device 164",
+      "model": "Model-0164-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a5",
+      "name": "Device 165",
+      "model": "Model-0165-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a6",
+      "name": "Device 166",
+      "model": "Model-0166-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a7",
+      "name": "Device 167",
+      "model": "Model-0167-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a8",
+      "name": "Device 168",
+      "model": "Model-0168-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:a9",
+      "name": "Device 169",
+      "model": "Model-0169-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:aa",
+      "name": "Device 170",
+      "model": "Model-0170-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ab",
+      "name": "Device 171",
+      "model": "Model-0171-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ac",
+      "name": "Device 172",
+      "model": "Model-0172-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ad",
+      "name": "Device 173",
+      "model": "Model-0173-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ae",
+      "name": "Device 174",
+      "model": "Model-0174-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:af",
+      "name": "Device 175",
+      "model": "Model-0175-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b0",
+      "name": "Device 176",
+      "model": "Model-0176-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b1",
+      "name": "Device 177",
+      "model": "Model-0177-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b2",
+      "name": "Device 178",
+      "model": "Model-0178-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b3",
+      "name": "Device 179",
+      "model": "Model-0179-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b4",
+      "name": "Device 180",
+      "model": "Model-0180-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b5",
+      "name": "Device 181",
+      "model": "Model-0181-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b6",
+      "name": "Device 182",
+      "model": "Model-0182-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b7",
+      "name": "Device 183",
+      "model": "Model-0183-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b8",
+      "name": "Device 184",
+      "model": "Model-0184-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:b9",
+      "name": "Device 185",
+      "model": "Model-0185-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ba",
+      "name": "Device 186",
+      "model": "Model-0186-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:bb",
+      "name": "Device 187",
+      "model": "Model-0187-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:bc",
+      "name": "Device 188",
+      "model": "Model-0188-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:bd",
+      "name": "Device 189",
+      "model": "Model-0189-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:be",
+      "name": "Device 190",
+      "model": "Model-0190-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:bf",
+      "name": "Device 191",
+      "model": "Model-0191-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c0",
+      "name": "Device 192",
+      "model": "Model-0192-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c1",
+      "name": "Device 193",
+      "model": "Model-0193-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c2",
+      "name": "Device 194",
+      "model": "Model-0194-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c3",
+      "name": "Device 195",
+      "model": "Model-0195-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c4",
+      "name": "Device 196",
+      "model": "Model-0196-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c5",
+      "name": "Device 197",
+      "model": "Model-0197-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c6",
+      "name": "Device 198",
+      "model": "Model-0198-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c7",
+      "name": "Device 199",
+      "model": "Model-0199-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c8",
+      "name": "Device 200",
+      "model": "Model-0200-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:c9",
+      "name": "Device 201",
+      "model": "Model-0201-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ca",
+      "name": "Device 202",
+      "model": "Model-0202-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:cb",
+      "name": "Device 203",
+      "model": "Model-0203-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:cc",
+      "name": "Device 204",
+      "model": "Model-0204-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:cd",
+      "name": "Device 205",
+      "model": "Model-0205-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ce",
+      "name": "Device 206",
+      "model": "Model-0206-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:cf",
+      "name": "Device 207",
+      "model": "Model-0207-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d0",
+      "name": "Device 208",
+      "model": "Model-0208-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d1",
+      "name": "Device 209",
+      "model": "Model-0209-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d2",
+      "name": "Device 210",
+      "model": "Model-0210-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d3",
+      "name": "Device 211",
+      "model": "Model-0211-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d4",
+      "name": "Device 212",
+      "model": "Model-0212-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d5",
+      "name": "Device 213",
+      "model": "Model-0213-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d6",
+      "name": "Device 214",
+      "model": "Model-0214-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d7",
+      "name": "Device 215",
+      "model": "Model-0215-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d8",
+      "name": "Device 216",
+      "model": "Model-0216-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:d9",
+      "name": "Device 217",
+      "model": "Model-0217-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:da",
+      "name": "Device 218",
+      "model": "Model-0218-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:db",
+      "name": "Device 219",
+      "model": "Model-0219-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:dc",
+      "name": "Device 220",
+      "model": "Model-0220-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:dd",
+      "name": "Device 221",
+      "model": "Model-0221-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:de",
+      "name": "Device 222",
+      "model": "Model-0222-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:df",
+      "name": "Device 223",
+      "model": "Model-0223-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e0",
+      "name": "Device 224",
+      "model": "Model-0224-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e1",
+      "name": "Device 225",
+      "model": "Model-0225-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e2",
+      "name": "Device 226",
+      "model": "Model-0226-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e3",
+      "name": "Device 227",
+      "model": "Model-0227-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e4",
+      "name": "Device 228",
+      "model": "Model-0228-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e5",
+      "name": "Device 229",
+      "model": "Model-0229-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e6",
+      "name": "Device 230",
+      "model": "Model-0230-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e7",
+      "name": "Device 231",
+      "model": "Model-0231-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e8",
+      "name": "Device 232",
+      "model": "Model-0232-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:e9",
+      "name": "Device 233",
+      "model": "Model-0233-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ea",
+      "name": "Device 234",
+      "model": "Model-0234-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:eb",
+      "name": "Device 235",
+      "model": "Model-0235-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ec",
+      "name": "Device 236",
+      "model": "Model-0236-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ed",
+      "name": "Device 237",
+      "model": "Model-0237-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ee",
+      "name": "Device 238",
+      "model": "Model-0238-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ef",
+      "name": "Device 239",
+      "model": "Model-0239-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f0",
+      "name": "Device 240",
+      "model": "Model-0240-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f1",
+      "name": "Device 241",
+      "model": "Model-0241-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f2",
+      "name": "Device 242",
+      "model": "Model-0242-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f3",
+      "name": "Device 243",
+      "model": "Model-0243-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f4",
+      "name": "Device 244",
+      "model": "Model-0244-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f5",
+      "name": "Device 245",
+      "model": "Model-0245-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f6",
+      "name": "Device 246",
+      "model": "Model-0246-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f7",
+      "name": "Device 247",
+      "model": "Model-0247-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f8",
+      "name": "Device 248",
+      "model": "Model-0248-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:f9",
+      "name": "Device 249",
+      "model": "Model-0249-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:fa",
+      "name": "Device 250",
+      "model": "Model-0250-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:fb",
+      "name": "Device 251",
+      "model": "Model-0251-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:fc",
+      "name": "Device 252",
+      "model": "Model-0252-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:fd",
+      "name": "Device 253",
+      "model": "Model-0253-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:fe",
+      "name": "Device 254",
+      "model": "Model-0254-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:00:ff",
+      "name": "Device 255",
+      "model": "Model-0255-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:00",
+      "name": "Device 256",
+      "model": "Model-0256-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:01",
+      "name": "Device 257",
+      "model": "Model-0257-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:02",
+      "name": "Device 258",
+      "model": "Model-0258-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:03",
+      "name": "Device 259",
+      "model": "Model-0259-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:04",
+      "name": "Device 260",
+      "model": "Model-0260-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:05",
+      "name": "Device 261",
+      "model": "Model-0261-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:06",
+      "name": "Device 262",
+      "model": "Model-0262-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:07",
+      "name": "Device 263",
+      "model": "Model-0263-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:08",
+      "name": "Device 264",
+      "model": "Model-0264-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:09",
+      "name": "Device 265",
+      "model": "Model-0265-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:0a",
+      "name": "Device 266",
+      "model": "Model-0266-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:0b",
+      "name": "Device 267",
+      "model": "Model-0267-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:0c",
+      "name": "Device 268",
+      "model": "Model-0268-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:0d",
+      "name": "Device 269",
+      "model": "Model-0269-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:0e",
+      "name": "Device 270",
+      "model": "Model-0270-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:0f",
+      "name": "Device 271",
+      "model": "Model-0271-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:10",
+      "name": "Device 272",
+      "model": "Model-0272-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:11",
+      "name": "Device 273",
+      "model": "Model-0273-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:12",
+      "name": "Device 274",
+      "model": "Model-0274-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:13",
+      "name": "Device 275",
+      "model": "Model-0275-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:14",
+      "name": "Device 276",
+      "model": "Model-0276-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:15",
+      "name": "Device 277",
+      "model": "Model-0277-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:16",
+      "name": "Device 278",
+      "model": "Model-0278-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:17",
+      "name": "Device 279",
+      "model": "Model-0279-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:18",
+      "name": "Device 280",
+      "model": "Model-0280-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:19",
+      "name": "Device 281",
+      "model": "Model-0281-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:1a",
+      "name": "Device 282",
+      "model": "Model-0282-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:1b",
+      "name": "Device 283",
+      "model": "Model-0283-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:1c",
+      "name": "Device 284",
+      "model": "Model-0284-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:1d",
+      "name": "Device 285",
+      "model": "Model-0285-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:1e",
+      "name": "Device 286",
+      "model": "Model-0286-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:1f",
+      "name": "Device 287",
+      "model": "Model-0287-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:20",
+      "name": "Device 288",
+      "model": "Model-0288-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:21",
+      "name": "Device 289",
+      "model": "Model-0289-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:22",
+      "name": "Device 290",
+      "model": "Model-0290-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:23",
+      "name": "Device 291",
+      "model": "Model-0291-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:24",
+      "name": "Device 292",
+      "model": "Model-0292-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:25",
+      "name": "Device 293",
+      "model": "Model-0293-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:26",
+      "name": "Device 294",
+      "model": "Model-0294-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:27",
+      "name": "Device 295",
+      "model": "Model-0295-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:28",
+      "name": "Device 296",
+      "model": "Model-0296-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:29",
+      "name": "Device 297",
+      "model": "Model-0297-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:2a",
+      "name": "Device 298",
+      "model": "Model-0298-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:2b",
+      "name": "Device 299",
+      "model": "Model-0299-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:2c",
+      "name": "Device 300",
+      "model": "Model-0300-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:2d",
+      "name": "Device 301",
+      "model": "Model-0301-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:2e",
+      "name": "Device 302",
+      "model": "Model-0302-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:2f",
+      "name": "Device 303",
+      "model": "Model-0303-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:30",
+      "name": "Device 304",
+      "model": "Model-0304-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:31",
+      "name": "Device 305",
+      "model": "Model-0305-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:32",
+      "name": "Device 306",
+      "model": "Model-0306-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:33",
+      "name": "Device 307",
+      "model": "Model-0307-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:34",
+      "name": "Device 308",
+      "model": "Model-0308-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:35",
+      "name": "Device 309",
+      "model": "Model-0309-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:36",
+      "name": "Device 310",
+      "model": "Model-0310-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:37",
+      "name": "Device 311",
+      "model": "Model-0311-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:38",
+      "name": "Device 312",
+      "model": "Model-0312-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:39",
+      "name": "Device 313",
+      "model": "Model-0313-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:3a",
+      "name": "Device 314",
+      "model": "Model-0314-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:3b",
+      "name": "Device 315",
+      "model": "Model-0315-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:3c",
+      "name": "Device 316",
+      "model": "Model-0316-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:3d",
+      "name": "Device 317",
+      "model": "Model-0317-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:3e",
+      "name": "Device 318",
+      "model": "Model-0318-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:3f",
+      "name": "Device 319",
+      "model": "Model-0319-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:40",
+      "name": "Device 320",
+      "model": "Model-0320-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:41",
+      "name": "Device 321",
+      "model": "Model-0321-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:42",
+      "name": "Device 322",
+      "model": "Model-0322-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:43",
+      "name": "Device 323",
+      "model": "Model-0323-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:44",
+      "name": "Device 324",
+      "model": "Model-0324-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:45",
+      "name": "Device 325",
+      "model": "Model-0325-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:46",
+      "name": "Device 326",
+      "model": "Model-0326-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:47",
+      "name": "Device 327",
+      "model": "Model-0327-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:48",
+      "name": "Device 328",
+      "model": "Model-0328-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:49",
+      "name": "Device 329",
+      "model": "Model-0329-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:4a",
+      "name": "Device 330",
+      "model": "Model-0330-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:4b",
+      "name": "Device 331",
+      "model": "Model-0331-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:4c",
+      "name": "Device 332",
+      "model": "Model-0332-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:4d",
+      "name": "Device 333",
+      "model": "Model-0333-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:4e",
+      "name": "Device 334",
+      "model": "Model-0334-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:4f",
+      "name": "Device 335",
+      "model": "Model-0335-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:50",
+      "name": "Device 336",
+      "model": "Model-0336-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:51",
+      "name": "Device 337",
+      "model": "Model-0337-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:52",
+      "name": "Device 338",
+      "model": "Model-0338-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:53",
+      "name": "Device 339",
+      "model": "Model-0339-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:54",
+      "name": "Device 340",
+      "model": "Model-0340-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:55",
+      "name": "Device 341",
+      "model": "Model-0341-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:56",
+      "name": "Device 342",
+      "model": "Model-0342-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:57",
+      "name": "Device 343",
+      "model": "Model-0343-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:58",
+      "name": "Device 344",
+      "model": "Model-0344-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:59",
+      "name": "Device 345",
+      "model": "Model-0345-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:5a",
+      "name": "Device 346",
+      "model": "Model-0346-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:5b",
+      "name": "Device 347",
+      "model": "Model-0347-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:5c",
+      "name": "Device 348",
+      "model": "Model-0348-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:5d",
+      "name": "Device 349",
+      "model": "Model-0349-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:5e",
+      "name": "Device 350",
+      "model": "Model-0350-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:5f",
+      "name": "Device 351",
+      "model": "Model-0351-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:60",
+      "name": "Device 352",
+      "model": "Model-0352-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:61",
+      "name": "Device 353",
+      "model": "Model-0353-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:62",
+      "name": "Device 354",
+      "model": "Model-0354-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:63",
+      "name": "Device 355",
+      "model": "Model-0355-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:64",
+      "name": "Device 356",
+      "model": "Model-0356-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:65",
+      "name": "Device 357",
+      "model": "Model-0357-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:66",
+      "name": "Device 358",
+      "model": "Model-0358-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:67",
+      "name": "Device 359",
+      "model": "Model-0359-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:68",
+      "name": "Device 360",
+      "model": "Model-0360-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:69",
+      "name": "Device 361",
+      "model": "Model-0361-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:6a",
+      "name": "Device 362",
+      "model": "Model-0362-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:6b",
+      "name": "Device 363",
+      "model": "Model-0363-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:6c",
+      "name": "Device 364",
+      "model": "Model-0364-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:6d",
+      "name": "Device 365",
+      "model": "Model-0365-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:6e",
+      "name": "Device 366",
+      "model": "Model-0366-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:6f",
+      "name": "Device 367",
+      "model": "Model-0367-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:70",
+      "name": "Device 368",
+      "model": "Model-0368-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:71",
+      "name": "Device 369",
+      "model": "Model-0369-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:72",
+      "name": "Device 370",
+      "model": "Model-0370-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:73",
+      "name": "Device 371",
+      "model": "Model-0371-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:74",
+      "name": "Device 372",
+      "model": "Model-0372-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:75",
+      "name": "Device 373",
+      "model": "Model-0373-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:76",
+      "name": "Device 374",
+      "model": "Model-0374-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:77",
+      "name": "Device 375",
+      "model": "Model-0375-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:78",
+      "name": "Device 376",
+      "model": "Model-0376-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:79",
+      "name": "Device 377",
+      "model": "Model-0377-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:7a",
+      "name": "Device 378",
+      "model": "Model-0378-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:7b",
+      "name": "Device 379",
+      "model": "Model-0379-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:7c",
+      "name": "Device 380",
+      "model": "Model-0380-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:7d",
+      "name": "Device 381",
+      "model": "Model-0381-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:7e",
+      "name": "Device 382",
+      "model": "Model-0382-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:7f",
+      "name": "Device 383",
+      "model": "Model-0383-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:80",
+      "name": "Device 384",
+      "model": "Model-0384-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:81",
+      "name": "Device 385",
+      "model": "Model-0385-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:82",
+      "name": "Device 386",
+      "model": "Model-0386-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:83",
+      "name": "Device 387",
+      "model": "Model-0387-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:84",
+      "name": "Device 388",
+      "model": "Model-0388-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:85",
+      "name": "Device 389",
+      "model": "Model-0389-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:86",
+      "name": "Device 390",
+      "model": "Model-0390-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:87",
+      "name": "Device 391",
+      "model": "Model-0391-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:88",
+      "name": "Device 392",
+      "model": "Model-0392-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:89",
+      "name": "Device 393",
+      "model": "Model-0393-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:8a",
+      "name": "Device 394",
+      "model": "Model-0394-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:8b",
+      "name": "Device 395",
+      "model": "Model-0395-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:8c",
+      "name": "Device 396",
+      "model": "Model-0396-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:8d",
+      "name": "Device 397",
+      "model": "Model-0397-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:8e",
+      "name": "Device 398",
+      "model": "Model-0398-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:8f",
+      "name": "Device 399",
+      "model": "Model-0399-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:90",
+      "name": "Device 400",
+      "model": "Model-0400-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:91",
+      "name": "Device 401",
+      "model": "Model-0401-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:92",
+      "name": "Device 402",
+      "model": "Model-0402-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:93",
+      "name": "Device 403",
+      "model": "Model-0403-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:94",
+      "name": "Device 404",
+      "model": "Model-0404-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:95",
+      "name": "Device 405",
+      "model": "Model-0405-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:96",
+      "name": "Device 406",
+      "model": "Model-0406-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:97",
+      "name": "Device 407",
+      "model": "Model-0407-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:98",
+      "name": "Device 408",
+      "model": "Model-0408-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:99",
+      "name": "Device 409",
+      "model": "Model-0409-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:9a",
+      "name": "Device 410",
+      "model": "Model-0410-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:9b",
+      "name": "Device 411",
+      "model": "Model-0411-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:9c",
+      "name": "Device 412",
+      "model": "Model-0412-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:9d",
+      "name": "Device 413",
+      "model": "Model-0413-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:9e",
+      "name": "Device 414",
+      "model": "Model-0414-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:9f",
+      "name": "Device 415",
+      "model": "Model-0415-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a0",
+      "name": "Device 416",
+      "model": "Model-0416-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a1",
+      "name": "Device 417",
+      "model": "Model-0417-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a2",
+      "name": "Device 418",
+      "model": "Model-0418-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a3",
+      "name": "Device 419",
+      "model": "Model-0419-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a4",
+      "name": "Device 420",
+      "model": "Model-0420-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a5",
+      "name": "Device 421",
+      "model": "Model-0421-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a6",
+      "name": "Device 422",
+      "model": "Model-0422-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a7",
+      "name": "Device 423",
+      "model": "Model-0423-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a8",
+      "name": "Device 424",
+      "model": "Model-0424-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:a9",
+      "name": "Device 425",
+      "model": "Model-0425-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:aa",
+      "name": "Device 426",
+      "model": "Model-0426-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ab",
+      "name": "Device 427",
+      "model": "Model-0427-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ac",
+      "name": "Device 428",
+      "model": "Model-0428-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ad",
+      "name": "Device 429",
+      "model": "Model-0429-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ae",
+      "name": "Device 430",
+      "model": "Model-0430-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:af",
+      "name": "Device 431",
+      "model": "Model-0431-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b0",
+      "name": "Device 432",
+      "model": "Model-0432-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b1",
+      "name": "Device 433",
+      "model": "Model-0433-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b2",
+      "name": "Device 434",
+      "model": "Model-0434-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b3",
+      "name": "Device 435",
+      "model": "Model-0435-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b4",
+      "name": "Device 436",
+      "model": "Model-0436-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b5",
+      "name": "Device 437",
+      "model": "Model-0437-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b6",
+      "name": "Device 438",
+      "model": "Model-0438-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b7",
+      "name": "Device 439",
+      "model": "Model-0439-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b8",
+      "name": "Device 440",
+      "model": "Model-0440-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:b9",
+      "name": "Device 441",
+      "model": "Model-0441-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ba",
+      "name": "Device 442",
+      "model": "Model-0442-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:bb",
+      "name": "Device 443",
+      "model": "Model-0443-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:bc",
+      "name": "Device 444",
+      "model": "Model-0444-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:bd",
+      "name": "Device 445",
+      "model": "Model-0445-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:be",
+      "name": "Device 446",
+      "model": "Model-0446-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:bf",
+      "name": "Device 447",
+      "model": "Model-0447-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c0",
+      "name": "Device 448",
+      "model": "Model-0448-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c1",
+      "name": "Device 449",
+      "model": "Model-0449-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c2",
+      "name": "Device 450",
+      "model": "Model-0450-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c3",
+      "name": "Device 451",
+      "model": "Model-0451-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c4",
+      "name": "Device 452",
+      "model": "Model-0452-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c5",
+      "name": "Device 453",
+      "model": "Model-0453-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c6",
+      "name": "Device 454",
+      "model": "Model-0454-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c7",
+      "name": "Device 455",
+      "model": "Model-0455-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c8",
+      "name": "Device 456",
+      "model": "Model-0456-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:c9",
+      "name": "Device 457",
+      "model": "Model-0457-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ca",
+      "name": "Device 458",
+      "model": "Model-0458-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:cb",
+      "name": "Device 459",
+      "model": "Model-0459-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:cc",
+      "name": "Device 460",
+      "model": "Model-0460-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:cd",
+      "name": "Device 461",
+      "model": "Model-0461-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ce",
+      "name": "Device 462",
+      "model": "Model-0462-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:cf",
+      "name": "Device 463",
+      "model": "Model-0463-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d0",
+      "name": "Device 464",
+      "model": "Model-0464-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d1",
+      "name": "Device 465",
+      "model": "Model-0465-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d2",
+      "name": "Device 466",
+      "model": "Model-0466-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d3",
+      "name": "Device 467",
+      "model": "Model-0467-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d4",
+      "name": "Device 468",
+      "model": "Model-0468-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d5",
+      "name": "Device 469",
+      "model": "Model-0469-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d6",
+      "name": "Device 470",
+      "model": "Model-0470-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d7",
+      "name": "Device 471",
+      "model": "Model-0471-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d8",
+      "name": "Device 472",
+      "model": "Model-0472-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:d9",
+      "name": "Device 473",
+      "model": "Model-0473-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:da",
+      "name": "Device 474",
+      "model": "Model-0474-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:db",
+      "name": "Device 475",
+      "model": "Model-0475-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:dc",
+      "name": "Device 476",
+      "model": "Model-0476-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:dd",
+      "name": "Device 477",
+      "model": "Model-0477-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:de",
+      "name": "Device 478",
+      "model": "Model-0478-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:df",
+      "name": "Device 479",
+      "model": "Model-0479-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e0",
+      "name": "Device 480",
+      "model": "Model-0480-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e1",
+      "name": "Device 481",
+      "model": "Model-0481-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e2",
+      "name": "Device 482",
+      "model": "Model-0482-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e3",
+      "name": "Device 483",
+      "model": "Model-0483-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e4",
+      "name": "Device 484",
+      "model": "Model-0484-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e5",
+      "name": "Device 485",
+      "model": "Model-0485-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e6",
+      "name": "Device 486",
+      "model": "Model-0486-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e7",
+      "name": "Device 487",
+      "model": "Model-0487-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e8",
+      "name": "Device 488",
+      "model": "Model-0488-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:e9",
+      "name": "Device 489",
+      "model": "Model-0489-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ea",
+      "name": "Device 490",
+      "model": "Model-0490-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:eb",
+      "name": "Device 491",
+      "model": "Model-0491-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ec",
+      "name": "Device 492",
+      "model": "Model-0492-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ed",
+      "name": "Device 493",
+      "model": "Model-0493-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ee",
+      "name": "Device 494",
+      "model": "Model-0494-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ef",
+      "name": "Device 495",
+      "model": "Model-0495-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f0",
+      "name": "Device 496",
+      "model": "Model-0496-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f1",
+      "name": "Device 497",
+      "model": "Model-0497-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f2",
+      "name": "Device 498",
+      "model": "Model-0498-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f3",
+      "name": "Device 499",
+      "model": "Model-0499-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f4",
+      "name": "Device 500",
+      "model": "Model-0500-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f5",
+      "name": "Device 501",
+      "model": "Model-0501-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f6",
+      "name": "Device 502",
+      "model": "Model-0502-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f7",
+      "name": "Device 503",
+      "model": "Model-0503-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f8",
+      "name": "Device 504",
+      "model": "Model-0504-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:f9",
+      "name": "Device 505",
+      "model": "Model-0505-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:fa",
+      "name": "Device 506",
+      "model": "Model-0506-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:fb",
+      "name": "Device 507",
+      "model": "Model-0507-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:fc",
+      "name": "Device 508",
+      "model": "Model-0508-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:fd",
+      "name": "Device 509",
+      "model": "Model-0509-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:fe",
+      "name": "Device 510",
+      "model": "Model-0510-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:01:ff",
+      "name": "Device 511",
+      "model": "Model-0511-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:00",
+      "name": "Device 512",
+      "model": "Model-0512-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:01",
+      "name": "Device 513",
+      "model": "Model-0513-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:02",
+      "name": "Device 514",
+      "model": "Model-0514-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:03",
+      "name": "Device 515",
+      "model": "Model-0515-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:04",
+      "name": "Device 516",
+      "model": "Model-0516-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:05",
+      "name": "Device 517",
+      "model": "Model-0517-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:06",
+      "name": "Device 518",
+      "model": "Model-0518-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:07",
+      "name": "Device 519",
+      "model": "Model-0519-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:08",
+      "name": "Device 520",
+      "model": "Model-0520-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:09",
+      "name": "Device 521",
+      "model": "Model-0521-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:0a",
+      "name": "Device 522",
+      "model": "Model-0522-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:0b",
+      "name": "Device 523",
+      "model": "Model-0523-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:0c",
+      "name": "Device 524",
+      "model": "Model-0524-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:0d",
+      "name": "Device 525",
+      "model": "Model-0525-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:0e",
+      "name": "Device 526",
+      "model": "Model-0526-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:0f",
+      "name": "Device 527",
+      "model": "Model-0527-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:10",
+      "name": "Device 528",
+      "model": "Model-0528-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:11",
+      "name": "Device 529",
+      "model": "Model-0529-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:12",
+      "name": "Device 530",
+      "model": "Model-0530-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:13",
+      "name": "Device 531",
+      "model": "Model-0531-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:14",
+      "name": "Device 532",
+      "model": "Model-0532-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:15",
+      "name": "Device 533",
+      "model": "Model-0533-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:16",
+      "name": "Device 534",
+      "model": "Model-0534-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:17",
+      "name": "Device 535",
+      "model": "Model-0535-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:18",
+      "name": "Device 536",
+      "model": "Model-0536-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:19",
+      "name": "Device 537",
+      "model": "Model-0537-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:1a",
+      "name": "Device 538",
+      "model": "Model-0538-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:1b",
+      "name": "Device 539",
+      "model": "Model-0539-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:1c",
+      "name": "Device 540",
+      "model": "Model-0540-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:1d",
+      "name": "Device 541",
+      "model": "Model-0541-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:1e",
+      "name": "Device 542",
+      "model": "Model-0542-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:1f",
+      "name": "Device 543",
+      "model": "Model-0543-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:20",
+      "name": "Device 544",
+      "model": "Model-0544-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:21",
+      "name": "Device 545",
+      "model": "Model-0545-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:22",
+      "name": "Device 546",
+      "model": "Model-0546-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:23",
+      "name": "Device 547",
+      "model": "Model-0547-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:24",
+      "name": "Device 548",
+      "model": "Model-0548-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:25",
+      "name": "Device 549",
+      "model": "Model-0549-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:26",
+      "name": "Device 550",
+      "model": "Model-0550-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:27",
+      "name": "Device 551",
+      "model": "Model-0551-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:28",
+      "name": "Device 552",
+      "model": "Model-0552-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:29",
+      "name": "Device 553",
+      "model": "Model-0553-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:2a",
+      "name": "Device 554",
+      "model": "Model-0554-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:2b",
+      "name": "Device 555",
+      "model": "Model-0555-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:2c",
+      "name": "Device 556",
+      "model": "Model-0556-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:2d",
+      "name": "Device 557",
+      "model": "Model-0557-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:2e",
+      "name": "Device 558",
+      "model": "Model-0558-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:2f",
+      "name": "Device 559",
+      "model": "Model-0559-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:30",
+      "name": "Device 560",
+      "model": "Model-0560-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:31",
+      "name": "Device 561",
+      "model": "Model-0561-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:32",
+      "name": "Device 562",
+      "model": "Model-0562-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:33",
+      "name": "Device 563",
+      "model": "Model-0563-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:34",
+      "name": "Device 564",
+      "model": "Model-0564-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:35",
+      "name": "Device 565",
+      "model": "Model-0565-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:36",
+      "name": "Device 566",
+      "model": "Model-0566-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:37",
+      "name": "Device 567",
+      "model": "Model-0567-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:38",
+      "name": "Device 568",
+      "model": "Model-0568-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:39",
+      "name": "Device 569",
+      "model": "Model-0569-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:3a",
+      "name": "Device 570",
+      "model": "Model-0570-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:3b",
+      "name": "Device 571",
+      "model": "Model-0571-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:3c",
+      "name": "Device 572",
+      "model": "Model-0572-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:3d",
+      "name": "Device 573",
+      "model": "Model-0573-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:3e",
+      "name": "Device 574",
+      "model": "Model-0574-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:3f",
+      "name": "Device 575",
+      "model": "Model-0575-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:40",
+      "name": "Device 576",
+      "model": "Model-0576-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:41",
+      "name": "Device 577",
+      "model": "Model-0577-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:42",
+      "name": "Device 578",
+      "model": "Model-0578-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:43",
+      "name": "Device 579",
+      "model": "Model-0579-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:44",
+      "name": "Device 580",
+      "model": "Model-0580-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:45",
+      "name": "Device 581",
+      "model": "Model-0581-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:46",
+      "name": "Device 582",
+      "model": "Model-0582-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:47",
+      "name": "Device 583",
+      "model": "Model-0583-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:48",
+      "name": "Device 584",
+      "model": "Model-0584-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:49",
+      "name": "Device 585",
+      "model": "Model-0585-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:4a",
+      "name": "Device 586",
+      "model": "Model-0586-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:4b",
+      "name": "Device 587",
+      "model": "Model-0587-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:4c",
+      "name": "Device 588",
+      "model": "Model-0588-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:4d",
+      "name": "Device 589",
+      "model": "Model-0589-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:4e",
+      "name": "Device 590",
+      "model": "Model-0590-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:4f",
+      "name": "Device 591",
+      "model": "Model-0591-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:50",
+      "name": "Device 592",
+      "model": "Model-0592-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:51",
+      "name": "Device 593",
+      "model": "Model-0593-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:52",
+      "name": "Device 594",
+      "model": "Model-0594-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:53",
+      "name": "Device 595",
+      "model": "Model-0595-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:54",
+      "name": "Device 596",
+      "model": "Model-0596-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:55",
+      "name": "Device 597",
+      "model": "Model-0597-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:56",
+      "name": "Device 598",
+      "model": "Model-0598-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:57",
+      "name": "Device 599",
+      "model": "Model-0599-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:58",
+      "name": "Device 600",
+      "model": "Model-0600-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:59",
+      "name": "Device 601",
+      "model": "Model-0601-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:5a",
+      "name": "Device 602",
+      "model": "Model-0602-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:5b",
+      "name": "Device 603",
+      "model": "Model-0603-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:5c",
+      "name": "Device 604",
+      "model": "Model-0604-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:5d",
+      "name": "Device 605",
+      "model": "Model-0605-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:5e",
+      "name": "Device 606",
+      "model": "Model-0606-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:5f",
+      "name": "Device 607",
+      "model": "Model-0607-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:60",
+      "name": "Device 608",
+      "model": "Model-0608-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:61",
+      "name": "Device 609",
+      "model": "Model-0609-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:62",
+      "name": "Device 610",
+      "model": "Model-0610-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:63",
+      "name": "Device 611",
+      "model": "Model-0611-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:64",
+      "name": "Device 612",
+      "model": "Model-0612-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:65",
+      "name": "Device 613",
+      "model": "Model-0613-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:66",
+      "name": "Device 614",
+      "model": "Model-0614-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:67",
+      "name": "Device 615",
+      "model": "Model-0615-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:68",
+      "name": "Device 616",
+      "model": "Model-0616-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:69",
+      "name": "Device 617",
+      "model": "Model-0617-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:6a",
+      "name": "Device 618",
+      "model": "Model-0618-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:6b",
+      "name": "Device 619",
+      "model": "Model-0619-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:6c",
+      "name": "Device 620",
+      "model": "Model-0620-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:6d",
+      "name": "Device 621",
+      "model": "Model-0621-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:6e",
+      "name": "Device 622",
+      "model": "Model-0622-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:6f",
+      "name": "Device 623",
+      "model": "Model-0623-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:70",
+      "name": "Device 624",
+      "model": "Model-0624-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:71",
+      "name": "Device 625",
+      "model": "Model-0625-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:72",
+      "name": "Device 626",
+      "model": "Model-0626-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:73",
+      "name": "Device 627",
+      "model": "Model-0627-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:74",
+      "name": "Device 628",
+      "model": "Model-0628-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:75",
+      "name": "Device 629",
+      "model": "Model-0629-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:76",
+      "name": "Device 630",
+      "model": "Model-0630-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:77",
+      "name": "Device 631",
+      "model": "Model-0631-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:78",
+      "name": "Device 632",
+      "model": "Model-0632-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:79",
+      "name": "Device 633",
+      "model": "Model-0633-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:7a",
+      "name": "Device 634",
+      "model": "Model-0634-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:7b",
+      "name": "Device 635",
+      "model": "Model-0635-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:7c",
+      "name": "Device 636",
+      "model": "Model-0636-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:7d",
+      "name": "Device 637",
+      "model": "Model-0637-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:7e",
+      "name": "Device 638",
+      "model": "Model-0638-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:7f",
+      "name": "Device 639",
+      "model": "Model-0639-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:80",
+      "name": "Device 640",
+      "model": "Model-0640-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:81",
+      "name": "Device 641",
+      "model": "Model-0641-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:82",
+      "name": "Device 642",
+      "model": "Model-0642-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:83",
+      "name": "Device 643",
+      "model": "Model-0643-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:84",
+      "name": "Device 644",
+      "model": "Model-0644-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:85",
+      "name": "Device 645",
+      "model": "Model-0645-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:86",
+      "name": "Device 646",
+      "model": "Model-0646-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:87",
+      "name": "Device 647",
+      "model": "Model-0647-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:88",
+      "name": "Device 648",
+      "model": "Model-0648-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:89",
+      "name": "Device 649",
+      "model": "Model-0649-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:8a",
+      "name": "Device 650",
+      "model": "Model-0650-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:8b",
+      "name": "Device 651",
+      "model": "Model-0651-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:8c",
+      "name": "Device 652",
+      "model": "Model-0652-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:8d",
+      "name": "Device 653",
+      "model": "Model-0653-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:8e",
+      "name": "Device 654",
+      "model": "Model-0654-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:8f",
+      "name": "Device 655",
+      "model": "Model-0655-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:90",
+      "name": "Device 656",
+      "model": "Model-0656-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:91",
+      "name": "Device 657",
+      "model": "Model-0657-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:92",
+      "name": "Device 658",
+      "model": "Model-0658-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:93",
+      "name": "Device 659",
+      "model": "Model-0659-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:94",
+      "name": "Device 660",
+      "model": "Model-0660-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:95",
+      "name": "Device 661",
+      "model": "Model-0661-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:96",
+      "name": "Device 662",
+      "model": "Model-0662-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:97",
+      "name": "Device 663",
+      "model": "Model-0663-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:98",
+      "name": "Device 664",
+      "model": "Model-0664-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:99",
+      "name": "Device 665",
+      "model": "Model-0665-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:9a",
+      "name": "Device 666",
+      "model": "Model-0666-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:9b",
+      "name": "Device 667",
+      "model": "Model-0667-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:9c",
+      "name": "Device 668",
+      "model": "Model-0668-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:9d",
+      "name": "Device 669",
+      "model": "Model-0669-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:9e",
+      "name": "Device 670",
+      "model": "Model-0670-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:9f",
+      "name": "Device 671",
+      "model": "Model-0671-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a0",
+      "name": "Device 672",
+      "model": "Model-0672-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a1",
+      "name": "Device 673",
+      "model": "Model-0673-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a2",
+      "name": "Device 674",
+      "model": "Model-0674-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a3",
+      "name": "Device 675",
+      "model": "Model-0675-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a4",
+      "name": "Device 676",
+      "model": "Model-0676-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a5",
+      "name": "Device 677",
+      "model": "Model-0677-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a6",
+      "name": "Device 678",
+      "model": "Model-0678-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a7",
+      "name": "Device 679",
+      "model": "Model-0679-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a8",
+      "name": "Device 680",
+      "model": "Model-0680-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:a9",
+      "name": "Device 681",
+      "model": "Model-0681-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:aa",
+      "name": "Device 682",
+      "model": "Model-0682-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ab",
+      "name": "Device 683",
+      "model": "Model-0683-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ac",
+      "name": "Device 684",
+      "model": "Model-0684-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ad",
+      "name": "Device 685",
+      "model": "Model-0685-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ae",
+      "name": "Device 686",
+      "model": "Model-0686-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:af",
+      "name": "Device 687",
+      "model": "Model-0687-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b0",
+      "name": "Device 688",
+      "model": "Model-0688-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b1",
+      "name": "Device 689",
+      "model": "Model-0689-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b2",
+      "name": "Device 690",
+      "model": "Model-0690-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b3",
+      "name": "Device 691",
+      "model": "Model-0691-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b4",
+      "name": "Device 692",
+      "model": "Model-0692-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b5",
+      "name": "Device 693",
+      "model": "Model-0693-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b6",
+      "name": "Device 694",
+      "model": "Model-0694-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b7",
+      "name": "Device 695",
+      "model": "Model-0695-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b8",
+      "name": "Device 696",
+      "model": "Model-0696-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:b9",
+      "name": "Device 697",
+      "model": "Model-0697-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ba",
+      "name": "Device 698",
+      "model": "Model-0698-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:bb",
+      "name": "Device 699",
+      "model": "Model-0699-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:bc",
+      "name": "Device 700",
+      "model": "Model-0700-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:bd",
+      "name": "Device 701",
+      "model": "Model-0701-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:be",
+      "name": "Device 702",
+      "model": "Model-0702-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:bf",
+      "name": "Device 703",
+      "model": "Model-0703-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c0",
+      "name": "Device 704",
+      "model": "Model-0704-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c1",
+      "name": "Device 705",
+      "model": "Model-0705-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c2",
+      "name": "Device 706",
+      "model": "Model-0706-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c3",
+      "name": "Device 707",
+      "model": "Model-0707-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c4",
+      "name": "Device 708",
+      "model": "Model-0708-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c5",
+      "name": "Device 709",
+      "model": "Model-0709-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c6",
+      "name": "Device 710",
+      "model": "Model-0710-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c7",
+      "name": "Device 711",
+      "model": "Model-0711-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c8",
+      "name": "Device 712",
+      "model": "Model-0712-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:c9",
+      "name": "Device 713",
+      "model": "Model-0713-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ca",
+      "name": "Device 714",
+      "model": "Model-0714-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:cb",
+      "name": "Device 715",
+      "model": "Model-0715-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:cc",
+      "name": "Device 716",
+      "model": "Model-0716-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:cd",
+      "name": "Device 717",
+      "model": "Model-0717-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ce",
+      "name": "Device 718",
+      "model": "Model-0718-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:cf",
+      "name": "Device 719",
+      "model": "Model-0719-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d0",
+      "name": "Device 720",
+      "model": "Model-0720-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d1",
+      "name": "Device 721",
+      "model": "Model-0721-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d2",
+      "name": "Device 722",
+      "model": "Model-0722-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d3",
+      "name": "Device 723",
+      "model": "Model-0723-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d4",
+      "name": "Device 724",
+      "model": "Model-0724-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d5",
+      "name": "Device 725",
+      "model": "Model-0725-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d6",
+      "name": "Device 726",
+      "model": "Model-0726-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d7",
+      "name": "Device 727",
+      "model": "Model-0727-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d8",
+      "name": "Device 728",
+      "model": "Model-0728-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:d9",
+      "name": "Device 729",
+      "model": "Model-0729-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:da",
+      "name": "Device 730",
+      "model": "Model-0730-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:db",
+      "name": "Device 731",
+      "model": "Model-0731-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:dc",
+      "name": "Device 732",
+      "model": "Model-0732-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:dd",
+      "name": "Device 733",
+      "model": "Model-0733-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:de",
+      "name": "Device 734",
+      "model": "Model-0734-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:df",
+      "name": "Device 735",
+      "model": "Model-0735-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e0",
+      "name": "Device 736",
+      "model": "Model-0736-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e1",
+      "name": "Device 737",
+      "model": "Model-0737-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e2",
+      "name": "Device 738",
+      "model": "Model-0738-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e3",
+      "name": "Device 739",
+      "model": "Model-0739-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e4",
+      "name": "Device 740",
+      "model": "Model-0740-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e5",
+      "name": "Device 741",
+      "model": "Model-0741-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e6",
+      "name": "Device 742",
+      "model": "Model-0742-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e7",
+      "name": "Device 743",
+      "model": "Model-0743-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e8",
+      "name": "Device 744",
+      "model": "Model-0744-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:e9",
+      "name": "Device 745",
+      "model": "Model-0745-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ea",
+      "name": "Device 746",
+      "model": "Model-0746-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:eb",
+      "name": "Device 747",
+      "model": "Model-0747-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ec",
+      "name": "Device 748",
+      "model": "Model-0748-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ed",
+      "name": "Device 749",
+      "model": "Model-0749-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ee",
+      "name": "Device 750",
+      "model": "Model-0750-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ef",
+      "name": "Device 751",
+      "model": "Model-0751-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f0",
+      "name": "Device 752",
+      "model": "Model-0752-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f1",
+      "name": "Device 753",
+      "model": "Model-0753-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f2",
+      "name": "Device 754",
+      "model": "Model-0754-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f3",
+      "name": "Device 755",
+      "model": "Model-0755-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f4",
+      "name": "Device 756",
+      "model": "Model-0756-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f5",
+      "name": "Device 757",
+      "model": "Model-0757-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f6",
+      "name": "Device 758",
+      "model": "Model-0758-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f7",
+      "name": "Device 759",
+      "model": "Model-0759-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f8",
+      "name": "Device 760",
+      "model": "Model-0760-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:f9",
+      "name": "Device 761",
+      "model": "Model-0761-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:fa",
+      "name": "Device 762",
+      "model": "Model-0762-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:fb",
+      "name": "Device 763",
+      "model": "Model-0763-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:fc",
+      "name": "Device 764",
+      "model": "Model-0764-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:fd",
+      "name": "Device 765",
+      "model": "Model-0765-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:fe",
+      "name": "Device 766",
+      "model": "Model-0766-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:02:ff",
+      "name": "Device 767",
+      "model": "Model-0767-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:00",
+      "name": "Device 768",
+      "model": "Model-0768-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:01",
+      "name": "Device 769",
+      "model": "Model-0769-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:02",
+      "name": "Device 770",
+      "model": "Model-0770-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:03",
+      "name": "Device 771",
+      "model": "Model-0771-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:04",
+      "name": "Device 772",
+      "model": "Model-0772-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:05",
+      "name": "Device 773",
+      "model": "Model-0773-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:06",
+      "name": "Device 774",
+      "model": "Model-0774-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:07",
+      "name": "Device 775",
+      "model": "Model-0775-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:08",
+      "name": "Device 776",
+      "model": "Model-0776-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:09",
+      "name": "Device 777",
+      "model": "Model-0777-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:0a",
+      "name": "Device 778",
+      "model": "Model-0778-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:0b",
+      "name": "Device 779",
+      "model": "Model-0779-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:0c",
+      "name": "Device 780",
+      "model": "Model-0780-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:0d",
+      "name": "Device 781",
+      "model": "Model-0781-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:0e",
+      "name": "Device 782",
+      "model": "Model-0782-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:0f",
+      "name": "Device 783",
+      "model": "Model-0783-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:10",
+      "name": "Device 784",
+      "model": "Model-0784-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:11",
+      "name": "Device 785",
+      "model": "Model-0785-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:12",
+      "name": "Device 786",
+      "model": "Model-0786-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:13",
+      "name": "Device 787",
+      "model": "Model-0787-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:14",
+      "name": "Device 788",
+      "model": "Model-0788-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:15",
+      "name": "Device 789",
+      "model": "Model-0789-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:16",
+      "name": "Device 790",
+      "model": "Model-0790-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:17",
+      "name": "Device 791",
+      "model": "Model-0791-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:18",
+      "name": "Device 792",
+      "model": "Model-0792-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:19",
+      "name": "Device 793",
+      "model": "Model-0793-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:1a",
+      "name": "Device 794",
+      "model": "Model-0794-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:1b",
+      "name": "Device 795",
+      "model": "Model-0795-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:1c",
+      "name": "Device 796",
+      "model": "Model-0796-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:1d",
+      "name": "Device 797",
+      "model": "Model-0797-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:1e",
+      "name": "Device 798",
+      "model": "Model-0798-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    },
+    {
+      "mac": "02:00:00:00:03:1f",
+      "name": "Device 799",
+      "model": "Model-0799-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "version": "10.6.109-extra.1",
+      "type": "usw",
+      "state": 1
+    }
+  ]
+}

@@ -130,6 +130,16 @@
       ]
     },
     {
+      "id": "unifi-wifi-versions-typical",
+      "title": "Installed versions from the fake controller, plus a get of that save",
+      "argv": ["invoke", "housesitter.unifi_wifi.versions"],
+      "fake": {"fixture_set": "typical"},
+      "steps": [
+        {"argv": ["invoke", "housesitter.unifi_wifi.versions"]},
+        {"argv": ["invoke", "housesitter.unifi_wifi.get", "--params", "{\"id\": \"$saved_id(0)\"}"]}
+      ]
+    },
+    {
       "id": "invoke-home-assistant-snapshot",
       "title": "Home Assistant snapshot with no config (config_invalid)",
       "argv": ["invoke", "housesitter.home_assistant.snapshot"],

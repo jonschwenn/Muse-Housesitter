@@ -370,6 +370,30 @@
       "idletime": 45,
       "is_guest": false,
       "is_wired": false
+    },
+    {
+      "mac": "00:00:5e:00:53:0f",
+      "ip": "192.0.2.41",
+      "name": "Apple TV",
+      "hostname": "appletv-1",
+      "oui": "Apple, Inc.",
+      "essid": "",
+      "ap_mac": "02:00:00:00:00:0a",
+      "radio": "",
+      "channel": 0,
+      "radio_proto": "",
+      "signal": -40,
+      "noise": -90,
+      "tx_rate": 1000000,
+      "rx_rate": 1000000,
+      "satisfaction": 100,
+      "tx_packets": 50000,
+      "tx_retries": 0,
+      "wifi_tx_retries_percentage": 0,
+      "uptime": 300100,
+      "idletime": 3,
+      "is_guest": false,
+      "is_wired": true
     }
   ]
 }

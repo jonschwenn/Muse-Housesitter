@@ -15,6 +15,7 @@ from typing import Any
 
 from housesitter import sdk
 from housesitter.modules.unifi_wifi import normalise
+from housesitter.modules.unifi_wifi import versions as versions_mod
 
 _SITE_PATTERN = r"[A-Za-z0-9_-]{1,64}"
 # Port 1..65535 with no leading zeros (a bare host has no colon, so an
@@ -48,9 +49,34 @@ _SNAPSHOT_DESCRIPTION = (
     "retries. Read-only. Logs in, reads, logs out, and saves the full "
     "snapshot locally. Takes up to a minute."
 )
+_VERSIONS_DESCRIPTION = (
+    "Read UniFi software and firmware versions from the controller: "
+    "the UniFi Network application, UniFi OS, and each device model "
+    "and version. Read-only. Logs in, reads, logs out, and saves the "
+    "result locally. Takes up to a minute."
+)
 _GET_DESCRIPTION = (
-    "Return a saved UniFi WiFi snapshot, or one page of its AP or "
-    "client list. Read-only. Uses the local store, no network."
+    "Return a saved UniFi WiFi snapshot or versions result, or one "
+    "page of its AP, client, or version list. Read-only. Uses the "
+    "local store, no network."
+)
+
+
+_SOURCE_FIELDS = (
+    sdk.Field("source.kind", "string", nullable=False),
+    sdk.Field("source.flavor", "string", nullable=False),
+    sdk.Field("source.controller_version", "string"),
+    sdk.Field("source.site", "string", nullable=False),
+)
+
+_VERSION_FIELDS = (
+    sdk.Field("data.versions", "array", nullable=False),
+    sdk.Field("data.versions[].title", "string", nullable=False),
+    sdk.Field("data.versions[].model", "string"),
+    sdk.Field("data.versions[].version", "string"),
+    sdk.Field("data.versions[].count", "integer", nullable=False),
+    sdk.Field("data.apple_signs", "array", nullable=False),
+    sdk.Field("data.apple_signs[]", "string", nullable=False),
 )
 
 
@@ -159,11 +185,12 @@ def _fields() -> tuple:
         f("data.no_ap_clients[].private_mac", "boolean", nullable=False),
         f("data.no_ap_clients[].ssid", "string", untrusted=True),
         f("data.no_ap_clients[].is_wired", "boolean"),
-        f("source.kind", "string", nullable=False),
-        f("source.flavor", "string", nullable=False),
-        f("source.controller_version", "string"),
-        f("source.site", "string", nullable=False),
+        *_SOURCE_FIELDS,
     )
+
+
+def _get_fields() -> tuple:
+    return _fields() + _VERSION_FIELDS
 
 
 class UniFiWifi(sdk.Module):
@@ -244,6 +271,15 @@ class UniFiWifi(sdk.Module):
             collects=True,
         ),
         sdk.Command(
+            name="versions",
+            handler="versions",
+            description=_VERSIONS_DESCRIPTION,
+            timeout_ms=_SNAPSHOT_TIMEOUT_MS,
+            fields=_VERSION_FIELDS + _SOURCE_FIELDS,
+            schema_version=1,
+            collects=True,
+        ),
+        sdk.Command(
             name="get",
             handler="get",
             description=_GET_DESCRIPTION,
@@ -253,15 +289,15 @@ class UniFiWifi(sdk.Module):
             optional={
                 "section": sdk.Param(
                     "string",
-                    "Snapshot list to page.",
-                    enum=("aps", "clients"),
+                    "Saved list to page.",
+                    enum=("aps", "clients", "versions"),
                 ),
                 "offset": sdk.Param(
                     "integer", "Items to skip.", default=0, minimum=0
                 ),
             },
             timeout_ms=_GET_TIMEOUT_MS,
-            fields=_fields(),
+            fields=_get_fields(),
             schema_version=2,
         ),
     )
@@ -339,8 +375,43 @@ class UniFiWifi(sdk.Module):
             save="snapshot",
         )
 
+    def versions(self, ctx: sdk.Context, params: dict) -> sdk.Result:
+        """Log in, read sysinfo/devices/clients, log out, save."""
+        flavor, session, logout_path = _connect(ctx)
+        try:
+            sysinfo = _read_stat(
+                session, _stat_path(flavor, ctx, "sysinfo")
+            )
+            devices = _read_stat(
+                session, _stat_path(flavor, ctx, "device")
+            )
+            stations = _read_stat(
+                session, _stat_path(flavor, ctx, "sta")
+            )
+        finally:
+            _logout(session, logout_path, ctx)
+        data, warnings, controller_version = versions_mod.build_versions(
+            sysinfo, devices, stations, flavor
+        )
+        source = {
+            "kind": "unifi",
+            "flavor": flavor,
+            "controller_version": controller_version,
+            "site": ctx.config["site"],
+        }
+        return sdk.Result(
+            data=data,
+            source=source,
+            paging=sdk.Paging(command="get", lists=("versions",)),
+            warnings=warnings,
+            save="versions",
+        )
+
     def get(self, ctx: sdk.Context, params: dict) -> sdk.Result:
-        """Load a saved snapshot, whole or one list section from offset.
+        """Load a saved result, whole or one list section from offset.
+
+        IDs starting ``versions_`` go to ``_get_versions``. The rest of
+        this method reads snapshots.
 
         Saved files are re-validated with the collection rules before
         anything is returned: a locally edited file can smuggle control
@@ -351,15 +422,21 @@ class UniFiWifi(sdk.Module):
         recomputes its summary from the re-validated records, except the
         saved SSID groups and no-AP count, which are validated and kept.
         """
+        saved_id = params["id"]
+        is_versions = saved_id.startswith("versions_")
         try:
-            saved = ctx.store.load(params["id"])
+            saved = ctx.store.load(saved_id)
         except Exception as exc:
             code = getattr(exc, "code", None)
             if code not in sdk.ERROR_CODES:
                 code = "upstream_unexpected"
             raise sdk.CommandError(
-                code, "Cannot load that saved snapshot."
+                code,
+                "Cannot load that saved result." if is_versions
+                else "Cannot load that saved snapshot.",
             ) from None
+        if is_versions:
+            return _get_versions(saved, params)
         data = saved.get("data") if isinstance(saved, dict) else None
         if not isinstance(data, dict):
             raise sdk.CommandError(
@@ -480,6 +557,11 @@ class UniFiWifi(sdk.Module):
                 label=label,
                 collected_at=collected_at,
             )
+        if section == "versions":
+            raise sdk.CommandError(
+                "bad_params",
+                "That section does not belong to a snapshot.",
+            )
         clean_aps, section_ap_warnings = normalise.revalidate_aps(aps)
         clean_clients, section_client_warnings = (
             normalise.revalidate_clients(clients, clean_aps)
@@ -514,6 +596,59 @@ class UniFiWifi(sdk.Module):
             label=label,
             collected_at=collected_at,
         )
+
+
+def _get_versions(saved: Any, params: dict) -> sdk.Result:
+    """Whole or section read of a ``versions`` save (spec section 8.5).
+
+    The full save is revalidated first, so damage anywhere fails the
+    read; rows stay in saved order and paging offsets index them.
+    """
+    try:
+        clean = versions_mod.validate_saved_versions(saved)
+    except ValueError:
+        raise sdk.CommandError(
+            "upstream_unexpected", versions_mod.DAMAGED_RESULT
+        ) from None
+    section = params.get("section")
+    offset = params.get("offset", 0)
+    if section is None and offset > 0:
+        raise sdk.CommandError(
+            "bad_params",
+            "An offset without a section has no list to skip.",
+        )
+    if section is not None and section != "versions":
+        raise sdk.CommandError(
+            "bad_params",
+            "That section does not belong to a versions result.",
+        )
+    if section is None:
+        return sdk.Result(
+            data=clean["data"],
+            source=clean["source"],
+            paging=sdk.Paging(
+                command="get",
+                lists=("versions",),
+                params={"id": params["id"]},
+            ),
+            warnings=clean["warnings"],
+            label=clean["label"],
+            collected_at=clean["collected_at"],
+        )
+    page_items = list(clean["data"]["versions"][offset:])
+    return sdk.Result(
+        data={"versions": page_items},
+        source=clean["source"],
+        paging=sdk.Paging(
+            command="get",
+            lists=("versions",),
+            params={"id": params["id"]},
+            start={"versions": offset},
+        ),
+        warnings=clean["warnings"],
+        label=clean["label"],
+        collected_at=clean["collected_at"],
+    )
 
 
 def _combined_warnings(

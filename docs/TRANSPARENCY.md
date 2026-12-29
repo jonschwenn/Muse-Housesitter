@@ -19,7 +19,8 @@ comparisons, scores, or advice.
 
 The collector records attempts for issue #40. `sdk.Command` has `collects: bool = False`. A module command sets it to `True` if it
 contacts upstream or saves a result. Built-in collecting commands are
-`unifi_wifi.snapshot`, `home_assistant.snapshot` and `home_assistant.history`.
+`unifi_wifi.snapshot`, `unifi_wifi.versions`, `home_assistant.snapshot`,
+and `home_assistant.history`.
 Conformance fails a command that makes HTTP calls or saves without
 declaring it, including saves made directly through `Context` and saves
 requested in a `Result`.
@@ -40,10 +41,10 @@ current config errors on the next request. If config is invalid at server
 startup, `serve` exits with a CLI error and there is no page to load.
 
 Each module has `~/.local/share/housesitter/<module>/activity.json`, mode
-`600`, in the same mode-`700` directory as its snapshots. The collector can
+`600`, in the same mode-`700` directory as its saved results. The collector can
 create the directory on its first attempt. The file holds the last 50
 starts in append order. The cap is fixed. `activity.json` falls outside the
-store's saved-id pattern, so snapshot retention neither counts nor prunes it.
+store's saved-id pattern, so saved-result retention neither counts nor prunes it.
 
 Doctor checks use the core history at
 `~/.local/share/housesitter/housesitter/activity.json`. It uses the same
@@ -104,7 +105,7 @@ the shape below on both reads and writes. Only `problems` is optional.
 | `timeout_ms` | integer | Command timeout in milliseconds. Never null. |
 | `outcome` | string or null | `ok` or `error`. Null until finished. |
 | `error_code` | string or null | The stable error code, such as `upstream_auth`. Set only for a finished error. |
-| `saved` | string or null | Snapshot id returned in the success envelope, if any. Otherwise null. |
+| `saved` | string or null | Saved result ID returned in the success envelope, if any. Otherwise null. |
 | `returned_bytes` | integer or null | UTF-8 bytes of the success envelope. Null for errors and unfinished runs. |
 | `truncated` | boolean or null | The success envelope's `truncated` flag. Null for errors and unfinished runs. |
 | `problems` | integer, optional | Doctor's count of findings, from 0 through 1,000,000. Only a finished `housesitter.doctor` record with outcome `ok` can carry this field. The reader rejects null, other types, out-of-range values, and the field on any other record. |
@@ -203,7 +204,7 @@ Staleness uses the newer of the last success's finish time and the newest
 saved result's observation time, if that file reads, against the current
 clock and `stale_after_hours`. If the history is unreadable or the
 last success time is in the future, show that condition instead of a stale
-verdict. If a readable older snapshot is the only evidence of collection,
+verdict. If a readable older saved result is the only evidence of collection,
 show its observation time and age with its provenance. It cannot supply a
 last-attempt time. For a save with no matching history entry, which includes
 every save from before run history existed, say “No run record available.”
@@ -306,7 +307,7 @@ Use invented fixtures. Check that a newer failure stays visible
 beside an older success. Cover running, killed, and timed-out commands,
 rejected parameters, config failures at startup and during serving, and a
 clock moved backwards. Run overlapping collections and finish them out of
-order. Check the 50-run cap and snapshot retention independently. Force
+order. Check the 50-run cap and saved-result retention independently. Force
 start and finish write failures with a full disk and an unwritable directory.
 Check atomic replacement, recovery after an interrupted write, and a reader
 that never writes. Reject corrupt, oversized, or deeply nested history data,

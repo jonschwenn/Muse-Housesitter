@@ -355,10 +355,12 @@ def test_get_reads_snapshot_saved_before_bands(tmp_path):
         home.close()
 
 
-def test_both_commands_are_schema_2_and_declare_no_band_copies():
+def test_snapshot_and_get_are_schema_2_and_declare_no_band_copies():
     commands = {command.name: command for command in UniFiWifi.commands}
-    assert set(commands) == {"snapshot", "get"}
-    for command in commands.values():
+    assert set(commands) == {"snapshot", "get", "versions"}
+    assert commands["versions"].schema_version == 1
+    for name in ("snapshot", "get"):
+        command = commands[name]
         assert command.schema_version == 2
         paths = {field.path for field in command.fields}
         removed = {f"data.aps[].bands[].{name}"

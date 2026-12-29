@@ -20,6 +20,7 @@ decide what to change. Housesitter never changes anything in your house.
 
 - Which devices have a weak WiFi signal right now?
 - Which WiFi channels are busiest at my access points?
+- Which UniFi software and firmware versions are installed?
 - Which access points are offline, and which have short uptimes that might
   point to a recent restart?
 - What do my Home Assistant sensors read right now?
@@ -92,6 +93,7 @@ flowchart TD
 | Band | The access point's radio and client counts for each band, with middle values for client signal (dBm), link rates (Mbps) and recent retries (%) when reported. |
 | Client | Device and network names, access point, signal and noise (dBm), negotiated link rates (Mbps), retries (%) and time connected (seconds). |
 | Summary | Counts of access points and devices, with device counts by band, access point and network name. |
+| Installed versions | Network application, UniFi OS, and device firmware versions, with counts by model and version. The `housesitter.unifi_wifi.versions` command also reports signs of Apple devices. |
 
 ### Home Assistant
 
