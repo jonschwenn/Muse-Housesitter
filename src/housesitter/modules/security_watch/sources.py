@@ -1,0 +1,566 @@
+"""Feed collection for security_watch (spec sections 2, 5.5 and 6).
+
+Decides which public feeds are due, reads them through the caller's
+``get`` (the core HTTP client binding), and merges the parsed results
+into the stored facts. Pure with respect to its inputs: nothing the
+caller hands in is modified, and the returned ``saved`` value survives
+a JSON round trip unchanged. ``NotAllowed`` and any other unexpected
+exception from ``get`` propagate: those are bugs, not failed reads.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
+
+from housesitter.sdk import UpstreamError
+
+from .feeds import parse_advisories, parse_blog, parse_cve, parse_kev, parse_nvd
+
+_FEED_DUE = timedelta(minutes=25)
+_NVD_SUCCESS_DUE = timedelta(hours=20)
+_NVD_STALE = timedelta(days=100)
+_WINDOW = timedelta(days=120)
+_MIN_SECONDS_LEFT = 20
+_MAX_NVD_TOTAL = 2000
+_MAX_CVE_PER_RUN = 100
+_MAX_CVE_STREAK = 3
+_MAX_AGE = timedelta(days=400)
+_USER_AGENT = "feed-reader/1.0"
+
+
+class Collected(NamedTuple):
+    """One collection run: new saved data, source rows, failing sources."""
+
+    saved: dict
+    rows: list
+    failing: list
+
+
+def _fmt(value):
+    """Format an aware datetime as ``YYYY-MM-DDTHH:MM:SSZ`` in UTC."""
+    utc = value.astimezone(timezone.utc)
+    return (
+        f"{utc.year:04d}-{utc.month:02d}-{utc.day:02d}"
+        f"T{utc.hour:02d}:{utc.minute:02d}:{utc.second:02d}Z"
+    )
+
+
+def _nvd_fmt(value):
+    """NVD date format: UTC seconds with ``.000``, no offset."""
+    return _fmt(value)[:-1] + ".000"
+
+
+def _parse(text):
+    """Parse a stored ``YYYY-MM-DDTHH:MM:SSZ`` stamp, or None."""
+    if not isinstance(text, str):
+        return None
+    try:
+        parsed = datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
+    except Exception:
+        return None
+    return parsed.replace(tzinfo=timezone.utc)
+
+
+def _count(value):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return 0
+    return value
+
+
+def _valid_validator(value):
+    """A cache validator worth keeping: 1 to 200 printable ASCII chars."""
+    if not isinstance(value, str) or not 1 <= len(value) <= 200:
+        return False
+    for char in value:
+        code = ord(char)
+        if code < 0x20 or code > 0x7E:
+            return False
+    return True
+
+
+def _header(headers, wanted):
+    """Case-insensitive header lookup; ``wanted`` is already lowercase."""
+    try:
+        items = headers.items()
+    except Exception:
+        return None
+    try:
+        for key, value in items:
+            if isinstance(key, str) and key.lower() == wanted:
+                return value
+    except Exception:
+        return None
+    return None
+
+
+def _json_data(response):
+    """The response body as JSON, or (None, error_code) if unreadable."""
+    method = getattr(response, "json", None)
+    if callable(method):
+        try:
+            return method(), None
+        except UpstreamError as exc:
+            code = getattr(exc, "code", None)
+            return None, code if isinstance(code, str) and code else (
+                "upstream_unexpected"
+            )
+        except Exception:
+            return None, "upstream_unexpected"
+    try:
+        body = getattr(response, "body", None)
+        return json.loads(body.decode("utf-8")), None
+    except Exception:
+        return None, "upstream_unexpected"
+
+
+def _default_state():
+    return {
+        "last_attempt_at": None,
+        "last_success_at": None,
+        "failures_in_a_row": 0,
+        "records_skipped": 0,
+        "validator": None,
+    }
+
+
+def _normalise_state(raw):
+    state = _default_state()
+    if not isinstance(raw, dict):
+        return state
+    for key in ("last_attempt_at", "last_success_at"):
+        parsed = _parse(raw.get(key))
+        if parsed is not None:
+            state[key] = _fmt(parsed)
+    state["failures_in_a_row"] = _count(raw.get("failures_in_a_row"))
+    state["records_skipped"] = _count(raw.get("records_skipped"))
+    validator = raw.get("validator")
+    if _valid_validator(validator):
+        state["validator"] = validator
+    return state
+
+
+def _normalise_facts(saved):
+    """Deep-copied facts with the exact shape the engine reads."""
+    facts = {"blog": [], "advisories": [], "kev": None, "cves": {}, "pending": {}}
+    if not isinstance(saved, dict):
+        return facts
+    raw = saved.get("facts")
+    if not isinstance(raw, dict):
+        return facts
+    blog = raw.get("blog")
+    if isinstance(blog, list):
+        facts["blog"] = [
+            copy.deepcopy(post) for post in blog if isinstance(post, dict)
+        ]
+    advisories = raw.get("advisories")
+    if isinstance(advisories, list):
+        facts["advisories"] = [
+            copy.deepcopy(item) for item in advisories if isinstance(item, dict)
+        ]
+    kev = raw.get("kev")
+    if isinstance(kev, dict):
+        facts["kev"] = copy.deepcopy(kev)
+    cves = raw.get("cves")
+    if isinstance(cves, dict):
+        facts["cves"] = {
+            key: copy.deepcopy(value)
+            for key, value in cves.items()
+            if isinstance(key, str) and isinstance(value, dict)
+        }
+    pending = raw.get("pending")
+    if isinstance(pending, dict):
+        for key, value in pending.items():
+            if not isinstance(key, str):
+                continue
+            if isinstance(value, dict):
+                facts["pending"][key] = {
+                    "failures": _count(value.get("failures")),
+                    "runs": _count(value.get("runs")),
+                }
+            else:
+                facts["pending"][key] = {"failures": 0, "runs": 0}
+    return facts
+
+
+def _due_since(moment, now, interval):
+    """Due when never recorded, recorded in the future, or interval past."""
+    if moment is None:
+        return True
+    if moment > now:
+        return True
+    return now - moment >= interval
+
+
+def _windows(start, end):
+    """Contiguous windows of at most 120 days covering [start, end]."""
+    result = []
+    cursor = start
+    while cursor < end:
+        nxt = min(cursor + _WINDOW, end)
+        result.append((cursor, nxt))
+        cursor = nxt
+    if not result:
+        result.append((start, end))
+    return result
+
+
+class _Runner:
+    def __init__(self, saved, enabled, get, time_left, now):
+        self.get = get
+        self.time_left = time_left
+        self.now = now.astimezone(timezone.utc)
+        self.now_text = _fmt(self.now)
+        self.facts = _normalise_facts(saved)
+        self.sources = {}
+        if isinstance(saved, dict) and isinstance(saved.get("sources"), dict):
+            self.sources = copy.deepcopy(saved["sources"])
+        if isinstance(enabled, str):
+            self.enabled = {enabled}
+        else:
+            try:
+                self.enabled = set(enabled) if enabled is not None else set()
+            except TypeError:
+                self.enabled = set()
+        self.states = {}
+
+    def state(self, name):
+        if name not in self.states:
+            self.states[name] = _normalise_state(self.sources.get(name))
+            self.sources[name] = self.states[name]
+        return self.states[name]
+
+    def row(self, name, result, error_code, state, records_skipped=None):
+        return {
+            "name": name,
+            "result": result,
+            "error_code": error_code,
+            "last_success_at": state["last_success_at"],
+            "failures_in_a_row": state["failures_in_a_row"],
+            "records_skipped": (
+                state["records_skipped"]
+                if records_skipped is None
+                else records_skipped
+            ),
+        }
+
+    def mark_success(self, state):
+        state["last_attempt_at"] = self.now_text
+        state["last_success_at"] = self.now_text
+        state["failures_in_a_row"] = 0
+
+    def mark_failure(self, state):
+        state["last_attempt_at"] = self.now_text
+        state["failures_in_a_row"] += 1
+
+    def feed(self, name, host, target, kind, response_header, request_header):
+        """One single-request feed: ha_blog, ha_advisories or kev."""
+        state = self.state(name)
+        attempt = _parse(state["last_attempt_at"])
+        if not _due_since(attempt, self.now, _FEED_DUE):
+            return self.row(name, "not_due", None, state)
+        if self.time_left() < _MIN_SECONDS_LEFT:
+            self.mark_failure(state)
+            return self.row(name, "failed", "timeout", state)
+        headers = {"User-Agent": _USER_AGENT}
+        sent_conditional = False
+        stored = state["validator"]
+        if request_header is not None and _valid_validator(stored):
+            headers[request_header] = stored
+            sent_conditional = True
+        try:
+            response = self.get(host, target, headers)
+        except UpstreamError as exc:
+            if getattr(exc, "status", None) == 304 and sent_conditional:
+                self.mark_success(state)
+                return self.row(name, "unchanged", None, state)
+            self.mark_failure(state)
+            code = getattr(exc, "code", None)
+            return self.row(
+                name,
+                "failed",
+                code if isinstance(code, str) and code else "upstream_unexpected",
+                state,
+            )
+        if getattr(response, "status", None) == 304 and sent_conditional:
+            self.mark_success(state)
+            return self.row(name, "unchanged", None, state)
+        if getattr(response, "status", None) != 200:
+            self.mark_failure(state)
+            return self.row(name, "failed", "upstream_unexpected", state)
+        if kind == "blog":
+            parsed = parse_blog(getattr(response, "body", None))
+            error_code = "upstream_unexpected"
+        else:
+            data, error_code = _json_data(response)
+            if error_code is not None:
+                parsed = None
+            elif kind == "advisories":
+                parsed = parse_advisories(data)
+                error_code = "upstream_unexpected"
+            else:
+                parsed = parse_kev(data)
+                error_code = "upstream_unexpected"
+        if parsed is None:
+            self.mark_failure(state)
+            return self.row(name, "failed", error_code, state)
+        self.mark_success(state)
+        state["records_skipped"] = _count(parsed.skipped)
+        if response_header is not None:
+            fresh = _header(getattr(response, "headers", None), response_header)
+            state["validator"] = fresh if _valid_validator(fresh) else None
+        if kind == "blog":
+            self._merge_blog(parsed.records)
+        elif kind == "advisories":
+            self.facts["advisories"] = copy.deepcopy(parsed.records)
+        else:
+            self.facts["kev"] = copy.deepcopy(parsed.records)
+        return self.row(name, "read", None, state)
+
+    def _merge_blog(self, records):
+        blog = self.facts["blog"]
+        positions = {}
+        for index, post in enumerate(blog):
+            post_id = post.get("id")
+            if isinstance(post_id, str) and post_id not in positions:
+                positions[post_id] = index
+        for record in records:
+            record_id = record.get("id") if isinstance(record, dict) else None
+            if not isinstance(record_id, str):
+                continue
+            if record_id in positions:
+                blog[positions[record_id]] = copy.deepcopy(record)
+            else:
+                positions[record_id] = len(blog)
+                blog.append(copy.deepcopy(record))
+
+    def nvd(self):
+        name = "nvd"
+        state = self.state(name)
+        attempt = _parse(state["last_attempt_at"])
+        success = _parse(state["last_success_at"])
+        if not (
+            _due_since(attempt, self.now, _FEED_DUE)
+            and _due_since(success, self.now, _NVD_SUCCESS_DUE)
+        ):
+            return self.row(name, "not_due", None, state)
+        use_modified = (
+            success is not None
+            and timedelta(0) <= self.now - success <= _NVD_STALE
+        )
+        if use_modified:
+            start = success - timedelta(days=2)
+            params = ("lastModStartDate", "lastModEndDate")
+        else:
+            start = self.now - timedelta(days=365)
+            params = ("pubStartDate", "pubEndDate")
+        found = []
+        skipped_total = 0
+        failure_code = None
+        for window_start, window_end in _windows(start, self.now):
+            if self.time_left() < _MIN_SECONDS_LEFT:
+                failure_code = "timeout"
+                break
+            target = (
+                f"/rest/json/cves/2.0?keywordSearch=UniFi"
+                f"&{params[0]}={_nvd_fmt(window_start)}"
+                f"&{params[1]}={_nvd_fmt(window_end)}"
+            )
+            try:
+                response = self.get(
+                    "services.nvd.nist.gov", target, {"User-Agent": _USER_AGENT}
+                )
+            except UpstreamError as exc:
+                failure_code = getattr(exc, "code", None) or "upstream_unexpected"
+                if not isinstance(failure_code, str):
+                    failure_code = "upstream_unexpected"
+                break
+            if getattr(response, "status", None) != 200:
+                failure_code = "upstream_unexpected"
+                break
+            data, error_code = _json_data(response)
+            parsed = None if error_code is not None else parse_nvd(data)
+            if parsed is None:
+                failure_code = error_code or "upstream_unexpected"
+                break
+            if parsed.records.get("total", 0) > _MAX_NVD_TOTAL:
+                failure_code = "upstream_unexpected"
+                break
+            skipped_total += _count(parsed.skipped)
+            ids = parsed.records.get("ids")
+            if isinstance(ids, list):
+                found.extend(item for item in ids if isinstance(item, str))
+        if failure_code is not None:
+            self.mark_failure(state)
+            return self.row(name, "failed", failure_code, state)
+        self.mark_success(state)
+        state["records_skipped"] = skipped_total
+        pending = self.facts["pending"]
+        for cve_id in found:
+            if cve_id not in pending:
+                pending[cve_id] = {"failures": 0, "runs": 0}
+        return self.row(name, "read", None, state)
+
+    def seed_pending_from_kev(self):
+        kev = self.facts["kev"]
+        if not isinstance(kev, dict):
+            return
+        ubiquiti = kev.get("ubiquiti")
+        if not isinstance(ubiquiti, list):
+            return
+        cves = self.facts["cves"]
+        pending = self.facts["pending"]
+        for cve_id in ubiquiti:
+            if (
+                isinstance(cve_id, str)
+                and cve_id not in cves
+                and cve_id not in pending
+            ):
+                pending[cve_id] = {"failures": 0, "runs": 0}
+
+    def cve(self):
+        name = "cve"
+        state = self.state(name)
+        pending = self.facts["pending"]
+        cves = self.facts["cves"]
+        waiting = sorted(
+            pending, key=lambda cve_id: (pending[cve_id]["failures"], cve_id)
+        )
+        attempts = 0
+        failed_attempts = 0
+        good = 0
+        streak = 0
+        last_code = None
+        for cve_id in waiting:
+            if attempts >= _MAX_CVE_PER_RUN:
+                break
+            if self.time_left() < _MIN_SECONDS_LEFT:
+                break
+            attempts += 1
+            try:
+                response = self.get(
+                    "cveawg.mitre.org",
+                    f"/api/cve/{cve_id}",
+                    {"User-Agent": _USER_AGENT},
+                )
+            except UpstreamError as exc:
+                pending[cve_id]["failures"] += 1
+                failed_attempts += 1
+                code = getattr(exc, "code", None)
+                last_code = (
+                    code
+                    if isinstance(code, str) and code
+                    else "upstream_unexpected"
+                )
+                streak += 1
+                if streak >= _MAX_CVE_STREAK:
+                    break
+                continue
+            if getattr(response, "status", None) != 200:
+                pending[cve_id]["failures"] += 1
+                failed_attempts += 1
+                last_code = "upstream_unexpected"
+                streak += 1
+                if streak >= _MAX_CVE_STREAK:
+                    break
+                continue
+            data, error_code = _json_data(response)
+            parsed = None if error_code is not None else parse_cve(data, cve_id)
+            if parsed is None:
+                pending[cve_id]["failures"] += 1
+                failed_attempts += 1
+                last_code = error_code or "upstream_unexpected"
+                streak = 0
+                continue
+            cves[cve_id] = copy.deepcopy(parsed)
+            del pending[cve_id]
+            good += 1
+            streak = 0
+        for entry in pending.values():
+            entry["runs"] += 1
+        if attempts == 0:
+            return self.row(name, "not_due", None, state, records_skipped=0)
+        state["records_skipped"] = failed_attempts
+        if good == 0:
+            self.mark_failure(state)
+            return self.row(name, "failed", last_code, state)
+        self.mark_success(state)
+        return self.row(name, "read", None, state)
+
+    def prune(self):
+        now = self.now
+
+        def keep(record):
+            published = _parse(record.get("published_at"))
+            if published is None:
+                return True
+            return now - published <= _MAX_AGE
+
+        self.facts["blog"] = [post for post in self.facts["blog"] if keep(post)]
+        kev = self.facts["kev"]
+        if kev is None:
+            return
+        kev_all = set()
+        if isinstance(kev, dict):
+            raw_all = kev.get("all")
+            if isinstance(raw_all, list):
+                kev_all = {item for item in raw_all if isinstance(item, str)}
+        cves = self.facts["cves"]
+        for cve_id in list(cves):
+            if cve_id in kev_all:
+                continue
+            if not keep(cves[cve_id]):
+                del cves[cve_id]
+
+    def run(self):
+        rows = []
+        ha_on = "home_assistant" in self.enabled
+        unifi_on = "unifi_wifi" in self.enabled
+        if ha_on:
+            rows.append(
+                self.feed(
+                    "ha_blog",
+                    "www.home-assistant.io",
+                    "/atom.xml",
+                    "blog",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
+            rows.append(
+                self.feed(
+                    "ha_advisories",
+                    "api.github.com",
+                    "/repos/home-assistant/core/security-advisories?per_page=100",
+                    "advisories",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
+        rows.append(
+            self.feed(
+                "kev",
+                "www.cisa.gov",
+                "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+                "kev",
+                "last-modified",
+                "If-Modified-Since",
+            )
+        )
+        if unifi_on:
+            rows.append(self.nvd())
+            self.seed_pending_from_kev()
+            rows.append(self.cve())
+        self.prune()
+        saved = {"facts": self.facts, "sources": self.sources}
+        failing = [
+            row["name"] for row in rows if row["failures_in_a_row"] >= 2
+        ]
+        return Collected(saved=saved, rows=rows, failing=failing)
+
+
+def collect(saved, enabled, get, time_left, now):
+    """Collect due feeds into a new saved value with source rows."""
+    return _Runner(saved, enabled, get, time_left, now).run()
