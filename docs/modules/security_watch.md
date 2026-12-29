@@ -111,7 +111,7 @@ U marks untrusted text.
 | `data.problems[]` | object | What is wrong with the watch itself. |
 | `data.sources[]` | object | One row for each source. |
 | `data.installed[]` | object | The versions used for the comparison. |
-| `data.not_watched[]` | string | Constant names of products from §1 that can't be compared, plus `home_assistant` or `unifi` if that module is off. |
+| `data.not_watched[]` | string | Constant names, sorted: `apple`, `esphome`, `ha_phone_apps` and `zwave_js` always; `unifi_access`, `unifi_connect`, `unifi_other_devices`, `unifi_protect` and `unifi_talk` with `unifi_wifi` on. `home_assistant` or `unifi` if that module is off. |
 
 `data.unmatched[]` holds product names and device models from §5.2
 that the module can't place. It holds at most 50 strings (U, 64 characters).
@@ -275,8 +275,12 @@ doesn't wake Muse, but a renamed product can't disappear unnoticed.
 ### 5.3 Items
 
 - **UniFi:** one item for each bulletin and product. All CVEs in a bulletin
-  share its URL. If they name different fixes, show the highest. Wait to
-  compare a bulletin until each known record was read or has failed twice.
+  share its URL. If they name different fixes, show the highest. A new UniFi
+  item can't wake Muse while a CVE record that has never been read is still
+  waiting and has failed fewer than two times, because it may belong to the
+  same bulletin. With several installed rows, the item describes the row it shows.
+  Its CVEs, severity and known-exploited flag come from the flaws that affect
+  or might affect that row.
 - **Advisories:** one item for each advisory and product. Skip withdrawn ones.
 - **Blog:** a post is an item if its **title** has the whole word "security",
   in any case. Of the 20 posts in the feed on 2026-12-29, one does. Eight
@@ -298,7 +302,15 @@ doesn't wake Muse, but a renamed product can't disappear unnoticed.
   an `ack`. A crash can cause a repeat but not a lost alert.
 - **After `ack`,** an item stays quiet unless a new or different fixed version
   is named, its severity rises, it enters KEV, or it goes from `unknown` or
-  `not_affected` to `affected`.
+  `not_affected` to `affected`. These compare with the facts at the `ack`. A
+  time as `unknown` in between, for example while versions are stale, doesn't
+  count, so an item already dealt with stays quiet when fresh versions arrive.
+  A fixed version counts as different only while the relation is the same.
+- **When the installed version gets the fix,** the item closes silently. If the
+  home later goes back to an affected version, it wakes Muse as new.
+- **No versions at all** (`versions_missing` or `versions_unreadable`) means
+  nothing was compared. Items for that module aren't listed, and what is
+  remembered about them stays as it was.
 - **A blog post** acknowledged with a fixed version is then compared like any
   other item. Without one, it is done.
 - **First run.** The same rules apply, so only items needing action wake Muse.
