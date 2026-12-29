@@ -1403,3 +1403,27 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   and Home Assistant can read the token and act as its user until the
   token is revoked.
 - **Status.** In effect from this PR. A two-way door.
+
+### D60. Core support for security watch (2026-12-29, Jon)
+
+- **Decision.** Retention keeps the newest save of each kind. This
+  amends D6 and D40. A module can opt in to read checked copies of other
+  enabled modules' newest saved version rows through `ctx.installed()`.
+  Hard rule 9 keeps its wording. A module can keep one private JSON
+  state file outside saved-result retention. HTTP allow-list entries
+  can name an exact host, with HTTPS on port 443 and system
+  certificate checks. Comparing installed and fixed versions is a
+  factual comparison allowed under hard rule 2. Muse still decides
+  urgency and advice. The comparison code arrives with the planned
+  `security_watch` module.
+- **Why.** Frequent snapshots could push out a daily version reading.
+  Reading saved versions through core lets the watch avoid contacting
+  house systems. A durable file preserves what the watch has already
+  handled. Host rules limit which feed can use each allowed path.
+- **Rejected.** A separate retention setting for `versions` adds
+  configuration without a use case. Passing versions as command
+  parameters would make Muse run two commands and copy their output
+  every 30 minutes. Direct reads of another module's saves would expose
+  identifiers and tie modules to each other's file formats. A small
+  database would be harder to read and repair than one JSON file.
+- **Status.** In effect from this PR. A two-way door.

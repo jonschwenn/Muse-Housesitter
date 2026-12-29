@@ -397,10 +397,11 @@ spaces and tabs from each name.
 Reject empty, repeated or invalid names before making a request.
 
 Core `enabled` and `retention` apply. Retention counts snapshots, histories
-and versions results together and inherits the global default (500 files
-unless changed). Set 0 to keep all files. A save that lands out of order
-can briefly leave one extra file. Saved states retain identifiers and can
-reveal routines.
+and version results together and inherits the global default (500 files
+unless changed). It keeps the newest file of each kind and the file just
+written. That can leave up to three files above the limit after pruning.
+Set 0 to keep all files. Saved states retain identifiers and can reveal
+routines.
 
 With `doctor --check`, the module first sends `GET /api/config` under
 doctor's shared deadline. A failed token check ends the module check
@@ -449,8 +450,9 @@ in excluded attributes, URLs, config fields and error bodies, and echo
 the credential in a selected field. Check output, errors, saved files
 and logs. Include a large fixture that pages within 88 KiB and a response
 over 8 MiB that fails without a partial save. Check `get` across
-all three kinds, retention, zero network on saved reads, identifier
-omission on every page that carries identifiers, and the exact allow-list.
+all three kinds, retention of the newest save of each kind, zero network
+on saved reads, identifier omission on every page that carries identifiers,
+and the exact allow-list.
 Use the conformance suite and fixture-only CLI evidence. See §9.7 for
 versions cases.
 
@@ -626,15 +628,11 @@ repeats, and the left-out count must be nonnegative.
 Damage gives `not_found` without repair. A Core row with no `version`
 key reads as null. Saved reads ignore extra keys and keep saved row order.
 
-Retention and the status page treat all of a module's collections alike. A
-`versions` save can push out an old snapshot, and frequent snapshots can
-push out the last `versions` save. A successful `versions` run counts as the
-module's last success, so it clears an earlier failed snapshot from the
-current problems. The failed run stays in the run list.
-
-This describes retention today. Before `security_watch` ships, core must keep
-the last `versions` save
-([core changes](../proposals/security-watch.md#core-changes-this-needs)).
+Retention counts all kinds together and always keeps the newest save of
+each kind. A `versions` save can push out an older snapshot, while the
+newest snapshot and newest `versions` save stay. A successful `versions`
+run counts as the module's last success, so it clears an earlier failed
+snapshot from the current problems. The failed run stays in the run list.
 
 ### 9.6 What it cannot see
 
@@ -670,7 +668,8 @@ the last `versions` save
   page.
 - **Paths:** the narrow default `domains`, invalid `domains`, transport
   and warnings (§6), the allow-list, run history, the saved-result page,
-  mixed runs on the status page, shared retention and conformance.
+  mixed runs on the status page, retention of the newest save of each kind,
+  and conformance.
 - **Evidence:** one typical scenario, with a `get` of its save, and one
   with no `update` entities.
 

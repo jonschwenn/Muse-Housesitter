@@ -910,15 +910,11 @@ Any damage, including an invalid saved model or version, fails with
 repairs. It ignores extra saved keys, keeps the saved row order, and
 repeats recognised saved warnings (§4.4).
 
-Retention and the status page treat all of a module's collections alike. A
-`versions` save can push out an old snapshot, and frequent snapshots can
-push out the last `versions` save. A successful `versions` run counts as the
-module's last success, so it clears an earlier failed snapshot from the
-current problems. The failed run stays in the run list.
-
-This describes retention today. Before `security_watch` ships, core must keep
-the last `versions` save
-([core changes](../proposals/security-watch.md#core-changes-this-needs)).
+Retention counts all kinds together and always keeps the newest save of
+each kind. A `versions` save can push out an older snapshot, while the
+newest snapshot and newest `versions` save stay. A successful `versions`
+run counts as the module's last success, so it clears an earlier failed
+snapshot from the current problems. The failed run stays in the run list.
 
 ### 8.6 Tests
 
@@ -941,8 +937,8 @@ the last `versions` save
   network, and every follow-up page. Cover refusal to repair damage
   (including an invalid model or version), ignoring extra saved keys, and
   preserving saved row order. Check the allow-list, run history, the
-  saved-result page, mixed runs on the status page, shared retention, and
-  conformance.
+  saved-result page, mixed runs on the status page, retention of the newest
+  save of each kind, and conformance.
 - **Evidence:** one UniFi OS scenario, with a `get` of its save. The fake
   controller has no classic mode, so module tests cover classic.
 

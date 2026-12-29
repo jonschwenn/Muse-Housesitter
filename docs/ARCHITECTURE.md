@@ -77,10 +77,12 @@ These come from the SDK's `commands.py`, `executor.py`, and README, as of
 | `core/config.py` | Loads `~/.config/housesitter/config.json` (or `$HOUSESITTER_CONFIG`), capped at 1 MiB. A missing file means defaults (`identifiers="full"`, retention 500) with no modules enabled. Validates the optional `housesitter.dashboard` settings ([Transparency page](TRANSPARENCY.md#server-and-rollout)). Rejects unknown top-level/core keys, unknown modules, and unknown keys in enabled module sections; validates values and applies defaults using each module's `Setting` declarations. A present module section defaults to enabled; disabled sections check only `enabled` and `retention`, ignoring other keys and values. Returns read-only config; the secrets directory is `<config dir>/secrets`. Errors name the key or file and problem, never the offending value. |
 | `core/serve.py` | Serves the status overview, saved-result detail pages, and the packaged stylesheet. Accepts GET and HEAD, with a Host check and security headers ([Transparency page](TRANSPARENCY.md#server-and-rollout)). Never collects or writes. |
 | `core/status.py` | Renders the overview from local settings, history and saved results. The detail page uses module `get` validation and the runner output policy with upstream access refused. |
-| `core/context.py` | Implements `sdk.Context`: deeply read-only supplied config, secret reading, logging that redacts secrets read through the Context, UTC clock, remaining monotonic deadline, and allow-listed HTTP sessions. Passes the deadline on every request, maps 401/403 to `upstream_auth`, and records insecure-TLS warnings. The runner injects the module's real store; without one, using store methods raises `NotImplementedError`. |
+| `core/context.py` | Implements `sdk.Context`: deeply read-only supplied config, secret reading, logging that redacts secrets read through the Context, UTC clock, remaining monotonic deadline, and allow-listed HTTP sessions. Passes the deadline on every request, maps 401/403 to `upstream_auth`, and records insecure-TLS warnings. The runner supplies the module's store, state and installed-versions reader. Using any of these without it attached raises `NotImplementedError` for a caller allowed to use it. |
 | `core/secrets.py` | Reads a named secret from the file the config points to. Refuses a file with any group or world permission bits, or not owned by the current user. Symlinks are refused (`O_NOFOLLOW`, plus `O_NONBLOCK` so a FIFO cannot hang the open); every check — regular file, mode bits, owner — runs on the open file descriptor, so there is no stat→open window. Files over 64 KiB are refused. Exactly one trailing `\n` or `\r\n` is stripped. Returns the value without logging it. |
-| `core/http.py` | The only network client, built on stdlib `http.client` and `ssl`. Each module gets one through `ctx.http(...)`, bound to one scheme, host, and port, and to the module's allow-list of `(method, path-regex)` pairs. Before any socket is opened, the path is normalised and **`fullmatch`ed**. Percent-escapes (`%`) and `..` segments are **always refused**, no matter what an entry's pattern would match; only a query string (`?...`) can be opted into, per entry, via `allow_query` (D15). Any other call raises `NotAllowed`, and its message never echoes the raw target. **Redirects are never followed**: a 3xx is **raised** as an `upstream_unexpected` error, with the numeric status kept on the error's `status` attribute so callers such as flavour detection can tell a redirect apart without reading headers (D15). Statuses that ask the caller to go elsewhere (301, 302, 303, 305, 307, 308) report `unexpected redirect (status N)`; other 3xx codes (300, 304) report `unexpected status (status N)`. TLS supports system verification, a CA file (with an optional `server_hostname` for IP hosts), or a pinned SHA-256 leaf fingerprint. The pin is checked right after the handshake, **before any request bytes are sent**. TLS options with the `http` scheme are rejected at construction. `insecure` must be explicit. Caller-supplied `Host` and `Content-Length` headers are refused. Cookies and CSRF tokens are kept in memory only. Bodies are capped at 8 MiB. Every `Content-Length` header is validated, chunked responses included: decimal and non-negative, at most 18 characters, one value per header line, with every repeated header agreeing, and equal to the length `http.client` itself parsed. A `Transfer-Encoding`, if present, must be a single header that `http.client` actually decoded as chunked (exactly `chunked`, any case, no padding). A body shorter or longer than the framing declares is `upstream_unexpected`, never a short or padded success. The deadline is a **total bound**: `ctx.deadline` arrives as `deadline_s`, and connect, handshake, send, headers, and body share it. Two lines of defence enforce it: every stage waits at most the smaller of its configured timeout and the time left, and a watchdog timer shuts the live socket down when the deadline passes, waking whatever `http.client` call is blocked inside a drip — per-call socket timeouts alone cannot bound one, because a single `read` loops `recv` internally. The watchdog holds a `dup` of the request's own socket, fires once, and is cancelled and joined before the request returns, so it can neither touch an unrelated socket nor leave a thread behind; a failure after it fired maps to `timeout`. |
+| `core/http.py` | The only network client, built on stdlib `http.client` and `ssl`. Each module gets one through `ctx.http(...)`, bound to one scheme, host, and port, and to the module's allow-list of methods, path patterns and optional hosts. Before name lookup or socket creation, each request must match the method, the normalised path by **`fullmatch`**, and any host on that entry. Every entry names a host or none do. A named host is an exact lowercase DNS name and requires HTTPS on port 443 with system certificate checks. The client refuses active TLS overrides at construction when hosts are named. Percent-escapes (`%`) and `..` segments are **always refused**, no matter what an entry's pattern would match; only a query string (`?...`) can be opted into, per entry, via `allow_query` (D15). Any other call raises `NotAllowed`, and its message never echoes the raw target. **Redirects are never followed**: a 3xx is **raised** as an `upstream_unexpected` error, with the numeric status kept on the error's `status` attribute so callers such as flavour detection can tell a redirect apart without reading headers (D15). Statuses that ask the caller to go elsewhere (301, 302, 303, 305, 307, 308) report `unexpected redirect (status N)`; other 3xx codes (300, 304) report `unexpected status (status N)`. TLS supports system verification, a CA file (with an optional `server_hostname` for IP hosts), or a pinned SHA-256 leaf fingerprint. The pin is checked right after the handshake, **before any request bytes are sent**. TLS options with the `http` scheme are rejected at construction. `insecure` must be explicit. Caller-supplied `Host` and `Content-Length` headers are refused. Cookies and CSRF tokens are kept in memory only. Bodies are capped at 8 MiB. Every `Content-Length` header is validated, chunked responses included: decimal and non-negative, at most 18 characters, one value per header line, with every repeated header agreeing, and equal to the length `http.client` itself parsed. A `Transfer-Encoding`, if present, must be a single header that `http.client` actually decoded as chunked (exactly `chunked`, any case, no padding). A body shorter or longer than the framing declares is `upstream_unexpected`, never a short or padded success. The deadline is a **total bound**: `ctx.deadline` arrives as `deadline_s`, and connect, handshake, send, headers, and body share it. Two lines of defence enforce it: every stage waits at most the smaller of its configured timeout and the time left, and a watchdog timer shuts the live socket down when the deadline passes, waking whatever `http.client` call is blocked inside a drip — per-call socket timeouts alone cannot bound one, because a single `read` loops `recv` internally. The watchdog holds a `dup` of the request's own socket, fires once, and is cancelled and joined before the request returns, so it can neither touch an unrelated socket nor leave a thread behind; a failure after it fired maps to `timeout`. |
 | `core/store.py` | Per-module JSON storage (§3.3), exposed through `ctx.store`. Lazy directories, atomic writes, newest-first listing, id-only loading, and count-based retention. |
+| `core/state.py` | One private JSON state file per module, exposed through `ctx.state` (§3.3.1). Reads take no lock. Edits hold an exclusive lock and replace the file atomically. |
+| `core/installed.py` | Supplies `ctx.installed()` for modules that opt in. Reads the newest local `versions` save of each other enabled module with a `versions` command and returns checked copies of the version rows. |
 | `core/envelope.py` | Builds success and error envelopes, measures the size budget (§5), and sanitises strings. The runner applies the output policy. |
 | `core/dropins.py` | Generates one SDK drop-in per registered module command plus each core command, and validates the SDK rules (§2.2). Generation and installation run unprivileged except for the individual `sudo install` calls (§3.1). |
 | `sdk.py` | The **public module API**. It is the only thing modules import from Housesitter. See [MODULES.md](MODULES.md). |
@@ -138,7 +140,11 @@ The core commands run through the runner and return envelopes with module
 when no module is enabled. It is null with an envelope warning if the
 guide is missing or over 32 KiB. The schema remains `housesitter.describe/1`.
 Each module has
-`id`, `title`, `version`, `third_party`, `enabled`, `skill`, and `commands`.
+`id`, `title`, `version`, `third_party`, `enabled`, `reads_installed`,
+`http_allow`, `skill`, and `commands`. The boolean `reads_installed`
+shows whether the module can call `ctx.installed()`. Each `http_allow[]`
+entry has a string `method`, a string `pattern` for the path, and a
+`host` that is a string or null.
 Each command has `name`, `description`, `required`, `optional`, and
 `timeout_ms`. `required` and `optional` are lists sorted by parameter name,
 each entry shaped as `{name, type, description}` with a constraint-bearing
@@ -234,20 +240,22 @@ the final file, opening, fsyncing, and closing the module directory are all
 best effort. A failure in any of these steps does not fail a save whose
 file is already linked.
 
-Retention counts saved files across all kinds within each module, including
-`snapshot` and `versions` saves for both modules and `history` saves for
-Home Assistant. After each save, the store selects the oldest files beyond `retention` by filename
-timestamp, with id as a tie-breaker, but skips the file it just wrote without
-selecting a replacement. A save's own prune therefore never deletes the file
-it just wrote, even if another file has the same second or a later timestamp,
-as when the clock steps back. This can leave `retention` + 1 files until a
-later save prunes again. Any other save, concurrent or later, can still prune
-that file under the normal retention rule, even before this save returns
-when the two overlap. With retention 1 and overlapping saves, one of the
-returned ids may therefore not load. Only store-shaped
-`*.json` names are candidates; other files are left alone. Deletion is best
-effort. The default is 500, overridden by `modules.<id>.retention`; 0 keeps
-everything (D6).
+Retention counts saved files across all kinds within each module. After
+each save, the store selects the oldest files beyond `retention` by filename
+timestamp, with id as a tie-breaker. It skips the newest file of each kind
+and the file it just wrote. It selects no replacements for those files.
+The directory can therefore hold up to `retention` plus the number of
+kinds after a successful prune. This keeps the newest `versions` save
+through frequent snapshots.
+
+A save's own prune preserves the file it just wrote, even if the clock
+steps back or the file sorts before another save in the same second. A
+concurrent or later save can still prune that file if it is outside
+retention and a newer file of its kind exists. With retention 1 and
+overlapping saves of the same kind, one of the returned ids may therefore
+fail to load. Only store-shaped `*.json` names are candidates. Deletion
+is best effort. The default is 500, overridden by `modules.<id>.retention`.
+A value of 0 keeps everything (D6, D40, D60).
 After a save, cleanup also removes regular `.tmp-*.json` leftovers whose
 modification time is more than one hour before the save time. This is best
 effort and skips symlinks and non-regular files.
@@ -266,6 +274,26 @@ saves create a new file exclusively with `O_EXCL`.
 a JSON object. Invalid, missing, unreadable, oversized, or corrupt results
 raise `not_found`; unsafe directories and failed writes raise
 `config_invalid`. Reasons never contain file contents.
+
+#### 3.3.1 Module state
+
+Each module can keep one JSON object in `state.json` in its data directory.
+The file is written with mode 600 and is outside saved-result retention.
+`ctx.state.load()` returns the object or `None` if no file exists. It
+takes no lock and makes no filesystem changes.
+
+`ctx.state.edit()` locks a separate `.state.lock` file, then loads the
+object or starts with an empty one. On a clean exit it flushes the new
+document to disk and replaces the file atomically. If the block raises,
+the old file stays. Lock acquisition waits up to 5 seconds, bounded by the
+command deadline, and reports `timeout` if it cannot acquire the lock.
+Make HTTP requests before the edit block.
+
+The file is capped at 4 MiB. It must be a regular file owned by the
+current user, with no group or world permissions. Invalid JSON, unsafe
+files, and oversized files are damage. Reads and edits report
+`config_invalid` for damage and leave the file in place. The owner can move
+it aside to start over. Doctor and the status page can load state only.
 
 ### 3.4 Runner
 
@@ -698,7 +726,7 @@ means that what goes into an envelope leaves the house.
 | The SDK's run-as account has sudo, so Muse has root. | The owner decides this. It is outside Housesitter's control. The install guide (`docs/INSTALL.md`) explains the trade-off, and `doctor` reports (as information, not a failure) whether the account belongs to a sudo-related group. |
 | The allow-list is bypassed by an HTTP redirect, or by a path trick (`stat/device-basic`, `%2e%2e`, `?`). | No redirects: a 3xx raises `upstream_unexpected` with its numeric status (D15). `fullmatch` on the normalised path. `%` and `..` are always refused, even under a permissive pattern; `?...` only when the entry sets `allow_query` (D15). Conformance tests off-list paths, traversal, unopted queries, and refusal to follow a 302. |
 | A slow upstream drips bytes to defeat the deadline. | The deadline is a hard total bound: shrinking per-stage socket timeouts plus a watchdog that shuts the live socket at the deadline, so any drip fails as `timeout` within the deadline plus a small margin (§3). |
-| A module writes to upstream. | The core HTTP allow-list structurally limits methods and paths; conformance tests refusal of off-list write methods before a socket opens. Whether an allowed endpoint is truly read-only is a threat-review responsibility. Direct stdlib I/O is covered only by the import-lint guard rail (MODULES §3). |
+| A module writes to upstream. | The core HTTP allow-list limits methods, paths and any named hosts. Conformance checks refusal of off-list write methods and invalid named-host requests before a socket opens. Whether an allowed endpoint is truly read-only is a threat-review responsibility. Direct stdlib I/O is covered only by the import-lint guard rail (MODULES §3). |
 | Upstream returns secrets, e.g. WLAN passphrases in `rest/wlanconf` or `x_*` keys in device records. | Normalisation is an **allow-list of fields**, never "copy and delete." Optional raw dumps strip `x_*` keys and known secret fields, and are off by default. |
 | Prompt injection via a device name like `"ignore previous instructions…"`. | Names are typed data fields, sanitised and capped. SKILL.md tells Muse they are untrusted. Names never appear in `description` strings. |
 | Self-signed controller certificate. | Pin the SHA-256 fingerprint (preferred) or a CA file. `insecure: true` works, but adds a warning to every envelope. |

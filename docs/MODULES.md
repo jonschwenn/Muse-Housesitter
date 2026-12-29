@@ -46,7 +46,8 @@ Subclass `Module` and set these class attributes:
 | `title` | Non-empty, human-readable title. |
 | `version` | Module version, such as `0.1.0` (§3). |
 | `config` | Mapping of setting names to `Setting` declarations; defaults to `{}`. |
-| `http_allow` | Sequence of `Allow` entries; defaults to `()`. |
+| `http_allow` | Sequence of `Allow` entries for methods, paths and optional hosts. Defaults to `()`. |
+| `reads_installed` | Boolean opt-in for `ctx.installed()`. Defaults to `False`. |
 | `commands` | Non-empty sequence of `Command` declarations. |
 | `skill_file` | Runtime guide filename; defaults to `"SKILL.md"`. |
 
@@ -55,7 +56,7 @@ connectivity check. The default returns `[]`. `housesitter doctor --check`
 (or the `check` parameter of `housesitter.doctor`) calls it for enabled modules.
 Its Context has a read-only store: `list` and `load` work without creating
 directories or changing modes; `save` fails with `config_invalid`,
-"doctor checks are read-only".
+"doctor checks are read-only". The state file is also read-only.
 
 Return fixed text, never upstream strings (hard rule 8). A line that starts
 with `problem: ` reports a setup problem the check found without failing,
@@ -304,6 +305,8 @@ concrete implementation. `Context` gives a module these members:
 | `ctx.secret(name)` | Reads a named file from the secrets directory through the core secret reader, checking mode and ownership; failures become `CommandError("secret_unreadable", ...)`. |
 | `ctx.http(base_url, *, tls=None, timeout_s=None)` | Returns an allow-listed `HttpSession`, bound to one scheme, host, and port; default request timeout is 15 seconds. |
 | `ctx.store` | The runner injects a per-module store with `save`, `list`, and `load` (ARCHITECTURE §3.3). Without an attached store, using these methods raises `NotImplementedError`. Doctor checks get a read-only store. |
+| `ctx.installed()` | Reads versions saved by other enabled modules. Requires `reads_installed = True`. |
+| `ctx.state` | Loads or edits the module's private JSON state file. Doctor checks and the status page can load it only. |
 | `ctx.now()` | Timezone-aware current UTC time. Injectable in tests; an injected aware datetime is converted to UTC, and a naive one is rejected. |
 | `ctx.log` | A logger that redacts values read through this Context's `secret`, including formatted messages, traceback text, and stack text. It does not discover unknown secrets. |
 | `ctx.deadline` | Seconds left until the supplied monotonic deadline, floored at zero. |
@@ -328,6 +331,42 @@ module-directory modes to 700 only on save, writes mode-600 JSON,
 lists newest first with limit 1..100, and loads only store-shaped ids
 (ARCHITECTURE §3.3).
 
+`ctx.installed()` reads local files only. It never runs commands or
+contacts an upstream system. Without the opt-in, it raises `NotAllowed`.
+It returns a tuple of frozen `InstalledVersions(module_id, collected_at,
+versions, problem)` records in module id order, one for each other
+enabled module with a `versions` command.
+
+Core reads only the newest save of that kind. Each `versions` tuple
+contains up to 500 frozen `InstalledVersion(title, model, version,
+count)` rows in saved order. Core copies only those four fields. It
+cleans each text field as untrusted data and caps it at 64 characters.
+A missing `model` reads as null. The `title`, `version` and `count`
+keys must be present. The version can be null. The count must be an
+integer of at least 1. A usable save has a valid UTC `collected_at`,
+returned as a timezone-aware datetime, and `problem` is null.
+If the save is missing or unreadable, the row tuple is empty,
+`collected_at` is null and `problem` is `missing` or `unreadable`.
+One bad row makes the whole save unreadable. Core never falls back
+to an older save.
+
+`ctx.state.load()` returns a dict or `None` if there is no file.
+It reads without locking or making filesystem changes. Use
+`with ctx.state.edit() as doc:` to edit the current dict under an
+exclusive lock. A missing file starts with an empty dict. A clean exit
+replaces the file atomically. An exception in the block leaves the old
+file in place. Lock acquisition waits at most 5 seconds, or until the
+command deadline if sooner, then fails with `timeout`.
+
+Make HTTP requests before entering the edit block. Core refuses
+`ctx.http()` and requests on already opened sessions inside the block.
+The state file is capped at 4 MiB. Core refuses documents with
+non-string keys at any depth or text containing lone surrogates.
+A damaged file, including one with group or world permissions,
+causes `config_invalid` on load or edit. Core leaves it in place for
+the owner to move aside. Doctor and the status page refuse edits
+with `config_invalid`. See [Module state](ARCHITECTURE.md#331-module-state).
+
 The base URL must use `http` or `https` and contain a host, with an optional
 port. A path other than an empty path or `/`, userinfo, a query, or a
 fragment is refused. Timeout overrides must be positive finite numbers.
@@ -335,6 +374,23 @@ TLS accepts only the four `TLS_SETTING` keys. Active TLS options on `http`
 are refused (null options and `insecure=False` are inert). Explicit
 `insecure=True` adds a deduplicated warning to the concrete Context's
 `warnings` list. The runner includes it in the command envelope.
+
+`Allow(method, pattern, allow_query=False, host=None)` matches the
+method and the full path. Query strings require `allow_query=True` on
+the matching entry. With `host=None`, the module chooses the session's
+host, usually from config. A named host must be an exact lowercase
+ASCII DNS name of at most 253 characters. Each label has 1 to 63
+letters, digits or hyphens. A hyphen cannot start or end a label.
+Wildcards, trailing dots, IP addresses and ports are refused. So are
+final labels made entirely of digits, or of `0x` followed by zero or
+more hexadecimal digits. The registry requires either a host in every
+entry or no hosts at all.
+
+For a named host, the request must use HTTPS on port 443 and the
+session's parsed hostname must match the rule. The request check runs
+before name lookup or socket creation. An entry for one host cannot
+authorise a request to another. Sessions for such modules use system
+certificate checks. Active TLS overrides are refused at construction.
 
 ### How the pieces fit
 
@@ -437,7 +493,8 @@ Module authors must also follow these rules:
   `pkgutil.importlib`, or objects reached through other modules can get
   past it, as can I/O reached another way. It is a guard rail that review
   backs up, not a sandbox.
-- Do no file I/O except through `ctx.store` and `ctx.secret`. Never write
+- Do file I/O only through `ctx.store`, `ctx.state`, `ctx.installed()`,
+  and `ctx.secret`. Never write
   outside the data dir. Log only through `ctx.log`, as part of the rule
   that module I/O goes through Context.
 - Normalise by **allow-listing** upstream fields into documented output
@@ -502,7 +559,11 @@ The harness passes `client_factory` to `run_command`, returning a real
 `http.Client` aimed at a loopback plain HTTP scripted server. The real
 allow-list, framing, and redirect handling run. TLS handshakes, CA loading,
 certificate checks, and real destination identity are not exercised;
-the requested scheme, host, and port are checked against config instead.
+the requested scheme, host, and port are checked against config for
+modules with unnamed hosts. For modules that name hosts, the fixture
+client drops the host constraint so the requests can reach the loopback
+server. The harness checks the requested bindings against the named
+hosts and probes denials with the real host rules separately.
 
 Per-run checks cover the first run and every paging follow-up: envelope,
 HTTP requests and client binding, secrets, declared envelope and raw
@@ -545,11 +606,16 @@ A module is not mergeable until it passes:
   duplicate counts, and retained values, while allowing compact forms and
   `identifiers: none` to omit keys, including ids. Differences only in
   omitted keys cannot be detected.
-- Recorded HTTP requests are re-checked against `http_allow`, and client
-  bindings against config. Probes on recorded GET paths check that
+- Recorded HTTP methods and targets are re-checked against `http_allow`.
+  Client bindings must match config or, for modules that name hosts,
+  use HTTPS on port 443 to a listed name. Probes on recorded GET paths check that
   off-list paths and write methods, `..`, `%2e%2e`, and an unopted
-  `?query` raise `NotAllowed` without opening a socket. A 302 raises
-  `upstream_unexpected` and is not followed.
+  `?query` raise `NotAllowed` without opening a socket. For modules that
+  name hosts, probes also check wrong hosts, schemes and ports, trailing
+  dots, cross-host paths where applicable, and active TLS overrides.
+  These denials must happen before name lookup or socket creation.
+  The redirect probe runs for modules without named hosts. It checks
+  that a 302 raises `upstream_unexpected` without following the redirect.
 - Strings declared untrusted are checked for sanitisation and caps in
   every successful case and follow-up page:
   no control, formatting, or surrogate characters, repeated whitespace,

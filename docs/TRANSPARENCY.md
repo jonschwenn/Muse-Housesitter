@@ -135,8 +135,9 @@ records at each request. A browser reload never checks the controller.
    host and effective port. For UniFi and Home Assistant, read the host and
    port from `base_url` and use port 443 when omitted. Show no username,
    secret name, or URL userinfo. Show the full declared HTTP allow-list
-   as method and path pattern, with sign-in and sign-out marked, including
-   sign-out by GET.
+   with Method, Host, Path pattern and Use columns. The Host column shows
+   a dash when the rule names no host. The Use column marks sign-in and
+   sign-out, including sign-out by GET.
    Explain the site placeholder, if used, and label rules used only by
    `doctor --check`. Say “Housesitter refuses any other request.” Reads and
    sign-in/sign-out are the only permitted actions. An allow-list entry can
