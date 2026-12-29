@@ -789,6 +789,8 @@ def test_repo_lists_home_assistant_fake_scenarios():
         "home-assistant-snapshot-large",
         "home-assistant-get-snapshot",
         "home-assistant-get-history",
+        "home-assistant-versions-typical",
+        "home-assistant-versions-no-updates",
         "home-assistant-doctor-check",
     } <= ids
     # The no-config refusals stay: the fake scenarios add to them.
@@ -833,6 +835,8 @@ def test_fake_scenarios_are_deterministic(tmp_path, scenario):
         "home-assistant-snapshot-large",
         "home-assistant-get-snapshot",
         "home-assistant-get-history",
+        "home-assistant-versions-typical",
+        "home-assistant-versions-no-updates",
     ):
         # Snapshots carry collected_at and saved ids, so the redaction
         # must have fired: without it this equality would prove nothing.
@@ -933,6 +937,19 @@ HA_SCENARIO_EXPECT = {
         ('"schema": "housesitter.home_assistant.get/1"', 1),
         ('"samples_total": 5\n', 2),
         ('"ok": true', 2),
+    ),
+    "home-assistant-versions-typical": (
+        ('"schema": "housesitter.home_assistant.versions/1"', 1),
+        ('"schema": "housesitter.home_assistant.get/1"', 1),
+        ('"title": "Home Assistant Core"', 2),
+        ('"device_name"', 2),
+        ('"ok": true', 2),
+    ),
+    "home-assistant-versions-no-updates": (
+        ('"schema": "housesitter.home_assistant.versions/1"', 1),
+        ('"title": ', 1),
+        ('"update_entities_not_listed": 0\n', 1),
+        ('"ok": true', 1),
     ),
 }
 
@@ -1668,7 +1685,7 @@ def test_fake_home_assistant_serves_config_states_and_history(tmp_path):
 
 @pytest.mark.parametrize(
     "fixture_set,states,history",
-    [("typical", 4, 2), ("empty", 0, 0), ("large", 800, 2)],
+    [("typical", 12, 2), ("empty", 0, 0), ("large", 2401, 2)],
 )
 def test_fake_home_assistant_fixture_sets(tmp_path, fixture_set, states, history):
     spec = {"module": "home_assistant", "fixture_set": fixture_set}

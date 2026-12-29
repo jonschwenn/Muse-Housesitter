@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from housesitter import sdk
 from housesitter.modules.home_assistant import history as history_helper
 from housesitter.modules.home_assistant import states
+from housesitter.modules.home_assistant import versions as versions_helper
 from housesitter.modules.home_assistant.domains import parse_domains
 from housesitter.modules.home_assistant.entity_ids import validate_entity_ids
 from housesitter.modules.home_assistant.timestamps import normalise_timestamp
@@ -55,9 +56,14 @@ _HISTORY_DESCRIPTION = (
     "Read recorded Home Assistant states for named entities over a "
     "window and save them. Read-only. Takes up to a minute."
 )
+_VERSIONS_DESCRIPTION = (
+    "Read installed Home Assistant and app versions and save them. "
+    "Read-only. Takes up to a minute."
+)
 _GET_DESCRIPTION = (
-    "Return a saved Home Assistant snapshot or history, or one page of "
-    "its entity or sample list. Read-only. Uses the local store, no network."
+    "Return a saved Home Assistant snapshot, history or versions "
+    "result, or one page of its entity, sample or version list. "
+    "Read-only. Uses the local store, no network."
 )
 
 _UNEXPECTED = "The Home Assistant response was not as expected."
@@ -90,6 +96,25 @@ def _snapshot_fields() -> tuple:
     )
 
 
+def _versions_fields(with_summary: bool = True) -> tuple:
+    f = sdk.Field
+    summary = (
+        (f("data.summary", "object", nullable=False),)
+        if with_summary else ()
+    )
+    return summary + (
+        f("data.summary.update_entities_not_listed", "integer",
+          nullable=False),
+        f("data.versions", "array", nullable=False),
+        f("data.versions[].title", "string", nullable=False,
+          untrusted=True, max_len=64),
+        f("data.versions[].version", "string", untrusted=True, max_len=64),
+        f("data.versions[].count", "integer", nullable=False),
+        f("data.apple_signs", "array", nullable=False),
+        f("data.apple_signs[]", "string", nullable=False),
+    )
+
+
 def _history_fields() -> tuple:
     f = sdk.Field
     return (
@@ -116,7 +141,7 @@ def _get_fields() -> tuple:
         f("data.samples[].state", "string", untrusted=True, max_len=128),
         f("data.start_time", "string", nullable=False),
         f("data.end_time", "string", nullable=False),
-    )
+    ) + _versions_fields(with_summary=False)
 
 
 def _uses_plain_http(config: Mapping) -> bool:
@@ -331,6 +356,24 @@ def _filtered_warnings(saved: dict, pattern: re.Pattern) -> list:
     return warnings
 
 
+def _revalidate_versions(saved: object) -> tuple:
+    """Strictly revalidate a saved versions result.
+
+    Returns ``(data, label, collected_at, warnings)``. Any problem
+    raises ``ValueError`` and the caller fails the whole ``get``.
+    """
+    if not isinstance(saved, dict):
+        raise ValueError("damaged")
+    if not isinstance(saved.get("source"), dict):
+        raise ValueError("damaged")
+    data = versions_helper.validate_saved_data(saved.get("data"))
+    collected_at = _parse_collected_at(saved.get("collected_at"))
+    label = saved.get("label")
+    if label is not None and (not isinstance(label, str) or len(label) > 200):
+        raise ValueError("damaged")
+    return data, label, collected_at, _filtered_warnings(saved, _WARNING_RE)
+
+
 def _revalidate_history(saved: object) -> tuple:
     """Strictly revalidate a saved history result.
 
@@ -463,17 +506,29 @@ class HomeAssistant(sdk.Module):
             collects=True,
         ),
         sdk.Command(
+            name="versions",
+            handler="versions",
+            description=_VERSIONS_DESCRIPTION,
+            timeout_ms=60_000,
+            fields=_versions_fields(),
+            collects=True,
+        ),
+        sdk.Command(
             name="get",
             handler="get",
             description=_GET_DESCRIPTION,
             required={
-                "id": sdk.Param("string", "Saved snapshot or history id to load."),
+                "id": sdk.Param(
+                    "string",
+                    "Saved snapshot, history or versions id to load.",
+                ),
             },
             optional={
                 "section": sdk.Param(
                     "string",
-                    "List to page: entities for a snapshot, samples for a history.",
-                    enum=("entities", "samples"),
+                    "List to page: entities for a snapshot, samples "
+                    "for a history, versions for a versions result.",
+                    enum=("entities", "samples", "versions"),
                 ),
                 "offset": sdk.Param(
                     "integer", "Items to skip.", default=0, minimum=0
@@ -620,8 +675,55 @@ class HomeAssistant(sdk.Module):
             save="history",
         )
 
+    def versions(self, ctx: sdk.Context, params: dict) -> sdk.Result:
+        """Read config and states, shape versions, and save them."""
+        token, _domains = _prepare(ctx)
+        session = _open(ctx)
+        try:
+            config_body = _fetch(session, "/api/config", token, dict)
+            session.clear_auth()
+            states_body = _fetch(session, "/api/states", token, list)
+        finally:
+            _close(session)
+        shaped = versions_helper.build_versions(
+            config_body, states_body, token
+        )
+        if shaped is None:
+            raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
+        data = {
+            "versions": shaped["versions"],
+            "apple_signs": shaped["apple_signs"],
+            "summary": {
+                "update_entities_not_listed":
+                    shaped["update_entities_not_listed"]
+            },
+        }
+        encoded = json.dumps(
+            [data, {}], ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")
+        if len(encoded) > _MAX_SAVED_BYTES:
+            raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
+        warnings: list[str] = []
+        if _uses_plain_http(ctx.config):
+            warnings.append(_HTTP_WARNING)
+        if shaped["invalid_rows"] > 0:
+            warnings.append(
+                f"invalid state rows skipped: {shaped['invalid_rows']}"
+            )
+        if shaped["duplicate_rows"] > 0:
+            warnings.append(
+                f"repeated state rows skipped: {shaped['duplicate_rows']}"
+            )
+        return sdk.Result(
+            data=data,
+            source={},
+            paging=sdk.Paging(command="get", lists=("versions",)),
+            warnings=warnings,
+            save="versions",
+        )
+
     def get(self, ctx: sdk.Context, params: dict) -> sdk.Result:
-        """Load a saved snapshot or history, whole or one list page."""
+        """Load a saved snapshot, history or versions result."""
         section = params.get("section")
         offset = params.get("offset", 0)
         if section is None and offset and offset > 0:
@@ -636,6 +738,9 @@ class HomeAssistant(sdk.Module):
         elif isinstance(saved_id, str) and saved_id.startswith("history_"):
             kind = "history"
             list_name = "samples"
+        elif isinstance(saved_id, str) and saved_id.startswith("versions_"):
+            kind = "versions"
+            list_name = "versions"
         else:
             raise sdk.CommandError("not_found", _NOT_FOUND)
         try:
@@ -678,6 +783,40 @@ class HomeAssistant(sdk.Module):
                     lists=("samples",),
                     params={"id": saved_id},
                     start={"samples": offset},
+                )
+            return sdk.Result(
+                data=data,
+                source={},
+                paging=paging,
+                warnings=warnings,
+                label=label,
+                collected_at=collected_at,
+            )
+        if kind == "versions":
+            try:
+                data, label, collected_at, warnings = _revalidate_versions(
+                    saved
+                )
+            except Exception:
+                raise sdk.CommandError("not_found", _NOT_FOUND) from None
+            if section is not None and section != list_name:
+                raise sdk.CommandError(
+                    "bad_params",
+                    "That section is not available for a versions result.",
+                )
+            if section is None:
+                paging = sdk.Paging(
+                    command="get",
+                    lists=("versions",),
+                    params={"id": saved_id},
+                )
+            else:
+                data = {"versions": data["versions"][offset:]}
+                paging = sdk.Paging(
+                    command="get",
+                    lists=("versions",),
+                    params={"id": saved_id},
+                    start={"versions": offset},
                 )
             return sdk.Result(
                 data=data,

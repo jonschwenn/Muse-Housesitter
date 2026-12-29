@@ -453,6 +453,153 @@
           "status": 200
         }
       ]
+    },
+    {
+      "command": "versions",
+      "expect": "ok",
+      "fixture": "typical",
+      "name": "versions-typical",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "typical_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "versions",
+      "expect": "ok",
+      "fixture": "typical",
+      "name": "versions-no-updates",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "empty_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "versions",
+      "expect": "ok",
+      "fixture": "typical",
+      "name": "versions-hostile",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "hostile_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "hostile_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "versions",
+      "expect": "truncated",
+      "fixture": "large",
+      "name": "versions-large",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body_file": "large_states.json",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "command": "versions",
+      "expect": {
+        "error": "upstream_auth"
+      },
+      "fixture": "error",
+      "name": "versions-error-config-401",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 401
+        }
+      ]
+    },
+    {
+      "command": "versions",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "versions-error-states-500",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body": "upstream failure PLANTED-SECRET-versions-500",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 500
+        }
+      ]
+    },
+    {
+      "command": "versions",
+      "expect": {
+        "error": "upstream_unexpected"
+      },
+      "fixture": "error",
+      "name": "versions-error-nonjson-states",
+      "params": {},
+      "routes": [
+        {
+          "body_file": "typical_config.json",
+          "method": "GET",
+          "path": "/api/config",
+          "status": 200
+        },
+        {
+          "body": "{broken",
+          "method": "GET",
+          "path": "/api/states",
+          "status": 200
+        }
+      ]
     }
   ],
   "config": {

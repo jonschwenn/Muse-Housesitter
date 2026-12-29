@@ -3,7 +3,8 @@
 Status: the core API, registry, config, Context, HTTP client, secrets,
 store, runner, envelopes, drop-ins, CLI, and read-only status server are
 implemented, along with the built-in `unifi_wifi` and `home_assistant`
-modules. Both modules collect current readings and read saved results.
+modules. Both modules collect current readings and installed versions
+and read saved results.
 Home Assistant also collects recorded states over a requested window.
 The conformance suite is implemented in `tests/conformance/`. The
 `housesitter conformance` CLI command is **Planned**.
@@ -230,8 +231,8 @@ best effort. A failure in any of these steps does not fail a save whose
 file is already linked.
 
 Retention counts saved files across all kinds within each module, including
-both `snapshot` and `versions` saves for UniFi. After
-each save, the store selects the oldest files beyond `retention` by filename
+`snapshot` and `versions` saves for both modules and `history` saves for
+Home Assistant. After each save, the store selects the oldest files beyond `retention` by filename
 timestamp, with id as a tie-breaker, but skips the file it just wrote without
 selecting a replacement. A save's own prune therefore never deletes the file
 it just wrote, even if another file has the same second or a later timestamp,
