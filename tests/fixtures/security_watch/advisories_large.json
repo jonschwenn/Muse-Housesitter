@@ -1,0 +1,5702 @@
+[
+  {
+    "ghsa_id": "GHSA-0000-aaaa-bbbb",
+    "summary": "Example flaw number 0 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0000-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20000",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0001-aaaa-bbbb",
+    "summary": "Example flaw number 1 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0001-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20001",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0002-aaaa-bbbb",
+    "summary": "Example flaw number 2 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0002-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20002",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0003-aaaa-bbbb",
+    "summary": "Example flaw number 3 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0003-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20003",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0004-aaaa-bbbb",
+    "summary": "Example flaw number 4 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0004-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20004",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0005-aaaa-bbbb",
+    "summary": "Example flaw number 5 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0005-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20005",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0006-aaaa-bbbb",
+    "summary": "Example flaw number 6 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0006-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20006",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0007-aaaa-bbbb",
+    "summary": "Example flaw number 7 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0007-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20007",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0008-aaaa-bbbb",
+    "summary": "Example flaw number 8 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0008-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20008",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0009-aaaa-bbbb",
+    "summary": "Example flaw number 9 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0009-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20009",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0010-aaaa-bbbb",
+    "summary": "Example flaw number 10 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0010-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20010",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0011-aaaa-bbbb",
+    "summary": "Example flaw number 11 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0011-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20011",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0012-aaaa-bbbb",
+    "summary": "Example flaw number 12 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0012-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20012",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0013-aaaa-bbbb",
+    "summary": "Example flaw number 13 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0013-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20013",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0014-aaaa-bbbb",
+    "summary": "Example flaw number 14 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0014-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20014",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0015-aaaa-bbbb",
+    "summary": "Example flaw number 15 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0015-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20015",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0016-aaaa-bbbb",
+    "summary": "Example flaw number 16 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0016-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20016",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0017-aaaa-bbbb",
+    "summary": "Example flaw number 17 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0017-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20017",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0018-aaaa-bbbb",
+    "summary": "Example flaw number 18 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0018-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20018",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0019-aaaa-bbbb",
+    "summary": "Example flaw number 19 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0019-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20019",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0020-aaaa-bbbb",
+    "summary": "Example flaw number 20 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0020-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20020",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0021-aaaa-bbbb",
+    "summary": "Example flaw number 21 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0021-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20021",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0022-aaaa-bbbb",
+    "summary": "Example flaw number 22 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0022-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20022",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0023-aaaa-bbbb",
+    "summary": "Example flaw number 23 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0023-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20023",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0024-aaaa-bbbb",
+    "summary": "Example flaw number 24 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0024-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20024",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0025-aaaa-bbbb",
+    "summary": "Example flaw number 25 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0025-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20025",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0026-aaaa-bbbb",
+    "summary": "Example flaw number 26 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0026-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20026",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0027-aaaa-bbbb",
+    "summary": "Example flaw number 27 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0027-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20027",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0028-aaaa-bbbb",
+    "summary": "Example flaw number 28 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0028-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20028",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0029-aaaa-bbbb",
+    "summary": "Example flaw number 29 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0029-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20029",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0030-aaaa-bbbb",
+    "summary": "Example flaw number 30 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0030-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20030",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0031-aaaa-bbbb",
+    "summary": "Example flaw number 31 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0031-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20031",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0032-aaaa-bbbb",
+    "summary": "Example flaw number 32 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0032-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20032",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0033-aaaa-bbbb",
+    "summary": "Example flaw number 33 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0033-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20033",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0034-aaaa-bbbb",
+    "summary": "Example flaw number 34 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0034-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20034",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0035-aaaa-bbbb",
+    "summary": "Example flaw number 35 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0035-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20035",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0036-aaaa-bbbb",
+    "summary": "Example flaw number 36 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0036-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20036",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0037-aaaa-bbbb",
+    "summary": "Example flaw number 37 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0037-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20037",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0038-aaaa-bbbb",
+    "summary": "Example flaw number 38 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0038-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20038",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0039-aaaa-bbbb",
+    "summary": "Example flaw number 39 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0039-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20039",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0040-aaaa-bbbb",
+    "summary": "Example flaw number 40 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0040-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20040",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0041-aaaa-bbbb",
+    "summary": "Example flaw number 41 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0041-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20041",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0042-aaaa-bbbb",
+    "summary": "Example flaw number 42 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0042-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20042",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0043-aaaa-bbbb",
+    "summary": "Example flaw number 43 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0043-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20043",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0044-aaaa-bbbb",
+    "summary": "Example flaw number 44 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0044-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20044",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0045-aaaa-bbbb",
+    "summary": "Example flaw number 45 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0045-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20045",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0046-aaaa-bbbb",
+    "summary": "Example flaw number 46 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0046-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20046",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0047-aaaa-bbbb",
+    "summary": "Example flaw number 47 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0047-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20047",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0048-aaaa-bbbb",
+    "summary": "Example flaw number 48 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0048-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20048",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0049-aaaa-bbbb",
+    "summary": "Example flaw number 49 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0049-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20049",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0050-aaaa-bbbb",
+    "summary": "Example flaw number 50 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0050-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20050",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0051-aaaa-bbbb",
+    "summary": "Example flaw number 51 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0051-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20051",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0052-aaaa-bbbb",
+    "summary": "Example flaw number 52 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0052-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20052",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0053-aaaa-bbbb",
+    "summary": "Example flaw number 53 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0053-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20053",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0054-aaaa-bbbb",
+    "summary": "Example flaw number 54 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0054-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20054",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0055-aaaa-bbbb",
+    "summary": "Example flaw number 55 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0055-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20055",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0056-aaaa-bbbb",
+    "summary": "Example flaw number 56 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0056-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20056",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0057-aaaa-bbbb",
+    "summary": "Example flaw number 57 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0057-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20057",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0058-aaaa-bbbb",
+    "summary": "Example flaw number 58 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0058-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20058",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0059-aaaa-bbbb",
+    "summary": "Example flaw number 59 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0059-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20059",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0060-aaaa-bbbb",
+    "summary": "Example flaw number 60 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0060-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20060",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0061-aaaa-bbbb",
+    "summary": "Example flaw number 61 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0061-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20061",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0062-aaaa-bbbb",
+    "summary": "Example flaw number 62 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0062-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20062",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0063-aaaa-bbbb",
+    "summary": "Example flaw number 63 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0063-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20063",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0064-aaaa-bbbb",
+    "summary": "Example flaw number 64 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0064-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20064",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0065-aaaa-bbbb",
+    "summary": "Example flaw number 65 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0065-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20065",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0066-aaaa-bbbb",
+    "summary": "Example flaw number 66 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0066-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20066",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0067-aaaa-bbbb",
+    "summary": "Example flaw number 67 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0067-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20067",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0068-aaaa-bbbb",
+    "summary": "Example flaw number 68 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0068-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20068",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0069-aaaa-bbbb",
+    "summary": "Example flaw number 69 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0069-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20069",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0070-aaaa-bbbb",
+    "summary": "Example flaw number 70 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0070-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20070",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0071-aaaa-bbbb",
+    "summary": "Example flaw number 71 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0071-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20071",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0072-aaaa-bbbb",
+    "summary": "Example flaw number 72 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0072-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20072",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0073-aaaa-bbbb",
+    "summary": "Example flaw number 73 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0073-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20073",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0074-aaaa-bbbb",
+    "summary": "Example flaw number 74 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0074-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20074",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0075-aaaa-bbbb",
+    "summary": "Example flaw number 75 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0075-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20075",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0076-aaaa-bbbb",
+    "summary": "Example flaw number 76 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0076-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20076",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0077-aaaa-bbbb",
+    "summary": "Example flaw number 77 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0077-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20077",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0078-aaaa-bbbb",
+    "summary": "Example flaw number 78 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0078-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20078",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0079-aaaa-bbbb",
+    "summary": "Example flaw number 79 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0079-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20079",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0080-aaaa-bbbb",
+    "summary": "Example flaw number 80 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0080-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20080",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0081-aaaa-bbbb",
+    "summary": "Example flaw number 81 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0081-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20081",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0082-aaaa-bbbb",
+    "summary": "Example flaw number 82 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0082-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20082",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0083-aaaa-bbbb",
+    "summary": "Example flaw number 83 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0083-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20083",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0084-aaaa-bbbb",
+    "summary": "Example flaw number 84 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0084-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20084",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0085-aaaa-bbbb",
+    "summary": "Example flaw number 85 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0085-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20085",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0086-aaaa-bbbb",
+    "summary": "Example flaw number 86 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0086-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20086",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0087-aaaa-bbbb",
+    "summary": "Example flaw number 87 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0087-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20087",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0088-aaaa-bbbb",
+    "summary": "Example flaw number 88 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0088-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20088",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0089-aaaa-bbbb",
+    "summary": "Example flaw number 89 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0089-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20089",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0090-aaaa-bbbb",
+    "summary": "Example flaw number 90 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0090-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20090",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0091-aaaa-bbbb",
+    "summary": "Example flaw number 91 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0091-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20091",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0092-aaaa-bbbb",
+    "summary": "Example flaw number 92 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0092-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20092",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0093-aaaa-bbbb",
+    "summary": "Example flaw number 93 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0093-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20093",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0094-aaaa-bbbb",
+    "summary": "Example flaw number 94 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0094-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20094",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0095-aaaa-bbbb",
+    "summary": "Example flaw number 95 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0095-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20095",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0096-aaaa-bbbb",
+    "summary": "Example flaw number 96 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0096-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20096",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0097-aaaa-bbbb",
+    "summary": "Example flaw number 97 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0097-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20097",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0098-aaaa-bbbb",
+    "summary": "Example flaw number 98 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0098-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20098",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0099-aaaa-bbbb",
+    "summary": "Example flaw number 99 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0099-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20099",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0100-aaaa-bbbb",
+    "summary": "Example flaw number 100 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0100-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20100",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0101-aaaa-bbbb",
+    "summary": "Example flaw number 101 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0101-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20101",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0102-aaaa-bbbb",
+    "summary": "Example flaw number 102 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0102-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20102",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0103-aaaa-bbbb",
+    "summary": "Example flaw number 103 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0103-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20103",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0104-aaaa-bbbb",
+    "summary": "Example flaw number 104 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0104-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20104",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0105-aaaa-bbbb",
+    "summary": "Example flaw number 105 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0105-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20105",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0106-aaaa-bbbb",
+    "summary": "Example flaw number 106 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0106-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20106",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0107-aaaa-bbbb",
+    "summary": "Example flaw number 107 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0107-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20107",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0108-aaaa-bbbb",
+    "summary": "Example flaw number 108 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0108-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20108",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0109-aaaa-bbbb",
+    "summary": "Example flaw number 109 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0109-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20109",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0110-aaaa-bbbb",
+    "summary": "Example flaw number 110 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0110-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20110",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0111-aaaa-bbbb",
+    "summary": "Example flaw number 111 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0111-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20111",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0112-aaaa-bbbb",
+    "summary": "Example flaw number 112 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0112-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20112",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0113-aaaa-bbbb",
+    "summary": "Example flaw number 113 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0113-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20113",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0114-aaaa-bbbb",
+    "summary": "Example flaw number 114 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0114-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20114",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0115-aaaa-bbbb",
+    "summary": "Example flaw number 115 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0115-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20115",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0116-aaaa-bbbb",
+    "summary": "Example flaw number 116 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0116-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20116",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0117-aaaa-bbbb",
+    "summary": "Example flaw number 117 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0117-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20117",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0118-aaaa-bbbb",
+    "summary": "Example flaw number 118 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0118-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20118",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0119-aaaa-bbbb",
+    "summary": "Example flaw number 119 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0119-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20119",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0120-aaaa-bbbb",
+    "summary": "Example flaw number 120 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0120-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20120",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0121-aaaa-bbbb",
+    "summary": "Example flaw number 121 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0121-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20121",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0122-aaaa-bbbb",
+    "summary": "Example flaw number 122 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0122-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20122",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0123-aaaa-bbbb",
+    "summary": "Example flaw number 123 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0123-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20123",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0124-aaaa-bbbb",
+    "summary": "Example flaw number 124 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0124-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20124",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0125-aaaa-bbbb",
+    "summary": "Example flaw number 125 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0125-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20125",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0126-aaaa-bbbb",
+    "summary": "Example flaw number 126 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0126-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20126",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0127-aaaa-bbbb",
+    "summary": "Example flaw number 127 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0127-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20127",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0128-aaaa-bbbb",
+    "summary": "Example flaw number 128 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0128-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20128",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0129-aaaa-bbbb",
+    "summary": "Example flaw number 129 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0129-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20129",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0130-aaaa-bbbb",
+    "summary": "Example flaw number 130 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0130-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20130",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0131-aaaa-bbbb",
+    "summary": "Example flaw number 131 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0131-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20131",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0132-aaaa-bbbb",
+    "summary": "Example flaw number 132 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0132-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20132",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0133-aaaa-bbbb",
+    "summary": "Example flaw number 133 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0133-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20133",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0134-aaaa-bbbb",
+    "summary": "Example flaw number 134 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0134-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20134",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0135-aaaa-bbbb",
+    "summary": "Example flaw number 135 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0135-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20135",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0136-aaaa-bbbb",
+    "summary": "Example flaw number 136 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0136-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20136",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0137-aaaa-bbbb",
+    "summary": "Example flaw number 137 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0137-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20137",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0138-aaaa-bbbb",
+    "summary": "Example flaw number 138 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0138-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20138",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0139-aaaa-bbbb",
+    "summary": "Example flaw number 139 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0139-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20139",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0140-aaaa-bbbb",
+    "summary": "Example flaw number 140 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0140-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20140",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0141-aaaa-bbbb",
+    "summary": "Example flaw number 141 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0141-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20141",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0142-aaaa-bbbb",
+    "summary": "Example flaw number 142 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0142-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20142",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0143-aaaa-bbbb",
+    "summary": "Example flaw number 143 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0143-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20143",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0144-aaaa-bbbb",
+    "summary": "Example flaw number 144 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0144-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20144",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0145-aaaa-bbbb",
+    "summary": "Example flaw number 145 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0145-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20145",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0146-aaaa-bbbb",
+    "summary": "Example flaw number 146 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0146-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20146",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0147-aaaa-bbbb",
+    "summary": "Example flaw number 147 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0147-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20147",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0148-aaaa-bbbb",
+    "summary": "Example flaw number 148 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0148-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20148",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0149-aaaa-bbbb",
+    "summary": "Example flaw number 149 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0149-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20149",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0150-aaaa-bbbb",
+    "summary": "Example flaw number 150 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0150-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20150",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0151-aaaa-bbbb",
+    "summary": "Example flaw number 151 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0151-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20151",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0152-aaaa-bbbb",
+    "summary": "Example flaw number 152 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0152-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20152",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0153-aaaa-bbbb",
+    "summary": "Example flaw number 153 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0153-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20153",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0154-aaaa-bbbb",
+    "summary": "Example flaw number 154 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0154-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20154",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0155-aaaa-bbbb",
+    "summary": "Example flaw number 155 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0155-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20155",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0156-aaaa-bbbb",
+    "summary": "Example flaw number 156 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0156-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20156",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0157-aaaa-bbbb",
+    "summary": "Example flaw number 157 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0157-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20157",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0158-aaaa-bbbb",
+    "summary": "Example flaw number 158 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0158-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20158",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0159-aaaa-bbbb",
+    "summary": "Example flaw number 159 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0159-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20159",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0160-aaaa-bbbb",
+    "summary": "Example flaw number 160 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0160-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20160",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0161-aaaa-bbbb",
+    "summary": "Example flaw number 161 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0161-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20161",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0162-aaaa-bbbb",
+    "summary": "Example flaw number 162 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0162-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20162",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0163-aaaa-bbbb",
+    "summary": "Example flaw number 163 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0163-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20163",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0164-aaaa-bbbb",
+    "summary": "Example flaw number 164 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0164-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20164",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0165-aaaa-bbbb",
+    "summary": "Example flaw number 165 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0165-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20165",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0166-aaaa-bbbb",
+    "summary": "Example flaw number 166 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0166-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20166",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0167-aaaa-bbbb",
+    "summary": "Example flaw number 167 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0167-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20167",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0168-aaaa-bbbb",
+    "summary": "Example flaw number 168 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0168-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20168",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0169-aaaa-bbbb",
+    "summary": "Example flaw number 169 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0169-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20169",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0170-aaaa-bbbb",
+    "summary": "Example flaw number 170 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0170-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20170",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0171-aaaa-bbbb",
+    "summary": "Example flaw number 171 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0171-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20171",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0172-aaaa-bbbb",
+    "summary": "Example flaw number 172 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0172-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20172",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0173-aaaa-bbbb",
+    "summary": "Example flaw number 173 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0173-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20173",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0174-aaaa-bbbb",
+    "summary": "Example flaw number 174 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0174-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20174",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0175-aaaa-bbbb",
+    "summary": "Example flaw number 175 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0175-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20175",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0176-aaaa-bbbb",
+    "summary": "Example flaw number 176 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0176-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20176",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0177-aaaa-bbbb",
+    "summary": "Example flaw number 177 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0177-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20177",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0178-aaaa-bbbb",
+    "summary": "Example flaw number 178 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0178-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20178",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0179-aaaa-bbbb",
+    "summary": "Example flaw number 179 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0179-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20179",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0180-aaaa-bbbb",
+    "summary": "Example flaw number 180 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0180-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20180",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0181-aaaa-bbbb",
+    "summary": "Example flaw number 181 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0181-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20181",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0182-aaaa-bbbb",
+    "summary": "Example flaw number 182 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0182-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20182",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0183-aaaa-bbbb",
+    "summary": "Example flaw number 183 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0183-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20183",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0184-aaaa-bbbb",
+    "summary": "Example flaw number 184 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0184-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20184",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0185-aaaa-bbbb",
+    "summary": "Example flaw number 185 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0185-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20185",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0186-aaaa-bbbb",
+    "summary": "Example flaw number 186 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0186-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20186",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0187-aaaa-bbbb",
+    "summary": "Example flaw number 187 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0187-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20187",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0188-aaaa-bbbb",
+    "summary": "Example flaw number 188 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0188-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20188",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0189-aaaa-bbbb",
+    "summary": "Example flaw number 189 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0189-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20189",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0190-aaaa-bbbb",
+    "summary": "Example flaw number 190 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0190-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20190",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0191-aaaa-bbbb",
+    "summary": "Example flaw number 191 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0191-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20191",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0192-aaaa-bbbb",
+    "summary": "Example flaw number 192 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0192-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20192",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0193-aaaa-bbbb",
+    "summary": "Example flaw number 193 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0193-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20193",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0194-aaaa-bbbb",
+    "summary": "Example flaw number 194 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0194-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20194",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0195-aaaa-bbbb",
+    "summary": "Example flaw number 195 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0195-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20195",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0196-aaaa-bbbb",
+    "summary": "Example flaw number 196 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0196-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20196",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0197-aaaa-bbbb",
+    "summary": "Example flaw number 197 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0197-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20197",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0198-aaaa-bbbb",
+    "summary": "Example flaw number 198 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0198-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20198",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0199-aaaa-bbbb",
+    "summary": "Example flaw number 199 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0199-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20199",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0200-aaaa-bbbb",
+    "summary": "Example flaw number 200 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0200-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20200",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0201-aaaa-bbbb",
+    "summary": "Example flaw number 201 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0201-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20201",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0202-aaaa-bbbb",
+    "summary": "Example flaw number 202 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0202-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20202",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0203-aaaa-bbbb",
+    "summary": "Example flaw number 203 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0203-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20203",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0204-aaaa-bbbb",
+    "summary": "Example flaw number 204 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0204-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20204",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0205-aaaa-bbbb",
+    "summary": "Example flaw number 205 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0205-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20205",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0206-aaaa-bbbb",
+    "summary": "Example flaw number 206 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0206-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20206",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0207-aaaa-bbbb",
+    "summary": "Example flaw number 207 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0207-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20207",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0208-aaaa-bbbb",
+    "summary": "Example flaw number 208 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0208-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20208",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0209-aaaa-bbbb",
+    "summary": "Example flaw number 209 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0209-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20209",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0210-aaaa-bbbb",
+    "summary": "Example flaw number 210 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0210-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20210",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0211-aaaa-bbbb",
+    "summary": "Example flaw number 211 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0211-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20211",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0212-aaaa-bbbb",
+    "summary": "Example flaw number 212 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0212-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20212",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0213-aaaa-bbbb",
+    "summary": "Example flaw number 213 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0213-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20213",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0214-aaaa-bbbb",
+    "summary": "Example flaw number 214 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0214-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20214",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0215-aaaa-bbbb",
+    "summary": "Example flaw number 215 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0215-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20215",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0216-aaaa-bbbb",
+    "summary": "Example flaw number 216 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0216-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20216",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0217-aaaa-bbbb",
+    "summary": "Example flaw number 217 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0217-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20217",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0218-aaaa-bbbb",
+    "summary": "Example flaw number 218 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0218-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20218",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0219-aaaa-bbbb",
+    "summary": "Example flaw number 219 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0219-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20219",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0220-aaaa-bbbb",
+    "summary": "Example flaw number 220 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0220-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20220",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0221-aaaa-bbbb",
+    "summary": "Example flaw number 221 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0221-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20221",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0222-aaaa-bbbb",
+    "summary": "Example flaw number 222 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0222-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20222",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0223-aaaa-bbbb",
+    "summary": "Example flaw number 223 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0223-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20223",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0224-aaaa-bbbb",
+    "summary": "Example flaw number 224 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0224-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20224",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0225-aaaa-bbbb",
+    "summary": "Example flaw number 225 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0225-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20225",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0226-aaaa-bbbb",
+    "summary": "Example flaw number 226 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0226-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20226",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0227-aaaa-bbbb",
+    "summary": "Example flaw number 227 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0227-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20227",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0228-aaaa-bbbb",
+    "summary": "Example flaw number 228 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0228-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20228",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0229-aaaa-bbbb",
+    "summary": "Example flaw number 229 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0229-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20229",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0230-aaaa-bbbb",
+    "summary": "Example flaw number 230 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0230-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20230",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0231-aaaa-bbbb",
+    "summary": "Example flaw number 231 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0231-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20231",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0232-aaaa-bbbb",
+    "summary": "Example flaw number 232 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0232-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20232",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0233-aaaa-bbbb",
+    "summary": "Example flaw number 233 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0233-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20233",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0234-aaaa-bbbb",
+    "summary": "Example flaw number 234 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0234-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20234",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0235-aaaa-bbbb",
+    "summary": "Example flaw number 235 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0235-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20235",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0236-aaaa-bbbb",
+    "summary": "Example flaw number 236 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0236-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20236",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0237-aaaa-bbbb",
+    "summary": "Example flaw number 237 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0237-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20237",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0238-aaaa-bbbb",
+    "summary": "Example flaw number 238 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0238-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20238",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0239-aaaa-bbbb",
+    "summary": "Example flaw number 239 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0239-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20239",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0240-aaaa-bbbb",
+    "summary": "Example flaw number 240 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0240-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20240",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0241-aaaa-bbbb",
+    "summary": "Example flaw number 241 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0241-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20241",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0242-aaaa-bbbb",
+    "summary": "Example flaw number 242 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0242-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20242",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0243-aaaa-bbbb",
+    "summary": "Example flaw number 243 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0243-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20243",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0244-aaaa-bbbb",
+    "summary": "Example flaw number 244 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0244-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20244",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0245-aaaa-bbbb",
+    "summary": "Example flaw number 245 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0245-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20245",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0246-aaaa-bbbb",
+    "summary": "Example flaw number 246 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0246-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20246",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0247-aaaa-bbbb",
+    "summary": "Example flaw number 247 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0247-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20247",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0248-aaaa-bbbb",
+    "summary": "Example flaw number 248 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0248-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20248",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0249-aaaa-bbbb",
+    "summary": "Example flaw number 249 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0249-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20249",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0250-aaaa-bbbb",
+    "summary": "Example flaw number 250 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0250-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20250",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0251-aaaa-bbbb",
+    "summary": "Example flaw number 251 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0251-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20251",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0252-aaaa-bbbb",
+    "summary": "Example flaw number 252 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0252-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20252",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0253-aaaa-bbbb",
+    "summary": "Example flaw number 253 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0253-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20253",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0254-aaaa-bbbb",
+    "summary": "Example flaw number 254 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0254-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20254",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0255-aaaa-bbbb",
+    "summary": "Example flaw number 255 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0255-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20255",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0256-aaaa-bbbb",
+    "summary": "Example flaw number 256 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0256-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20256",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0257-aaaa-bbbb",
+    "summary": "Example flaw number 257 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0257-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20257",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0258-aaaa-bbbb",
+    "summary": "Example flaw number 258 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0258-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20258",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0259-aaaa-bbbb",
+    "summary": "Example flaw number 259 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0259-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20259",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0260-aaaa-bbbb",
+    "summary": "Example flaw number 260 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0260-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20260",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0261-aaaa-bbbb",
+    "summary": "Example flaw number 261 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0261-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20261",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0262-aaaa-bbbb",
+    "summary": "Example flaw number 262 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0262-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20262",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0263-aaaa-bbbb",
+    "summary": "Example flaw number 263 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0263-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20263",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0264-aaaa-bbbb",
+    "summary": "Example flaw number 264 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0264-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20264",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0265-aaaa-bbbb",
+    "summary": "Example flaw number 265 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0265-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20265",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0266-aaaa-bbbb",
+    "summary": "Example flaw number 266 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0266-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20266",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0267-aaaa-bbbb",
+    "summary": "Example flaw number 267 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0267-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20267",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0268-aaaa-bbbb",
+    "summary": "Example flaw number 268 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0268-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20268",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0269-aaaa-bbbb",
+    "summary": "Example flaw number 269 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0269-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20269",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0270-aaaa-bbbb",
+    "summary": "Example flaw number 270 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0270-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20270",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0271-aaaa-bbbb",
+    "summary": "Example flaw number 271 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0271-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20271",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0272-aaaa-bbbb",
+    "summary": "Example flaw number 272 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0272-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20272",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0273-aaaa-bbbb",
+    "summary": "Example flaw number 273 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0273-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20273",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0274-aaaa-bbbb",
+    "summary": "Example flaw number 274 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0274-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20274",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0275-aaaa-bbbb",
+    "summary": "Example flaw number 275 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0275-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20275",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0276-aaaa-bbbb",
+    "summary": "Example flaw number 276 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0276-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20276",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0277-aaaa-bbbb",
+    "summary": "Example flaw number 277 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0277-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20277",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0278-aaaa-bbbb",
+    "summary": "Example flaw number 278 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0278-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20278",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0279-aaaa-bbbb",
+    "summary": "Example flaw number 279 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0279-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20279",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0280-aaaa-bbbb",
+    "summary": "Example flaw number 280 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0280-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20280",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0281-aaaa-bbbb",
+    "summary": "Example flaw number 281 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0281-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20281",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0282-aaaa-bbbb",
+    "summary": "Example flaw number 282 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0282-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20282",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0283-aaaa-bbbb",
+    "summary": "Example flaw number 283 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0283-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20283",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0284-aaaa-bbbb",
+    "summary": "Example flaw number 284 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0284-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20284",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0285-aaaa-bbbb",
+    "summary": "Example flaw number 285 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0285-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20285",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0286-aaaa-bbbb",
+    "summary": "Example flaw number 286 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0286-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20286",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0287-aaaa-bbbb",
+    "summary": "Example flaw number 287 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0287-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20287",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0288-aaaa-bbbb",
+    "summary": "Example flaw number 288 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0288-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20288",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0289-aaaa-bbbb",
+    "summary": "Example flaw number 289 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0289-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20289",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0290-aaaa-bbbb",
+    "summary": "Example flaw number 290 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0290-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20290",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0291-aaaa-bbbb",
+    "summary": "Example flaw number 291 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0291-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20291",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0292-aaaa-bbbb",
+    "summary": "Example flaw number 292 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0292-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20292",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0293-aaaa-bbbb",
+    "summary": "Example flaw number 293 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0293-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20293",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0294-aaaa-bbbb",
+    "summary": "Example flaw number 294 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0294-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20294",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0295-aaaa-bbbb",
+    "summary": "Example flaw number 295 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0295-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20295",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0296-aaaa-bbbb",
+    "summary": "Example flaw number 296 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0296-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20296",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0297-aaaa-bbbb",
+    "summary": "Example flaw number 297 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0297-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20297",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0298-aaaa-bbbb",
+    "summary": "Example flaw number 298 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0298-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20298",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-0299-aaaa-bbbb",
+    "summary": "Example flaw number 299 in the example product with a moderately long summary text",
+    "html_url": "https://github.com/advisories/GHSA-0299-aaaa-bbbb",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-20299",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.9.9",
+        "patched_versions": "2026.9.9"
+      }
+    ]
+  }
+]

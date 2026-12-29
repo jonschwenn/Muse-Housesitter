@@ -1,0 +1,32 @@
+{
+  "routes": [
+    {
+      "host": "www.home-assistant.io",
+      "path": "/atom.xml",
+      "status": 503,
+      "body": "unavailable"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/home-assistant/core/security-advisories",
+      "status": 500,
+      "body": "broken"
+    },
+    {
+      "host": "www.cisa.gov",
+      "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "status": 500,
+      "body": "broken"
+    }
+  ],
+  "installed": {
+    "home_assistant": [
+      {
+        "title": "Home Assistant Core",
+        "version": "2026.12.4",
+        "count": 1
+      }
+    ]
+  },
+  "modules": {}
+}

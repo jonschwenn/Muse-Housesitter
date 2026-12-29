@@ -1,0 +1,68 @@
+{
+  "routes": [
+    {
+      "host": "www.home-assistant.io",
+      "path": "/atom.xml",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><title>Security release example</title><id>https://www.home-assistant.io/blog/2026/01/02/security-release-example/</id><updated>{days_ago:3}</updated><link rel=\"alternate\" href=\"https://www.home-assistant.io/blog/2026/01/02/security-release-example/\"/><summary>Example notes.</summary></entry></feed>"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/home-assistant/core/security-advisories",
+      "status": 200,
+      "body": "[{\"ghsa_id\": \"GHSA-ab12-cd34-ef56\", \"summary\": \"Example core flaw in the example product\", \"html_url\": \"https://github.com/advisories/GHSA-ab12-cd34-ef56\", \"published_at\": \"{days_ago:5}\", \"severity\": \"high\", \"cve_id\": \"CVE-2026-00001\", \"withdrawn_at\": null, \"vulnerabilities\": [{\"package\": {\"ecosystem\": \"home assistant core\", \"name\": \"Home Assistant Core\"}, \"vulnerable_version_range\": \"< 2026.6.0\", \"patched_versions\": \"2026.6.0\"}]}]"
+    },
+    {
+      "host": "www.cisa.gov",
+      "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "status": 200,
+      "body": "{\"vulnerabilities\": [{\"cveID\": \"CVE-2026-10001\", \"vendorProject\": \"Ubiquiti\"}, {\"cveID\": \"CVE-2026-10002\", \"vendorProject\": \"Ubiquiti\"}]}"
+    },
+    {
+      "host": "services.nvd.nist.gov",
+      "path": "/rest/json/cves/2.0",
+      "status": 200,
+      "body": "{\"totalResults\": 0, \"vulnerabilities\": []}"
+    },
+    {
+      "host": "cveawg.mitre.org",
+      "path": "/api/cve/CVE-2026-10001",
+      "status": 200,
+      "body": "{\"cveMetadata\": {\"cveId\": \"CVE-2026-10001\", \"state\": \"PUBLISHED\", \"datePublished\": \"{days_ago:10}\"}, \"containers\": {\"cna\": {\"affected\": [{\"product\": \"UniFi Network Application\", \"versions\": [{\"version\": \"0\", \"lessThan\": \"10.6.0\", \"status\": \"affected\"}]}, {\"product\": \"Dream Machines\", \"versions\": [{\"version\": \"0\", \"lessThan\": \"5.1.20\", \"status\": \"affected\"}]}], \"references\": [{\"url\": \"https://www.ui.com/releases/bulletin-example-2026/\"}], \"metrics\": [{\"cvssV3_1\": {\"baseSeverity\": \"high\"}}]}}}"
+    },
+    {
+      "host": "cveawg.mitre.org",
+      "path": "/api/cve/CVE-2026-10002",
+      "status": 200,
+      "body": "{\"cveMetadata\": {\"cveId\": \"CVE-2026-10002\", \"state\": \"PUBLISHED\", \"datePublished\": \"{days_ago:10}\"}, \"containers\": {\"cna\": {\"affected\": [{\"product\": \"UniFi Network Application\", \"versions\": [{\"version\": \"0\", \"lessThan\": \"10.6.0\", \"status\": \"affected\"}]}, {\"product\": \"Dream Machines\", \"versions\": [{\"version\": \"0\", \"lessThan\": \"5.1.20\", \"status\": \"affected\"}]}], \"references\": [{\"url\": \"https://www.ui.com/releases/bulletin-example-2026/\"}], \"metrics\": [{\"cvssV3_1\": {\"baseSeverity\": \"high\"}}]}}}"
+    }
+  ],
+  "installed": {
+    "home_assistant": [
+      {
+        "title": "Home Assistant Core",
+        "version": "2026.5.3",
+        "count": 1
+      },
+      {
+        "title": "Home Assistant Operating System",
+        "version": "17.1",
+        "count": 1
+      }
+    ],
+    "unifi_wifi": [
+      {
+        "title": "UniFi Network",
+        "version": "10.5.67",
+        "count": 1
+      },
+      {
+        "title": "UniFi OS",
+        "model": "UDMPRO",
+        "version": "5.1.19",
+        "count": 1
+      }
+    ]
+  },
+  "modules": {}
+}

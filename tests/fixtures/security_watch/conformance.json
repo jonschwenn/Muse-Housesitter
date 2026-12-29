@@ -1,0 +1,285 @@
+{
+  "config": {},
+  "secrets": {
+    "unused_secret": "PLANTED-SECRET-manifest-unused-1234"
+  },
+  "spec": "docs/modules/security_watch.md",
+  "installed": {
+    "home_assistant": [
+      {
+        "title": "Home Assistant Core",
+        "version": "2026.5.3",
+        "count": 1
+      },
+      {
+        "title": "Home Assistant Supervisor",
+        "version": "2026.6.0",
+        "count": 1
+      },
+      {
+        "title": "Home Assistant Operating System",
+        "version": "17.1",
+        "count": 1
+      }
+    ],
+    "unifi_wifi": [
+      {
+        "title": "UniFi Network",
+        "version": "10.5.67",
+        "count": 1
+      },
+      {
+        "title": "UniFi OS",
+        "model": "UDMPRO",
+        "version": "5.1.19",
+        "count": 1
+      },
+      {
+        "title": "UniFi device",
+        "model": "U7LR",
+        "version": "8.1.2",
+        "count": 2
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "check-typical",
+      "fixture": "typical",
+      "command": "check",
+      "params": {},
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 200,
+          "body_file": "blog_typical.xml"
+        },
+        {
+          "method": "GET",
+          "path": "/repos/home-assistant/core/security-advisories?per_page=100",
+          "status": 200,
+          "body_file": "advisories_typical.json"
+        },
+        {
+          "method": "GET",
+          "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+          "status": 200,
+          "body_file": "kev_typical.json"
+        },
+        {
+          "method": "GET",
+          "path": "/api/cve/CVE-2026-10001",
+          "status": 200,
+          "body_file": "cve_2026_10001.json"
+        },
+        {
+          "method": "GET",
+          "path": "/api/cve/CVE-2026-10002",
+          "status": 200,
+          "body_file": "cve_2026_10002.json"
+        }
+      ],
+      "expect": "ok"
+    },
+    {
+      "name": "check-error",
+      "fixture": "error",
+      "command": "check",
+      "params": {},
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 503,
+          "body": "PLANTED-SECRET-error-blog-1111 unavailable"
+        },
+        {
+          "method": "GET",
+          "path": "/repos/home-assistant/core/security-advisories?per_page=100",
+          "status": 500,
+          "body": "PLANTED-SECRET-error-advisories-2222 broken"
+        },
+        {
+          "method": "GET",
+          "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+          "status": 500,
+          "body": "PLANTED-SECRET-error-kev-3333 broken"
+        }
+      ],
+      "expect": "ok"
+    },
+    {
+      "name": "check-large",
+      "fixture": "large",
+      "command": "check",
+      "params": {},
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 200,
+          "body_file": "blog_empty.xml"
+        },
+        {
+          "method": "GET",
+          "path": "/repos/home-assistant/core/security-advisories?per_page=100",
+          "status": 200,
+          "body_file": "advisories_large.json"
+        },
+        {
+          "method": "GET",
+          "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+          "status": 200,
+          "body_file": "kev_empty.json"
+        }
+      ],
+      "expect": "truncated"
+    },
+    {
+      "name": "check-hostile",
+      "fixture": "hostile",
+      "command": "check",
+      "params": {},
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 200,
+          "body_file": "blog_hostile.xml"
+        },
+        {
+          "method": "GET",
+          "path": "/repos/home-assistant/core/security-advisories?per_page=100",
+          "status": 200,
+          "body_file": "advisories_hostile.json"
+        },
+        {
+          "method": "GET",
+          "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+          "status": 200,
+          "body_file": "kev_empty.json"
+        }
+      ],
+      "expect": "truncated"
+    },
+    {
+      "name": "get-typical-missing",
+      "fixture": "typical",
+      "command": "get",
+      "params": {
+        "id": "check_20990101T000000Z_abcd"
+      },
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 404,
+          "body": ""
+        }
+      ],
+      "expect": {
+        "error": "not_found"
+      }
+    },
+    {
+      "name": "get-empty",
+      "fixture": "empty",
+      "command": "get",
+      "params": {
+        "id": "check_20990101T000000Z_abcd"
+      },
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 404,
+          "body": ""
+        }
+      ],
+      "expect": {
+        "error": "not_found"
+      }
+    },
+    {
+      "name": "get-error",
+      "fixture": "error",
+      "command": "get",
+      "params": {
+        "id": "snapshot_20990101T000000Z_abcd"
+      },
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 404,
+          "body": ""
+        }
+      ],
+      "expect": {
+        "error": "not_found"
+      }
+    },
+    {
+      "name": "ack-typical-untracked",
+      "fixture": "typical",
+      "command": "ack",
+      "params": {
+        "id": "ha_advisory:GHSA-zzzz-yyyy-xxxx:ha_core",
+        "outcome": "told_owner"
+      },
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 404,
+          "body": ""
+        }
+      ],
+      "expect": {
+        "error": "not_found"
+      }
+    },
+    {
+      "name": "ack-empty",
+      "fixture": "empty",
+      "command": "ack",
+      "params": {
+        "id": "ha_blog:blog/2026/06/03/security-release-2026-6",
+        "outcome": "no_action"
+      },
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 404,
+          "body": ""
+        }
+      ],
+      "expect": {
+        "error": "not_found"
+      }
+    },
+    {
+      "name": "ack-error",
+      "fixture": "error",
+      "command": "ack",
+      "params": {
+        "id": "ha_advisory:GHSA-aaaa-bbbb-cccc:ha_core",
+        "outcome": "told_owner",
+        "fixed_version": "2026.6.0"
+      },
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/atom.xml",
+          "status": 404,
+          "body": ""
+        }
+      ],
+      "expect": {
+        "error": "bad_params"
+      }
+    }
+  ]
+}

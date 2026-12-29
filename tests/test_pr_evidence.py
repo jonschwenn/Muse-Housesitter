@@ -3083,7 +3083,7 @@ def test_write_feeds_home_writes_config_and_saves(tmp_path):
         datetime.datetime.strptime(saved["collected_at"], "%Y-%m-%dT%H:%M:%SZ")
 
 
-def test_feeds_run_without_the_module_gives_a_cli_error(tmp_path):
+def test_feeds_run_with_the_module_succeeds(tmp_path):
     head = _head_with_feeds(tmp_path)
     spec = pr_evidence.validate_fake_spec(
         {"module": "security_watch", "fixture_set": "demo"}, "probe", head_tree=head
@@ -3097,11 +3097,13 @@ def test_feeds_run_without_the_module_gives_a_cli_error(tmp_path):
         "steps": [{"argv": ["invoke", "housesitter.security_watch.check"]}],
     }
     result = pr_evidence.run_scenario(ROOT, scenario, feeds, set(), side="head")
-    assert result["exit"] == 1
+    assert result["exit"] == 0
     assert "security_watch" in result["stdout"]
     assert "Traceback" not in result["stdout"]
-    failed = result["stdout"].split("--- stdout ---\n", 1)[1].split(
+    succeeded = result["stdout"].split("--- stdout ---\n", 1)[1].split(
         "\n--- stderr ---", 1
     )[0]
-    envelope = json.loads(failed)
-    assert envelope["error"]["code"] in ("config_invalid", "not_found")
+    envelope = json.loads(succeeded)
+    assert envelope["ok"] is True
+    assert envelope["module"] == "security_watch"
+    assert envelope["schema"] == "housesitter.security_watch.check/1"

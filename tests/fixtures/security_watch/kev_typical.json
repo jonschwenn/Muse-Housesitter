@@ -1,0 +1,16 @@
+{
+  "vulnerabilities": [
+    {
+      "cveID": "CVE-2026-10001",
+      "vendorProject": "Ubiquiti"
+    },
+    {
+      "cveID": "CVE-2026-10002",
+      "vendorProject": "Ubiquiti"
+    },
+    {
+      "cveID": "CVE-2026-00001",
+      "vendorProject": "Example Project"
+    }
+  ]
+}

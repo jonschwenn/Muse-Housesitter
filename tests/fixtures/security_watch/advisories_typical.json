@@ -1,0 +1,59 @@
+[
+  {
+    "ghsa_id": "GHSA-aaaa-bbbb-cccc",
+    "summary": "Example core flaw allows a bad thing",
+    "html_url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-00001",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.6.0",
+        "patched_versions": "2026.6.0"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-dddd-eeee-ffff",
+    "summary": "Example operating system flaw",
+    "html_url": "https://github.com/advisories/GHSA-dddd-eeee-ffff",
+    "published_at": "2026-05-20T00:00:00Z",
+    "severity": "critical",
+    "cve_id": "CVE-2026-00002",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant os",
+          "name": "Home Assistant Operating System"
+        },
+        "vulnerable_version_range": "< 18.0",
+        "patched_versions": "18.0"
+      }
+    ]
+  },
+  {
+    "ghsa_id": "GHSA-gggg-hhhh-iiii",
+    "summary": "Withdrawn example flaw",
+    "html_url": "https://github.com/advisories/GHSA-gggg-hhhh-iiii",
+    "published_at": "2026-06-01T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-00001",
+    "withdrawn_at": "2026-06-02T00:00:00Z",
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "home assistant core",
+          "name": "Home Assistant Core"
+        },
+        "vulnerable_version_range": "< 2026.6.0",
+        "patched_versions": "2026.6.0"
+      }
+    ]
+  }
+]
