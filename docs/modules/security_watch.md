@@ -75,6 +75,8 @@ the stored facts.
 - **XML.** Refuse a feed containing `<!DOCTYPE` or `<!ENTITY` before parsing.
 - **A record that can't be read** is skipped and counted. A feed with the wrong
   overall shape counts as a failed read, and the stored facts stay.
+  A feed that has records when none of them can be read is a failed read too, so
+  a renamed field can't pass for a quiet day.
 
 ## 3. Commands
 

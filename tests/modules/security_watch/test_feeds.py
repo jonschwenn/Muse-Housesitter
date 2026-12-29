@@ -1450,3 +1450,11 @@ def test_nvd_all_skipped_is_none_but_empty_and_mixed_are_not():
     assert parse_nvd(mixed_silent) == Parsed({"ids": [], "total": 2}, 1)
     mixed_kept = {"vulnerabilities": [_nvd_entry("bad"), _nvd_entry()], "totalResults": 2}
     assert parse_nvd(mixed_kept) == Parsed({"ids": [CVE], "total": 2}, 1)
+
+
+@pytest.mark.parametrize(
+    "vendor", ["Not Ubiquiti", "Ubiquiti Inc", " Ubiquiti", None, ["Ubiquiti"]]
+)
+def test_kev_other_vendor_is_not_ubiquiti(vendor):
+    parsed = parse_kev({"vulnerabilities": [{"cveID": CVE, "vendorProject": vendor}]})
+    assert parsed == Parsed({"all": [CVE], "ubiquiti": []}, 0)
