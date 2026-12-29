@@ -83,7 +83,7 @@ def hrow(state="21.5", at="2026-12-01T00:10:00Z", entity_id=ID_A, **kw):
 
 
 def run_case(tmp_path, routes, config=None, params=None, identifiers="full",
-             token=TOKEN, now_value=None):
+             token=TOKEN, now_value=None, write_secret=True):
     """Run history once in a fresh HOME; return ``(outcome, info)``."""
     from housesitter.core import http as http_core
 
@@ -112,9 +112,10 @@ def run_case(tmp_path, routes, config=None, params=None, identifiers="full",
         base_config.update(config)
     secrets_dir = Path(home) / ".config" / "housesitter" / "secrets"
     secrets_dir.mkdir(parents=True, exist_ok=True)
-    secret_path = secrets_dir / "ha_token"
-    secret_path.write_text(token, encoding="utf-8")
-    os.chmod(secret_path, 0o600)
+    if write_secret:
+        secret_path = secrets_dir / "ha_token"
+        secret_path.write_text(token, encoding="utf-8")
+        os.chmod(secret_path, 0o600)
     config_path = Path(home) / ".config" / "housesitter" / "config.json"
     config_path.write_text(
         json.dumps({
@@ -872,62 +873,85 @@ def test_history_shaped_result_over_31mib_is_refused_directly():
     assert TOKEN not in caught.value.reason
 
 
-# --- plain HTTP opt-in ------------------------------------------------------------
+# --- plain HTTP is the default ------------------------------------------------
 
-HTTP_WARNING = (
-    "plain HTTP: the Home Assistant token and data cross the network "
-    "unencrypted"
-)
 HTTP_OFF_MESSAGE = (
-    "Plain HTTP is off. Use an HTTPS address, or set allow_http to true "
-    "to accept the risk."
+    "This config only allows HTTPS. Use an HTTPS address, or remove "
+    "allow_http to use plain HTTP."
 )
 
 
-def test_history_over_http_warns_first_and_saves(tmp_path):
+@pytest.mark.parametrize("extra", [{}, {"allow_http": True}],
+                         ids=["missing", "true"])
+@pytest.mark.parametrize("base_url, port", [
+    ("http://192.0.2.1", 80),
+    ("http://192.0.2.1:8123", 8123),
+])
+def test_history_over_http_without_warning(tmp_path, extra, base_url, port):
     payload = [[hrow("21.5", "2026-12-01T00:10:00Z", ID_A), "junk-row"]]
     outcome, info = run_case(
         tmp_path, hist_routes(payload),
-        config={"base_url": "http://192.0.2.1:8123",
-                "allow_http": True},
+        config={"base_url": base_url, **extra},
         params=_hist_params())
     assert outcome.exit_code == 0, outcome.envelope
     assert outcome.envelope["data"]["summary"] == {"samples_total": 1}
     assert outcome.envelope["warnings"] == [
-        HTTP_WARNING, "invalid history rows skipped: 1"]
+        "invalid history rows skipped: 1"]
     assert info["factory_calls"] == [
-        {"scheme": "http", "host": "192.0.2.1", "port": 8123}]
+        {"scheme": "http", "host": "192.0.2.1", "port": port}]
     assert info["requests"][0].headers["authorization"] == (
         "Bearer " + TOKEN)
     assert info["saved_obj"]["warnings"] == outcome.envelope["warnings"]
     assert_no_token(outcome, info)
 
 
-def test_history_http_without_opt_in_refused(tmp_path):
+def test_history_http_false_refused_before_token_tls_and_domains(tmp_path):
+    # No token file: reading it first would give secret_unreadable.
     outcome, info = run_case(
-        tmp_path, hist_routes([]),
-        config={"base_url": "http://192.0.2.1:8123"},
+        tmp_path, hist_routes([]), write_secret=False,
+        config={"base_url": "http://192.0.2.1:8123", "allow_http": False,
+                "tls": {"ca_file": "/tmp/example-ca.pem"},
+                "domains": "!!bad"},
         params=_hist_params())
     assert_refused(outcome, info, "config_invalid")
     assert error_message(outcome) == HTTP_OFF_MESSAGE
+    # Insecure TLS wins over allow_http false.
+    outcome, info = run_case(
+        tmp_path, hist_routes([]), write_secret=False,
+        config={"base_url": "http://192.0.2.1:8123", "allow_http": False,
+                "tls": {"insecure": True}},
+        params=_hist_params())
+    assert_refused(outcome, info, "config_invalid")
+    assert error_message(outcome) == "TLS verification must not be disabled."
     assert_no_token(outcome, info)
 
 
-def test_history_http_opt_in_with_tls_settings_refused(tmp_path):
+@pytest.mark.parametrize("extra", [{}, {"allow_http": True}],
+                         ids=["missing", "true"])
+@pytest.mark.parametrize("tls", [
+    {"ca_file": "/tmp/example-ca.pem"},
+    {"server_hostname": "ha.example.invalid"},
+    {"server_hostname": ""},
+    {"fingerprint_sha256": "ab" * 32},
+], ids=["ca_file", "server_hostname", "server_hostname_empty",
+        "fingerprint_sha256"])
+def test_history_http_with_tls_settings_refused(tmp_path, extra, tls):
     outcome, info = run_case(
-        tmp_path, hist_routes([]),
-        config={"base_url": "http://192.0.2.1:8123",
-                "allow_http": True,
-                "tls": {"server_hostname": "ha.example.invalid"}},
+        tmp_path, hist_routes([]), write_secret=False,
+        config={"base_url": "http://192.0.2.1:8123", **extra, "tls": tls,
+                "domains": "!!bad"},
         params=_hist_params())
     assert_refused(outcome, info, "config_invalid")
     assert error_message(outcome) == "TLS settings need an HTTPS address."
 
 
-def test_history_https_ignores_allow_http_opt_in(tmp_path):
+@pytest.mark.parametrize("extra", [{}, {"allow_http": True},
+                                   {"allow_http": False}],
+                         ids=["missing", "true", "false"])
+def test_history_https_with_any_allow_http_works(tmp_path, extra):
     outcome, info = run_case(
         tmp_path, hist_routes([]),
-        config={"allow_http": True},
+        config=dict(extra),
         params=_hist_params())
     assert outcome.exit_code == 0, outcome.envelope
     assert outcome.envelope["warnings"] == []

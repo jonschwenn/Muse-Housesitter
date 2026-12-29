@@ -321,19 +321,25 @@ def test_versions_invalid_domains_config_invalid(tmp_path, domains):
     assert info["requests"] == []
 
 
-def test_versions_warning_order_plain_http_first(tmp_path):
+@pytest.mark.parametrize("extra", [{}, {"allow_http": True}],
+                         ids=["missing", "true"])
+@pytest.mark.parametrize("base_url, port", [
+    ("http://192.0.2.1", 80),
+    ("http://192.0.2.1:8123", 8123),
+])
+def test_versions_over_http_no_plain_http_warning(
+        tmp_path, extra, base_url, port):
     rows = ["junk", urow("update.demo_app", "Demo App", "1.0"),
             urow("update.demo_app", "Demo App", "1.0")]
     outcome, info = run_versions(
-        tmp_path, rows,
-        config={"base_url": "http://192.0.2.1:8123", "allow_http": True})
+        tmp_path, rows, config={"base_url": base_url, **extra})
     assert outcome.exit_code == 0, outcome.envelope
     assert outcome.envelope["warnings"] == [
-        "plain HTTP: the Home Assistant token and data cross the "
-        "network unencrypted",
         "invalid state rows skipped: 1",
         "repeated state rows skipped: 1"]
     assert info["saved_obj"]["warnings"] == outcome.envelope["warnings"]
+    assert info["factory_calls"] == [
+        {"scheme": "http", "host": "192.0.2.1", "port": port}]
 
 
 # --- Apple signs -------------------------------------------------------------
@@ -586,30 +592,67 @@ def test_versions_over_31mib_is_refused_directly():
     assert caught.value.code == "upstream_unexpected"
 
 
-@pytest.mark.parametrize("config,code", [
-    ({"tls": {"insecure": True}}, "config_invalid"),
-    ({"base_url": "http://192.0.2.1:8123"}, "config_invalid"),
+@pytest.mark.parametrize("config,code,message", [
+    ({"tls": {"insecure": True}}, "config_invalid",
+     "TLS verification must not be disabled."),
+    ({"base_url": "http://192.0.2.1:8123", "allow_http": False},
+     "config_invalid",
+     "This config only allows HTTPS. Use an HTTPS address, or remove "
+     "allow_http to use plain HTTP."),
+    ({"base_url": "http://192.0.2.1:8123",
+      "tls": {"ca_file": "/nonexistent/ca.pem"}},
+     "config_invalid", "TLS settings need an HTTPS address."),
     ({"base_url": "http://192.0.2.1:8123", "allow_http": True,
-      "tls": {"ca_file": "/nonexistent/ca.pem"}}, "config_invalid"),
-    ({"domains": "bad domain"}, "config_invalid"),
+      "tls": {"server_hostname": ""}},
+     "config_invalid", "TLS settings need an HTTPS address."),
+    ({"base_url": "http://192.0.2.1:8123", "allow_http": True,
+      "tls": {"fingerprint_sha256": "ab" * 32}},
+     "config_invalid", "TLS settings need an HTTPS address."),
+    ({"domains": "bad domain"}, "config_invalid",
+     "The domains setting is not valid."),
 ])
-def test_versions_preparation_refusals_before_requests(tmp_path, config, code):
+def test_versions_preparation_refusals_before_requests(
+        tmp_path, config, code, message):
     outcome, info = run_case(tmp_path, _routes(), full_name=VERSIONS,
                              config=config)
     assert_error(outcome, code)
+    assert outcome.envelope["error"]["message"] == message
     assert info["requests"] == []
     assert info["factory_calls"] == []
 
 
-def test_versions_plain_http_warns_https_does_not(tmp_path):
-    outcome, _info = run_case(
-        tmp_path, _routes(states_obj=[]), full_name=VERSIONS,
-        config={"base_url": "http://192.0.2.1:8123", "allow_http": True})
-    assert outcome.envelope["warnings"] == [
-        "plain HTTP: the Home Assistant token and data cross the "
-        "network unencrypted"]
-    outcome, _info = run_versions(tmp_path, [])
+def test_versions_http_false_and_insecure_refused_before_token(tmp_path):
+    # No token file: allow_http false still wins over the token read,
+    # TLS settings and bad domains; insecure wins over allow_http false.
+    outcome, info = run_case(
+        tmp_path, _routes(), full_name=VERSIONS, write_secret=False,
+        config={"base_url": "http://192.0.2.1:8123", "allow_http": False,
+                "tls": {"ca_file": "/nonexistent/ca.pem"},
+                "domains": "bad domain"})
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == (
+        "This config only allows HTTPS. Use an HTTPS address, or remove "
+        "allow_http to use plain HTTP.")
+    assert info["requests"] == [] and info["factory_calls"] == []
+    outcome, info = run_case(
+        tmp_path, _routes(), full_name=VERSIONS, write_secret=False,
+        config={"base_url": "http://192.0.2.1:8123", "allow_http": False,
+                "tls": {"insecure": True}})
+    assert_error(outcome, "config_invalid")
+    assert outcome.envelope["error"]["message"] == (
+        "TLS verification must not be disabled.")
+    assert info["requests"] == [] and info["factory_calls"] == []
+
+
+@pytest.mark.parametrize("extra", [{}, {"allow_http": True},
+                                   {"allow_http": False}],
+                         ids=["missing", "true", "false"])
+def test_versions_https_with_any_allow_http_no_warning(tmp_path, extra):
+    outcome, info = run_versions(tmp_path, [], config=dict(extra))
+    assert outcome.exit_code == 0, outcome.envelope
     assert outcome.envelope["warnings"] == []
+    assert info["saved_obj"]["warnings"] == []
+    assert info["factory_calls"][0]["scheme"] == "https"
 
 
 def test_snapshot_unchanged_by_versions_rows(tmp_path):
@@ -835,11 +878,13 @@ def test_versions_get_warning_filtering(tmp_path):
         saved, path = home.load_saved(saved_id)
         http = ("plain HTTP: the Home Assistant token and data cross "
                 "the network unencrypted")
+        assert http not in saved["warnings"]
         saved["warnings"] = [
             "invalid state rows skipped: 2",
             http,
             "invalid state rows skipped: 2",
             http + " ",
+            "plain HTTP: something else entirely",
             "invalid state rows skipped: 0",
             "invalid history rows skipped: 1",
             "repeated state rows skipped: x",
