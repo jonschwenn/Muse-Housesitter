@@ -10,6 +10,7 @@ versions are pre-written ``versions`` saves of stub modules.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import io
 import json
@@ -1097,6 +1098,9 @@ def _damage_cases():
         ("saved", "sources", "kev", "failures_in_a_row"), True)
     add("source-validator-int",
         ("saved", "sources", "kev", "validator"), 42)
+    add("pending-extra-key",
+        ("saved", "facts", "pending", "CVE-2026-10001"),
+        {"failures": 0, "runs": 0, "extra": 1})
     add("memory-not-dict", ("memory",), [])
     add("memory-item-relation-bogus",
         ("memory", "items", HA_ADVISORY_ID, "relation"), "maybe")
@@ -1604,3 +1608,154 @@ def test_saved_result_never_contains_planted_secret(tmp_path):
 
 
 
+
+
+# --- hostile text the state file cannot hold -------------------------------
+
+
+def _advisories_with(**changes):
+    record = advisory_obj()
+    entry = record["vulnerabilities"][0]
+    if "range" in changes:
+        entry["vulnerable_version_range"] = changes["range"]
+    if "summary" in changes:
+        record["summary"] = changes["summary"]
+    # Escaped, because a lone surrogate is legal JSON but not legal UTF-8.
+    return Canned(status=200, headers={}, body=json.dumps([record]).encode("ascii"))
+
+
+@pytest.mark.parametrize("changes", [
+    {"summary": "Bad \ud800 title"},
+    {"range": "< 2026.2.0\udfff"},
+], ids=["title", "version-range"])
+def test_lone_surrogate_in_a_feed_never_blocks_the_check(tmp_path, changes):
+    home = typical_home(tmp_path)
+    routes = typical_routes()
+    routes["/repos/home-assistant/core/security-advisories"] = (
+        _advisories_with(**changes))
+    set_routes(routes)
+    outcome, _info = run(home, "housesitter.security_watch.check")
+    data = data_of(outcome)
+    item = item_by_id(data, HA_ADVISORY_ID)
+    # A garbled range is unknown, never quietly read as a clean one.
+    assert item["relation"] == ("affected" if "summary" in changes else "unknown")
+    assert "\ud800" not in state_path(home).read_text(encoding="utf-8")
+    again, _info = run(
+        home, "housesitter.security_watch.check", now=T0 + timedelta(hours=1))
+    assert again.exit_code == 0
+
+
+def test_feed_title_with_c1_controls_can_be_read_back(tmp_path):
+    home = typical_home(tmp_path)
+    routes = typical_routes()
+    routes["/atom.xml"] = Canned(status=200, body=blog_body([
+        (BLOG_PATH, "Security \x80 " + "é" * 170, "2025-12-31T10:00:00Z"),
+    ]))
+    set_routes(routes)
+    outcome, _info = run(home, "housesitter.security_watch.check")
+    data = data_of(outcome)
+    got, _info = run(
+        home, "housesitter.security_watch.get", {"id": outcome.envelope["saved"]})
+    assert data_of(got) == data
+
+
+# --- warnings, failing sources, timeouts and paging ------------------------
+
+
+def test_source_failing_twice_is_a_problem(tmp_path):
+    home = typical_home(tmp_path)
+    routes = typical_routes()
+    routes["/repos/home-assistant/core/security-advisories"] = Canned(
+        status=500, body=b"broken")
+    set_routes(routes)
+    first, _info = run(home, "housesitter.security_watch.check")
+    later = T0 + timedelta(hours=1)
+    second, _info = run(home, "housesitter.security_watch.check", now=later)
+    failing = [
+        [p["subject"] for p in data_of(o)["problems"] if p["code"] == "source_failing"]
+        for o in (first, second)
+    ]
+    assert failing == [[], ["ha_advisories"]]
+
+
+def test_skipped_records_give_a_warning(tmp_path):
+    home = typical_home(tmp_path)
+    routes = typical_routes()
+    routes["/repos/home-assistant/core/security-advisories"] = _json_response(
+        [advisory_obj(), {"ghsa_id": "not-an-id"}])
+    set_routes(routes)
+    outcome, _info = run(home, "housesitter.security_watch.check")
+    assert data_of(outcome)
+    assert outcome.envelope["warnings"] == [
+        "Some feed records were unreadable and were skipped."]
+
+
+def test_each_read_gets_fifteen_seconds():
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    class Ctx:
+        config = {}
+        deadline = 100
+
+        class state:
+            @staticmethod
+            def load():
+                return {}
+
+        @staticmethod
+        def now():
+            return T0
+
+        @staticmethod
+        def installed():
+            return (sdk.InstalledVersions("home_assistant", T0, ()),)
+
+        @staticmethod
+        def http(url, *, timeout_s):
+            seen.append((url, timeout_s))
+            raise Stop
+
+    with contextlib.suppress(Exception):
+        SecurityWatch().run_check(Ctx(), {})
+    assert seen
+    assert {timeout for _url, timeout in seen} == {15}
+
+
+def test_get_offset_pages_continue_from_the_offset(tmp_path):
+    home = typical_home(tmp_path)
+    routes = typical_routes()
+    routes["/repos/home-assistant/core/security-advisories"] = _json_response([
+        advisory_obj(ghsa=f"GHSA-aaaa-bbbb-c{a}{b}{c}", summary="Long " * 30)
+        for a in "23456789" for b in "23456789" for c in "23456789"
+    ])
+    set_routes(routes)
+    outcome, _info = run(home, "housesitter.security_watch.check")
+    saved_id = outcome.envelope["saved"]
+    seen = [i["id"] for i in outcome.envelope["data"]["items"]]
+    page = outcome
+    assert page.envelope["more"]
+    for _ in range(50):
+        more = page.envelope.get("more")
+        if not more:
+            break
+        assert more["params"]["offset"] == len(seen)
+        page, _info = run(home, "housesitter.security_watch.get", more["params"])
+        seen += [i["id"] for i in data_of(page)["items"]]
+    assert page.envelope.get("more") is None
+    whole = json.loads((
+        home / ".local" / "share" / "housesitter" / "security_watch"
+        / (saved_id + ".json")).read_text(encoding="utf-8"))
+    assert seen == [i["id"] for i in whole["data"]["items"]]
+    assert len(seen) > 512
+
+
+def test_ack_of_an_untracked_item_says_so(tmp_path):
+    home, _outcome, _info = run_typical_check(tmp_path)
+    outcome, _info = run(
+        home, "housesitter.security_watch.ack",
+        {"id": "ha_advisory:GHSA-zzzz-zzzz-zzzz:ha_core", "outcome": "no_action"})
+    assert_error(outcome, "not_found")
+    assert outcome.envelope["error"]["message"] == "That item isn't tracked."

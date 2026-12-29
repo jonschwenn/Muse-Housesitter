@@ -110,8 +110,10 @@ default retention holds about ten days.
 accepted only for a blog post, because only posts have no structured version.
 It must be a plain version (§5.1). Other values fail with `bad_params`.
 
-One failed source doesn't fail `check`. It fails only for a damaged or locked
-state file, or if it can't save.
+`check` fails only for a damaged or locked state file, or if it can't save. A
+failed source doesn't fail it. The result has a warning instead: `A security
+feed could not be read.` Skipped records add `Some feed records were unreadable
+and were skipped.`
 
 ## 4. Output schema
 
@@ -389,6 +391,10 @@ UniFi records and blog posts leave after 400 days. A UniFi record in KEV stays.
 `check` reads the state, contacts the feeds without a lock, then merges its
 results under the lock. An `ack` that arrives meanwhile is kept. Comparing and
 deciding what wakes Muse happens under the lock too, on the memory as it is then.
+
+JSON feeds can hold half of a two-part character, which can't be written as
+UTF-8. `check` turns each into `?` on arrival, so one garbled record can't stop
+the state from being saved. A version with one in it stays unreadable (§5.1).
 
 A state file whose contents this module can't use fails `check`, `ack` and the
 doctor check with `config_invalid`, and stays in place. Move it aside to start

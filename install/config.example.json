@@ -27,6 +27,10 @@
       "base_url": "http://192.0.2.10:8123",
       "token_secret": "ha_token",
       "tls": {}
+    },
+    "security_watch": {
+      "enabled": false,
+      "stale_after_hours": 48
     }
   }
 }

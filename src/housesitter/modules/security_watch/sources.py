@@ -96,12 +96,27 @@ def _header(headers, wanted):
     return None
 
 
+def _storable(data):
+    """The same data with any lone surrogate turned into ``?``.
+
+    ``"\\ud800"`` is legal JSON, but the state file refuses it, so one
+    garbled record would otherwise fail every check. Replacing keeps a
+    garbled version unreadable instead of turning it into a clean one.
+    """
+    text = json.dumps(data, ensure_ascii=False)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return json.loads(text.encode("utf-8", "replace").decode("utf-8"))
+    return data
+
+
 def _json_data(response):
     """The response body as JSON, or (None, error_code) if unreadable."""
     method = getattr(response, "json", None)
     if callable(method):
         try:
-            return method(), None
+            return _storable(method()), None
         except UpstreamError as exc:
             code = getattr(exc, "code", None)
             return None, code if isinstance(code, str) and code else (
@@ -111,7 +126,7 @@ def _json_data(response):
             return None, "upstream_unexpected"
     try:
         body = getattr(response, "body", None)
-        return json.loads(body.decode("utf-8")), None
+        return _storable(json.loads(body.decode("utf-8"))), None
     except Exception:
         return None, "upstream_unexpected"
 

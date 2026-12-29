@@ -23,6 +23,7 @@ _STATE_REASON = (
     "The state file cannot be used; move it aside to start again."
 )
 _NOT_FOUND = "That saved check was not found."
+_NOT_TRACKED = "That item isn't tracked."
 _ACK_PARAMS = "Those acknowledgement details are not valid."
 
 _CHECK_DESCRIPTION = (
@@ -36,7 +37,8 @@ _GET_DESCRIPTION = (
 )
 _ACK_DESCRIPTION = (
     "Record locally that Muse dealt with a tracked security item. "
-    "Read-only. No network and no saved result."
+    "Read-only for the house: it changes only this module's own notes. "
+    "No network and no saved result."
 )
 
 
@@ -418,7 +420,7 @@ class SecurityWatch(sdk.Module):
                     "bad_params", _ACK_PARAMS
                 ) from None
             if result is None:
-                raise sdk.CommandError("not_found", _NOT_FOUND)
+                raise sdk.CommandError("not_found", _NOT_TRACKED)
             new_memory, record = result
             new_doc = {
                 "version": doc.get("version", 1),
@@ -427,7 +429,7 @@ class SecurityWatch(sdk.Module):
                 "memory": copy.deepcopy(new_memory),
             }
             if first_run:
-                raise sdk.CommandError("not_found", _NOT_FOUND)
+                raise sdk.CommandError("not_found", _NOT_TRACKED)
             doc.clear()
             doc.update(new_doc)
         return sdk.Result(data=record, source={})
