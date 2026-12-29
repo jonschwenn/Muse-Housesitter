@@ -45,9 +45,11 @@ _ACK_DESCRIPTION = (
 def _check_fields() -> tuple:
     f = sdk.Field
     return (
-        f("data.wake[]", "string", nullable=False, max_len=200),
+        f("data.wake[]", "string", nullable=False,
+          untrusted=True, max_len=200),
         f("data.items", "array", nullable=False),
-        f("data.items[].id", "string", nullable=False, max_len=200),
+        f("data.items[].id", "string", nullable=False,
+          untrusted=True, max_len=200),
         f("data.items[].product", "string", nullable=False),
         f("data.items[].title", "string", nullable=False,
           untrusted=True, max_len=160),
@@ -93,7 +95,8 @@ def _check_fields() -> tuple:
 def _ack_fields() -> tuple:
     f = sdk.Field
     return (
-        f("data.id", "string", nullable=False, max_len=200),
+        f("data.id", "string", nullable=False,
+          untrusted=True, max_len=200),
         f("data.outcome", "string", nullable=False),
         f("data.relation", "string", nullable=False),
         f("data.acked_at", "string", nullable=False),
@@ -434,7 +437,7 @@ class SecurityWatch(sdk.Module):
 
 
 def _either_enabled(ctx: sdk.Context) -> bool:
-    """True when a versions save exists for either watched module.
+    """True when either watched module is enabled.
 
     The doctor check makes no request and reads no other module's
     state, so this uses only the installed-versions reader, which

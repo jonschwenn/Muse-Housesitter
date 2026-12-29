@@ -435,11 +435,11 @@ def test_blog_title_invisible_and_bidi_stripped():
 
 def test_blog_first_link_and_missing_link():
     body = _feed(
-        _entry(extra=_link("https://example.com/not-allowed") + _link("https://ui.com/good"))
+        _entry(extra=_link("https://example.com/not-allowed") + _link("https://www.home-assistant.io/good"))
     )
     assert parse_blog(body).records[0]["url"] is None
-    body = _feed(_entry(extra=_link("https://ui.com/good") + _link("https://ui.com/other")))
-    assert parse_blog(body).records[0]["url"] == "https://ui.com/good"
+    body = _feed(_entry(extra=_link("https://www.home-assistant.io/good") + _link("https://www.home-assistant.io/other")))
+    assert parse_blog(body).records[0]["url"] == "https://www.home-assistant.io/good"
     assert parse_blog(_feed(_entry())).records[0]["url"] is None
     assert parse_blog(_feed(_entry(extra="<link/>"))).records[0]["url"] is None
 

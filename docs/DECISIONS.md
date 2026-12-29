@@ -1210,6 +1210,13 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
 | 2026-12-29 | Security watch 4 of 5: source reader (`sources.py`, spec §2.2, §6) | 2 | 89 of 89 on first hand-in | 38 of 40 (missed a version accepting any 2xx status, and one reporting a source as failing after a single failure; the code was right) | Claude's check: 0 blockers, 0 should-fix, 1 nit accepted (guards against inputs the brief ruled out) / none dismissed; independent review runs when the module is complete | 0 | Yes, only the two files asked for, and it listed its guesses | **Miss** (stage 2: 0 of 5) |
 | 2026-12-29 | Security watch 5 of 5: commands, state and save checks, fixtures and evidence (`__init__.py`, `saved.py`, spec §3 to §6) | 2 | 133 of 133 on first hand-in, but they missed a bug in the hand-off to the part 4 reader: a feed title with half a character in it made every `check` fail | 32 of 39 (two of the misses change nothing a caller can see. It missed a different read timeout, a failing feed never reported, no warning for skipped records, a wrong offset after the second page, and an extra key in the state file; the code was right) | Claude's check: 0 blockers, 1 should-fix accepted (the garbled title, found by Claude with random damaged feeds, fixed by Claude), 2 nits accepted (`ack` said a saved check was missing when an item wasn't tracked, and called itself read-only without saying what it writes, fixed by Claude) / none dismissed; independent review runs when the module is complete | 0 | Yes, only the files asked for | **Miss** (stage 2: 0 of 5) |
 
+The independent review of the finished security watch (Claude Opus 5.5,
+2026-12-29) found 0 blockers and 2 should-fix issues. An oversized feed could
+fill the state file and fail every `check`: no brief asked for a limit. Ids
+built from feed text weren't marked untrusted: Claude's spec left that out. It
+also found 8 nits. Claude fixed both issues and 5 of the nits. The other 3 are
+listed in the PR. All five results stay a Miss.
+
 ### D48. Keep text evidence in required CI (2026-12-21, Jon)
 - **Decision.** Keep the fixture-house CLI scenarios and text diffs in the
   required CI run. The `evidence` job fetches the event's exact base and

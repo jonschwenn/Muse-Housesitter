@@ -1125,7 +1125,7 @@ def _cleaned_fixture_match(
     Each fixture string carrying control, format, or surrogate
     characters (over-long alone does not count) is normalised with each
     raw untrusted value by removing all whitespace and Cc/Cf/Cs
-    characters; the raw value must keep at least 8 characters and equal
+    characters; the raw value must keep at least 16 characters and equal
     the start of the fixture string (a cap may have cut the end). A
     dirty string that was dropped, or that only reaches an undeclared
     or trusted field, matches nothing.
@@ -1146,7 +1146,7 @@ def _cleaned_fixture_match(
         normalised_fixture = _match_normalize(text)
         for raw in raws:
             normalised_raw = _match_normalize(raw)
-            if len(normalised_raw) >= 8 and normalised_fixture.startswith(
+            if len(normalised_raw) >= 16 and normalised_fixture.startswith(
                 normalised_raw
             ):
                 return True

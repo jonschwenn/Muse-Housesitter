@@ -81,7 +81,9 @@ def _is_stale(collected_at, now, stale_after_hours):
     if collected_at is None:
         return True
     try:
-        return (now - collected_at) > timedelta(hours=stale_after_hours)
+        age = now - collected_at
+        # Dated ahead of the clock: its real age can't be told.
+        return age > timedelta(hours=stale_after_hours) or age < -timedelta(hours=2)
     except Exception:
         return True
 

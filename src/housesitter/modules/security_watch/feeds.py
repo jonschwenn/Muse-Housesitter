@@ -83,11 +83,12 @@ def _authority(rest):
     return rest[:end], end
 
 
-def safe_url(value):
+def safe_url(value, hosts=_HOSTS):
     """Return ``value`` unchanged if it is an allowed https URL, else None.
 
     Allowed: at most 300 characters, ``https://``, lowercase host equal
-    to or a subdomain of home-assistant.io, github.com or ui.com, no
+    to or a subdomain of one in ``hosts`` (home-assistant.io, github.com
+    and ui.com unless the caller names its own), no
     port, no userinfo, printable ASCII only with no spaces or
     backslashes. Query, fragment and a missing path are fine.
     """
@@ -103,7 +104,7 @@ def safe_url(value):
         host, _end = _authority(value[8:])
         if not host or "@" in host or ":" in host:
             return None
-        if not _host_ok(host, _HOSTS):
+        if not _host_ok(host, hosts):
             return None
         return value
     except Exception:
@@ -294,7 +295,9 @@ def parse_blog(body):
                 url = None
                 for child in entry:
                     if child.tag == _ATOM + "link":
-                        url = safe_url(child.get("href"))
+                        url = safe_url(
+                            child.get("href"), ("home-assistant.io",)
+                        )
                         break
                 records.append(
                     {
@@ -381,7 +384,7 @@ def parse_advisories(data):
                     {
                         "id": ghsa_id,
                         "title": _advisory_title(record.get("summary"), ghsa_id),
-                        "url": safe_url(record.get("html_url")),
+                        "url": safe_url(record.get("html_url"), ("github.com",)),
                         "published_at": stamp(record.get("published_at")),
                         "severity": severity if severity in _SEVERITIES else None,
                         "cve": cve_id if _is_full_cve(cve_id) else None,
@@ -586,11 +589,8 @@ def parse_cve(data, expected):
             for reference in references:
                 if not isinstance(reference, dict):
                     continue
-                candidate = safe_url(reference.get("url"))
+                candidate = safe_url(reference.get("url"), ("ui.com",))
                 if candidate is None:
-                    continue
-                host, _end = _authority(candidate[8:])
-                if not _host_ok(host, ("ui.com",)):
                     continue
                 if first_ui_url is None:
                     first_ui_url = candidate

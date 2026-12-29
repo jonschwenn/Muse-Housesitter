@@ -466,9 +466,10 @@ def test_command_declarations():
 def _expected_check_fields():
     f = sdk.Field
     return (
-        f("data.wake[]", "string", nullable=False, max_len=200),
+        f("data.wake[]", "string", nullable=False, untrusted=True, max_len=200),
         f("data.items", "array", nullable=False),
-        f("data.items[].id", "string", nullable=False, max_len=200),
+        f("data.items[].id", "string", nullable=False, untrusted=True,
+          max_len=200),
         f("data.items[].product", "string", nullable=False),
         f("data.items[].title", "string", nullable=False,
           untrusted=True, max_len=160),
@@ -518,7 +519,7 @@ def test_fields_exact_untrusted_and_no_identifiers():
     assert tuple(by_name["get"].fields) == expected
     f = sdk.Field
     assert tuple(by_name["ack"].fields) == (
-        f("data.id", "string", nullable=False, max_len=200),
+        f("data.id", "string", nullable=False, untrusted=True, max_len=200),
         f("data.outcome", "string", nullable=False),
         f("data.relation", "string", nullable=False),
         f("data.acked_at", "string", nullable=False),
@@ -530,6 +531,9 @@ def test_fields_exact_untrusted_and_no_identifiers():
         if item.untrusted
     }
     assert untrusted == {
+        "data.id",
+        "data.wake[]",
+        "data.items[].id",
         "data.items[].title",
         "data.items[].url",
         "data.items[].installed_version",
@@ -1782,3 +1786,113 @@ def test_second_ack_replaces_the_first(tmp_path):
         assert data_of(got)["acked_at"] == fmt(when)
     memory = state_doc(home)["memory"]["items"][HA_ADVISORY_ID]
     assert memory["acked_at"] == fmt(later)
+
+
+# --- feeds that would fill the state file ----------------------------------
+
+
+ADVISORIES_PATH = "/repos/home-assistant/core/security-advisories"
+KEV_PATH = "/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+
+
+def _huge_blog():
+    return Canned(status=200, body=blog_body([
+        (f"blog/2026/01/02/{n}-" + "x" * 150, "Security " + "y" * 150,
+         "2025-12-31T10:00:00Z")
+        for n in range(9000)
+    ]))
+
+
+def _huge_advisories():
+    record = advisory_obj()
+    record["vulnerabilities"] = record["vulnerabilities"] * 40_000
+    return _json_response([record])
+
+
+def _huge_kev():
+    return _json_response(kev_obj(
+        [(f"CVE-2026-{n}", "Ubiquiti") for n in range(100_000, 220_000)]))
+
+
+def _huge_cve():
+    record = cve_obj("CVE-2026-10001")
+    affected = record["containers"]["cna"]["affected"]
+    affected.extend(
+        {"product": f"Example {n}", "versions": []} for n in range(100_000))
+    return _json_response(record)
+
+
+@pytest.mark.parametrize("path,body,source", [
+    ("/atom.xml", _huge_blog, "ha_blog"),
+    (ADVISORIES_PATH, _huge_advisories, "ha_advisories"),
+    (KEV_PATH, _huge_kev, "kev"),
+], ids=["blog", "advisories", "kev"])
+def test_oversized_feed_fails_that_source_only(tmp_path, path, body, source):
+    home, first, _info = run_typical_check(tmp_path)
+    before = {i["id"] for i in data_of(first)["items"]}
+    set_routes({**typical_routes(), path: body()})
+    for hour, failures in ((1, 1), (2, 2)):
+        outcome, _info = run(
+            home, "housesitter.security_watch.check", now=T0 + timedelta(hours=hour))
+        data = data_of(outcome)
+        rows = {row["name"]: row for row in data["sources"]}
+        assert rows[source]["result"] == "failed"
+        assert rows[source]["failures_in_a_row"] == failures
+        # The facts from before stay, so nothing open is lost.
+        assert {i["id"] for i in data["items"]} == before
+        assert all(
+            row["result"] != "failed" for name, row in rows.items() if name != source)
+    assert f"problem:source_failing:{source}" in data["wake"]
+
+
+def test_oversized_cve_record_fails_that_record_only(tmp_path):
+    home = typical_home(tmp_path)
+    set_routes({**typical_routes(), "/api/cve/CVE-2026-10001": _huge_cve()})
+    outcome, _info = run(home, "housesitter.security_watch.check")
+    rows = {row["name"]: row for row in data_of(outcome)["sources"]}
+    assert (rows["cve"]["result"], rows["cve"]["records_skipped"]) == ("read", 1)
+    facts = state_doc(home)["saved"]["facts"]
+    assert list(facts["cves"]) == ["CVE-2026-10002"]
+    assert list(facts["pending"]) == ["CVE-2026-10001"]
+
+
+def test_links_stay_on_the_site_of_their_source(tmp_path):
+    home = typical_home(tmp_path)
+    record = advisory_obj()
+    record["html_url"] = "https://www.home-assistant.io/not-the-advisory"
+    blog = blog_body([(BLOG_PATH, "Security release", "2025-12-31T10:00:00Z")])
+    blog = blog.replace(
+        b'href="https://www.home-assistant.io/', b'href="https://github.com/other/')
+    set_routes({
+        **typical_routes(),
+        ADVISORIES_PATH: _json_response([record]),
+        "/atom.xml": Canned(status=200, body=blog),
+    })
+    outcome, _info = run(home, "housesitter.security_watch.check")
+    data = data_of(outcome)
+    assert item_by_id(data, HA_ADVISORY_ID)["url"] is None
+    assert item_by_id(data, BLOG_ID)["url"] is None
+
+
+@pytest.mark.parametrize("ahead,stale", [
+    (timedelta(hours=2), False),
+    (timedelta(hours=2, seconds=1), True),
+])
+def test_versions_dated_in_the_future_are_stale(tmp_path, ahead, stale):
+    home = typical_home(tmp_path, installed_when=T0 + ahead)
+    outcome, _info = run(home, "housesitter.security_watch.check")
+    codes = {p["code"] for p in data_of(outcome)["problems"]}
+    assert codes == ({"versions_stale"} if stale else set())
+    advisory = item_by_id(data_of(outcome), HA_ADVISORY_ID)
+    assert advisory["relation"] == ("unknown" if stale else "affected")
+
+
+def test_ids_built_from_feed_text_are_marked_untrusted():
+    marked = {
+        (command.name, field.path)
+        for command in SecurityWatch.commands
+        for field in command.fields if field.untrusted
+    }
+    for name in ("check", "get"):
+        assert {(name, "data.wake[]"), (name, "data.items[].id")} <= marked
+    assert ("ack", "data.id") in marked

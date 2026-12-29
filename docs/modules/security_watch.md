@@ -76,6 +76,10 @@ the stored facts.
 - **Failure.** Anything but a readable 200, or a 304 to a conditional request, is
   a failed read. The stored facts stay. Failures are counted for each source.
 
+- **Size.** Facts from one feed may take 256 KB of the state file, one CVE record
+  64 KB and all CVE records 1 MB. Anything over that is a failed read of that
+  feed or record. The file can't pass 4 MB, and one full file would stop every
+  check.
 - **NVD search.** `keywordSearch=UniFi`. The first run covers the last 365 days
   by publication date, in windows of at most 120 days. Later runs ask for
   records modified since the last success, minus 2 days. After 100 days without a
@@ -128,14 +132,14 @@ U marks untrusted text. The last four rows of this table belong to `ack`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `wake[]` | string | Ids of items and problems Muse should look at now. **Empty means stay asleep.** |
+| `wake[]` | string, U | Ids of items and problems Muse should look at now. **Empty means stay asleep.** |
 | `items` | array of objects | Every tracked flaw that affects the home, might affect it, or needs reading. Items in `wake` come first, then newest first. |
 | `problems` | array of objects | What is wrong with the watch itself. |
 | `sources` | array of objects | One row for each source. |
 | `installed` | array of objects | The versions used for the comparison. |
 | `not_watched[]` | string | Constant names, sorted: `apple`, `esphome`, `ha_phone_apps` and `zwave_js` always; `unifi_access`, `unifi_connect`, `unifi_other_devices`, `unifi_protect` and `unifi_talk` with `unifi_wifi` on. `home_assistant` or `unifi` if that module is off. |
 | `unmatched[]` | string, U | Product names and device models from §5.2 that the module can't place. At most 50, each up to 64 characters. |
-| `id` | string | The item `ack` recorded. |
+| `id` | string, U | The item `ack` recorded. |
 | `outcome` | string | `told_owner` or `no_action`, as sent. |
 | `relation` | string | `affected`, `unknown` or `not_affected`. |
 | `acked_at` | string | UTC. |
@@ -144,10 +148,10 @@ U marks untrusted text. The last four rows of this table belong to `ack`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | string | `ha_blog:<path>`, `ha_advisory:<GHSA id>:<product>` or `unifi:<bulletin>:<product>`. Letters, digits and `.:/_-` only, max 200. |
+| `id` | string, U | `ha_blog:<path>`, `ha_advisory:<GHSA id>:<product>` or `unifi:<bulletin>:<product>`. Letters, digits and `.:/_-` only, max 200. The path and bulletin are the feed's own words. |
 | `product` | string | `ha_core`, `ha_supervisor`, `ha_os`, `unifi_network`, `unifi_os`, `unifi_gateway`, `unifi_ap` or `unifi_switch`. |
 | `title` | string, U | Post title or advisory summary, 160 characters. For UniFi, the bulletin's name from its URL. |
-| `url` | string, U | Page to read, 300 characters. `https` only, on `home-assistant.io`, `github.com` or `ui.com` and their subdomains. Otherwise null. |
+| `url` | string, U | Page to read, 300 characters. `https` only, on the site the item came from: `home-assistant.io` for posts, `github.com` for advisories, `ui.com` for UniFi, or a subdomain. Otherwise null. |
 | `published_at` | string? | UTC. |
 | `installed_version` | string?, U | Version compared, 64 characters. |
 | `fixed_version` | string?, U | First fixed version, 64 characters. Null if none is named. |
@@ -361,7 +365,7 @@ doesn't wake Muse, but a renamed product can't disappear unnoticed.
 | `source_failing` | A source failed in two runs in a row. |
 | `versions_missing`, `versions_unreadable` | An enabled `home_assistant` or `unifi_wifi` has no usable `versions` save. |
 | `model_unknown` | The UniFi OS console model is missing or isn't in the table in §5.2. |
-| `versions_stale` | That save is more than `stale_after_hours` old. |
+| `versions_stale` | That save is more than `stale_after_hours` old, or dated more than 2 hours ahead. |
 | `cve_backlog` | UniFi records are still waiting after three runs. |
 
 Each problem enters `wake` once. It clears silently and can wake Muse

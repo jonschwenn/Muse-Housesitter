@@ -5,10 +5,10 @@
     "more.params.id",
     "data.modules.tls.port",
     "data.modules.tls.fingerprint_sha256",
-    "acked_at",
-    "last_success_at",
-    "since",
-    "read_at"
+    "data.acked_at",
+    "data.sources.last_success_at",
+    "data.problems.since",
+    "data.installed.read_at"
   ],
   "scenarios": [
     {

@@ -29,6 +29,12 @@ _MAX_CVE_PER_RUN = 100
 _MAX_CVE_STREAK = 3
 _MAX_AGE = timedelta(days=400)
 _USER_AGENT = "feed-reader/1.0"
+# The most each part may take of the state file, in JSON bytes. The core
+# refuses a file over 4 MiB, and one refused write would fail every check,
+# so an oversized feed fails alone. Real feeds use a small part of this.
+_MAX_FEED_BYTES = 256 * 1024
+_MAX_CVE_BYTES = 64 * 1024
+_MAX_ALL_CVES_BYTES = 1024 * 1024
 
 
 class Collected(NamedTuple):
@@ -68,6 +74,10 @@ def _count(value):
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return 0
     return value
+
+
+def _json_size(value):
+    return len(json.dumps(value, ensure_ascii=False).encode("utf-8", "replace"))
 
 
 def _valid_validator(value):
@@ -321,21 +331,23 @@ class _Runner:
         if parsed is None:
             self.mark_failure(state)
             return self.row(name, "failed", error_code, state)
+        if kind == "blog":
+            fresh_facts = self._merged_blog(parsed.records)
+        else:
+            fresh_facts = copy.deepcopy(parsed.records)
+        if _json_size(fresh_facts) > _MAX_FEED_BYTES:
+            self.mark_failure(state)
+            return self.row(name, "failed", "upstream_unexpected", state)
+        self.facts[kind] = fresh_facts
         self.mark_success(state)
         state["records_skipped"] = _count(parsed.skipped)
         if response_header is not None:
             fresh = _header(getattr(response, "headers", None), response_header)
             state["validator"] = fresh if _valid_validator(fresh) else None
-        if kind == "blog":
-            self._merge_blog(parsed.records)
-        elif kind == "advisories":
-            self.facts["advisories"] = copy.deepcopy(parsed.records)
-        else:
-            self.facts["kev"] = copy.deepcopy(parsed.records)
         return self.row(name, "read", None, state)
 
-    def _merge_blog(self, records):
-        blog = self.facts["blog"]
+    def _merged_blog(self, records):
+        blog = list(self.facts["blog"])
         positions = {}
         for index, post in enumerate(blog):
             post_id = post.get("id")
@@ -350,6 +362,7 @@ class _Runner:
             else:
                 positions[record_id] = len(blog)
                 blog.append(copy.deepcopy(record))
+        return blog
 
     def nvd(self):
         name = "nvd"
@@ -448,6 +461,7 @@ class _Runner:
         good = 0
         streak = 0
         last_code = None
+        stored = _json_size(cves)
         for cve_id in waiting:
             if attempts >= _MAX_CVE_PER_RUN:
                 break
@@ -483,12 +497,18 @@ class _Runner:
                 continue
             data, error_code = _json_data(response)
             parsed = None if error_code is not None else parse_cve(data, cve_id)
-            if parsed is None:
+            size = 0 if parsed is None else _json_size(parsed)
+            if (
+                parsed is None
+                or size > _MAX_CVE_BYTES
+                or stored + size > _MAX_ALL_CVES_BYTES
+            ):
                 pending[cve_id]["failures"] += 1
                 failed_attempts += 1
                 last_code = error_code or "upstream_unexpected"
                 streak = 0
                 continue
+            stored += size
             cves[cve_id] = copy.deepcopy(parsed)
             del pending[cve_id]
             good += 1
