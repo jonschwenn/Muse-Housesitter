@@ -1427,3 +1427,28 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   identifiers and tie modules to each other's file formats. A small
   database would be harder to read and repair than one JSON file.
 - **Status.** In effect from this PR. A two-way door.
+
+### D61. Installer checks the status page restart and shows terminal art (2026-12-29, Jon)
+
+- **Decision.** During upgrade, restart the status page service if it is
+  running or waiting for an automatic restart. Leave an owner-stopped
+  service stopped. Check once a second, up to 20 times, for five active
+  checks in a row. If the restart or the check fails, complete the
+  upgrade and say so in the summary, with the command to run next.
+  Show the logo at the start of install, upgrade and uninstall. Show the
+  mascot before the closing summary of a successful install or upgrade.
+  Skip the mascot on dry runs or when the status page fails to restart
+  or stay up. Art requires a terminal with at least 256 colours, an
+  output encoding with block characters and enough width. Any non-empty
+  `NO_COLOR` disables it.
+- **Why.** Old code could crash on a config that named an unknown module.
+  Between automatic restarts, the installer mistook the service for one
+  the owner had stopped and skipped the restart. Repeated checks catch
+  services that start and then exit. Terminal art keeps piped and logged
+  output unchanged. The plain-text pixel maps in `install/art.py` are
+  easy to review, and the script uses only the Python standard library
+  and runs as the owner without sudo.
+- **Rejected.** Checking only after a restart would miss services whose
+  restart was skipped. Escape-code art files are hard to review. Art in
+  `housesitter` command output would reach Muse.
+- **Status.** In effect from this PR. A two-way door.
