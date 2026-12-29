@@ -1,27 +1,33 @@
-# Module spec: `home_assistant` — Home Assistant states and history
+# Module spec: `home_assistant` — Home Assistant states, history and versions
 
-Status: implemented in version 0.1.0. The module collects current states
-and recorded history, and reads both kinds of saved results. Live checks
-against a Home Assistant instance are still open (§7). Jon approved the
-doctor and `versions` specs on 2026-12-28. The doctor line (§8) is
-implemented. The `versions` command (§9) is **Planned**.
+Status: implemented in version 0.1.0. The module collects current states,
+recorded history and installed versions, and reads saved results. Live
+checks against a Home Assistant instance are still open (§7, §9.8). Jon
+approved the doctor and `versions` specs on 2026-12-28. The doctor line
+(§8) and the `versions` command (§9) are implemented.
+
+Schemas: `housesitter.home_assistant.snapshot/1`,
+`housesitter.home_assistant.history/1`, `housesitter.home_assistant.versions/1`
+and `housesitter.home_assistant.get/1`.
 
 ## 1. Purpose
 
-Read and save Home Assistant (HA) states on demand. Muse interprets the
-readings and bounded history.
+Read and save Home Assistant (HA) states, bounded history and installed
+versions on demand. Muse interprets the results.
 
 ### Questions this lets Muse answer
 
 - What is `sensor.demo_room_temperature` reporting, and in what unit?
 - Which of the configured entities report `unavailable` or `unknown`?
 - When did a named entity's recorded state change during the last day?
+- Which versions of Home Assistant and its apps are installed?
 
 ### What it cannot see
 
 The module covers states and recorded history for entities in configured
-domains that the account can read. Area and device records, Spook repairs,
-images, calendars and logs are out of scope. Muse handles comparisons.
+domains that the account can read. See §9.6 for version coverage. Area
+and device records, Spook repairs, images, calendars and logs are out of
+scope. Muse handles comparisons.
 
 ## 2. Upstream
 
@@ -56,8 +62,8 @@ Run REST reads through `ctx.http` on demand.
 
 | Method | Full path match | Query | Used by |
 |--------|-----------------|-------|---------|
-| GET | `/api/config` | refused | Doctor and snapshot source |
-| GET | `/api/states` | refused | Snapshot |
+| GET | `/api/config` | refused | Doctor, snapshot source and versions |
+| GET | `/api/states` | refused | Snapshot and versions |
 | GET | `/api/history/period/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z` | allowed | History |
 
 Construct queries from validated params: a nonempty comma-separated
@@ -97,10 +103,10 @@ Every command name starts with `housesitter.home_assistant.`. Envelope schemas u
 |---------|---------|--------------------------|
 | `snapshot` | 60 s | `label?: string`, at most 200 characters. Reads `GET /api/config`, then `GET /api/states`. Saves as kind `snapshot`. |
 | `history` | 60 s | `entity_ids: array`, `hours: integer`, `end_time?: string`, `label?: string` (at most 200 characters). One history request. Saves as kind `history`. |
-| `get` | 10 s | `id: string` (saved result ID), `section?: string` (`entities` or `samples`), `offset?: integer` (default 0, min 0). Reads a complete saved result or one list from its offset. |
+| `versions` | 60 s | No parameters. Reads `GET /api/config`, then `GET /api/states`. Saves as kind `versions` (§9). |
+| `get` | 10 s | `id: string` (saved result ID), `section?: string` (`entities`, `samples` or `versions`), `offset?: integer` (default 0, min 0). Reads a saved result or one list from its offset. |
 
-Run history records attempts to run the two collecting commands,
-`snapshot` and `history`. See [D49](../DECISIONS.md#d49-transparency-page-and-run-history-2026-12-21-jon).
+Run history records attempts to run `snapshot`, `history` and `versions`. See [D49](../DECISIONS.md#d49-transparency-page-and-run-history-2026-12-21-jon).
 
 The runner validates declared parameter types, bounds, the label length
 and the section choices before calling the handler. The history handler
@@ -115,8 +121,8 @@ defaults to `ctx.now()` rounded down to the second. Subtract `hours` to
 form the start. A window whose start cannot be represented gives
 `bad_params`.
 
-Before opening a connection for `snapshot`, `history` or `doctor --check`,
-the module checks the following in order.
+Before opening a connection for `snapshot`, `history`, `versions` or
+`doctor --check`, the module checks the following in order.
 
 1. Refuse `tls.insecure: true` with `config_invalid`.
 2. Refuse an HTTP URL when `allow_http` is `false` with `config_invalid`
@@ -144,12 +150,13 @@ has been read.
 
 `get` uses the local store without contacting HA or reading the token.
 It first refuses a positive offset without a section with `bad_params`.
-It uses the ID prefix to select the kind (`snapshot_` or `history_`).
+It uses the ID prefix to select the kind (`snapshot_`, `history_` or
+`versions_`).
 Other prefixes, invalid IDs and missing, unreadable or damaged saves give
 `not_found` with “That saved result was not found.” Once the save passes
 validation (§4.4), a section that does not fit its kind gives `bad_params`.
-Use `entities` for a snapshot or `samples` for a history. An offset past
-the list's end returns an empty list. Domain settings apply at collection.
+Use `entities` for a snapshot, `samples` for a history or `versions` for
+a versions result. An offset past the list's end returns an empty list.
 
 ## 4. Output schema
 
@@ -183,7 +190,7 @@ are parsed and rebuilt as described below. The module checks label and
 entity ID arguments for the same exact match before collection. Errors
 and collection warnings use fixed text.
 
-Every successful snapshot or history collected over HTTP puts this ahead of
+Every successful collection over HTTP puts this ahead of
 the module's other warnings:
 `plain HTTP: the Home Assistant token and data cross the network unencrypted`.
 A core warning, such as a failed run-history write, can come before it.
@@ -193,16 +200,19 @@ Each command includes the listed fields in `data`.
 
 `data`
 
-| Field | Type | `snapshot` | `history` | `get` | Meaning / format |
-|-------|------|------------|-----------|-------|------------------|
-| `entities` | array | always | absent | for a snapshot | Entity records (§4.1). |
-| `samples` | array | absent | always | for a history | Recorded states (§4.2). |
-| `summary` | object | always | always | without `section` | Count for the full result (§4.3). |
-| `start_time` | string | absent | always | history, without `section` | Window start, UTC seconds. |
-| `end_time` | string | absent | always | history, without `section` | Window end, UTC seconds. |
+| Field | Type | `snapshot` | `history` | `versions` | `get` | Meaning / format |
+|-------|------|------------|-----------|------------|-------|------------------|
+| `entities` | array | always | absent | absent | for a snapshot | Entity records (§4.1). |
+| `samples` | array | absent | always | absent | for a history | Recorded states (§4.2). |
+| `versions` | array | absent | absent | always | for a versions result | One row per distinct title and version (§4.6). |
+| `apple_signs` | array | absent | absent | always | versions, without `section` | Kinds of Apple sign seen. Empty when none (§9.4). |
+| `apple_signs[]` | string | absent | absent | for each sign | versions, without `section` | One sign, `integration` or `device_name` (§9.4). |
+| `summary` | object | always | always | always | without `section` | Count for the full result (§4.3). |
+| `start_time` | string | absent | always | absent | history, without `section` | Window start, UTC seconds. |
+| `end_time` | string | absent | always | absent | history, without `section` | Window end, UTC seconds. |
 
-`get` declares every field above. None carries an identifier or untrusted
-text itself. The records inside them do.
+`get` declares every field above. Identifiers and untrusted text appear
+in the row fields marked below.
 
 **Timestamps.** Accept an ASCII string of `YYYY-MM-DDTHH:MM:SS`, then an
 optional fraction of 1 to 9 digits, then `Z` or an offset `+HH:MM` or
@@ -285,10 +295,11 @@ in HA's text form and includes no unit with the sample.
 |-------|------|--------|----------------|-------|
 | `entities_total` | integer | snapshot rows | Retained entities. Snapshot only. | — |
 | `samples_total` | integer | history rows | Retained recorded states. History only. | — |
+| `update_entities_not_listed` | integer | `update` entities | Entities left out because they gave no usable title or installed version. Versions only (§9.3). | — |
 
-The total covers the whole result, so Muse knows its size when only a first
-page was returned. Muse counts domains and `unavailable` or `unknown`
-states from the records.
+Each count covers the whole result, even when the list spans several
+pages. Muse counts domains and `unavailable` or `unknown` states from
+the records.
 
 ### 4.4 Order and paging
 
@@ -296,11 +307,11 @@ Sort current states by entity ID. Sort history by timestamp, then entity
 ID, preserving upstream order for exact ties. Compare IDs by code point and
 timestamps as instants.
 
-Large `entities` and `samples` lists page within the core's 88 KiB SDK
-output measure. Whole results include the summary and, for history, the
-window. Section reads include only the requested list in `data`, with
-the original collection time and label in the envelope. Snapshot reads
-include the saved source fields. History reads have an empty source.
+Large `entities`, `samples` and `versions` lists page within the core's
+88 KiB SDK output measure. Whole results include the summary, plus the
+window for history or Apple signs for versions. Section reads include
+only the requested list in `data`, with the original collection time and
+label in the envelope. See §4.5 for source fields.
 Follow `more.command` and `more.params` for the next page. The params
 include the saved ID, section and offset. `get` never saves again.
 
@@ -312,10 +323,12 @@ unique. History IDs must be valid and the saved window must start before
 it ends. The saved `collected_at` must be a valid UTC timestamp at second
 precision. A label may be absent, null or a string of at most 200 characters.
 Damage to any of these fields fails the entire read with `not_found`.
-The module rebuilds the result from known fields. Missing nullable row
-or source fields become null. The module recomputes totals and repeats
-only the recognised warnings for that kind with duplicates removed,
-including the plain HTTP warning when it was saved with the result.
+The module rebuilds the result from known fields. For snapshots and
+histories it recomputes totals and uses null for missing nullable row or
+source fields. Versions saves have additional rules in §9.5.
+Saved reads repeat only the recognised warnings for that kind with
+duplicates removed. For versions, these are the two state-row warnings
+(§9.3) and the plain HTTP warning (§4.0), when present in the save.
 
 The runner saves the sanitised full result once with mode 600. The store
 caps loads and listing metadata reads at 32 MiB. Before the runner
@@ -326,8 +339,9 @@ fails with `upstream_unexpected` and saves nothing.
 ### 4.5 Source
 
 The envelope's `source` contains two fields for snapshots and their `get`
-reads. History leaves it empty. The module omits the HA host and other
-config fields, including location name, latitude, longitude and elevation.
+reads. History and versions, including their saved reads, have an empty
+`source`. The module omits the HA host and other config fields, including
+location name, latitude, longitude and elevation.
 
 `source`
 
@@ -338,6 +352,16 @@ config fields, including location name, latitude, longitude and elevation.
 
 Snapshot entities carry their own units when supplied. The module omits
 HA's default units.
+
+### 4.6 Version rows
+
+`data.versions[]`
+
+| Field | Type | HA source | Meaning / format | Flags |
+|-------|------|-----------|------------------|-------|
+| `title` | string | Constant `Home Assistant Core` for the Core row, `attributes.title` of an `update` entity for the others | Name of the software, 64 chars. | U |
+| `version` | string? | `version` in `GET /api/config` for the Core row, `attributes.installed_version` for the others | Installed version as HA reports it, 64 chars. Null only for Core. | U |
+| `count` | integer | derived | 1 for Core. For the others, entities with this title and version, at least 1. | — |
 
 ## 5. Config
 
@@ -353,10 +377,11 @@ to 32 comma-separated names matching `[a-z][a-z0-9_]{0,63}` after trimming
 spaces and tabs from each name.
 Reject empty, repeated or invalid names before making a request.
 
-Core `enabled` and `retention` apply. Retention counts both kinds together
-and inherits the global default (500 files unless changed). Set 0 to keep
-all files. A save that lands out of order can briefly leave one extra file.
-Saved states retain identifiers and can reveal routines.
+Core `enabled` and `retention` apply. Retention counts snapshots, histories
+and versions results together and inherits the global default (500 files
+unless changed). Set 0 to keep all files. A save that lands out of order
+can briefly leave one extra file. Saved states retain identifiers and can
+reveal routines.
 
 With `doctor --check`, the module makes one request, `GET /api/config`,
 under doctor's shared deadline. The response does not reveal the account's group.
@@ -380,7 +405,7 @@ records. Test unexpected history IDs, a minimal series, window limits,
 and absence of a request after invalid params.
 
 Check transport refusals before token reads or requests. Check the warning
-and its order in HTTP snapshots, histories, saved reads and doctor, and
+and its order in HTTP collections, saved reads and doctor, and
 its absence over HTTPS.
 
 Include long, injection-style strings, controls, bidi, zero-width and
@@ -389,9 +414,10 @@ in excluded attributes, URLs, config fields and error bodies, and echo
 the credential in a selected field. Check output, errors, saved files
 and logs. Include a large fixture that pages within 88 KiB and a response
 over 8 MiB that fails without a partial save. Check `get` across
-both kinds, retention, zero network on saved reads, identifier omission
-on every page, and the exact allow-list. Use the conformance suite and
-fixture-only CLI evidence.
+all three kinds, retention, zero network on saved reads, identifier
+omission on every page that carries identifiers, and the exact allow-list.
+Use the conformance suite and fixture-only CLI evidence. See §9.7 for
+versions cases.
 
 ## 7. Open items for this module
 
@@ -420,10 +446,10 @@ the policy `{entities: true}`, which lets both groups control devices.
 Only the Read only group is limited to reads. Doctor reports account
 access as unverified because its request cannot distinguish these groups (§5).
 
-## 9. Planned: `versions` command
+## 9. `versions` command
 
-**Planned.** Jon approved the spec on 2026-12-28. The
-[security watch design](../proposals/security-watch.md) explains why.
+The [security watch design](../proposals/security-watch.md) explains why
+Housesitter collects installed versions.
 
 ### 9.1 Purpose
 
@@ -433,47 +459,19 @@ devices. It reports no available updates and makes no comparisons.
 
 ### 9.2 Behaviour
 
-| Command | Timeout | Parameters and behaviour |
-|---------|---------|--------------------------|
-| `versions` | 60 s | No parameters. Reads `GET /api/config`, then `GET /api/states`. Saves as kind `versions`. Recorded in run history. |
+The command uses the two existing allow-list entries and the same
+connection checks (§3), failure rules and saved-size limit as `snapshot`.
 
-Use the two existing allow-list entries and the same connection checks
-(§3), failure rules and saved-size limit as `snapshot`. The envelope
-schema is `housesitter.home_assistant.versions/1`.
-
-**Outside `domains`.** Check `update`, `device_tracker` and
-`media_player` rows even if `domains` leaves them out. From the last two,
-return only the Apple sign in §9.4 (V-1, §9.8).
-`snapshot` and `history` still follow `domains`.
+**Outside `domains`.** The command checks `update`, `device_tracker`
+and `media_player` rows even if `domains` leaves them out. From the last
+two, it returns only the Apple sign in §9.4 (V-1, §9.8). An invalid
+`domains` setting still fails with `config_invalid`. `snapshot` and
+`history` still follow `domains`.
 
 ### 9.3 Output
 
-These field tables are marked planned so the conformance check skips them.
-Merge their rows into §4 when the command ships.
-
-`data` (planned)
-
-| Field | Type | Meaning / format | Flags |
-|-------|------|------------------|-------|
-| `versions` | array | One row per distinct title and version. | — |
-| `apple_signs` | array | Kinds of sign seen (§9.4). Empty when none. | — |
-| `summary` | object | See below. | — |
-
-`data.versions[]` (planned)
-
-| Field | Type | HA source | Meaning / format | Flags |
-|-------|------|-----------|------------------|-------|
-| `title` | string | Constant `Home Assistant Core` for the Core row, `attributes.title` of an `update` entity for the others | Name of the software, 64 chars. | U |
-| `version` | string? | `version` in `GET /api/config` for the Core row, `attributes.installed_version` for the others | Installed version as HA reports it, 64 chars. Null only for Core. | U |
-| `count` | integer | derived | 1 for Core. For the others, entities with this title and version, at least 1. | — |
-
-`data.summary` (planned)
-
-| Field | Type | HA source | Meaning / format | Flags |
-|-------|------|-----------|------------------|-------|
-| `update_entities_not_listed` | integer | `update` entities | Entities left out because they gave no usable title or version. | — |
-
-`source` is empty, as for `history`.
+The field tables are in §4. Only titles and versions are untrusted text,
+and none of the fields is marked as an identifier.
 
 - **Core** always has one row, titled `Home Assistant Core`, with count 1.
   Its version comes from `version` in `GET /api/config`, cleaned and checked
@@ -493,7 +491,10 @@ Merge their rows into §4 when the command ships.
      IDs outside the three domains silently. Keep the first valid row for
      each ID and count later ones in `repeated state rows skipped: N`. Give
      each warning only when its count is above zero. Neither count adds to
-     `update_entities_not_listed`.
+     `update_entities_not_listed`. A row with a valid ID can have missing
+     or unusable attributes. An `update` row then counts as left out, and
+     the other two domains still contribute their entity IDs to the Apple
+     name check.
   2. Clean `title` and `version` and check them for the token (§4.0). Cap
      each at 64 characters and trim the ends again. A value that is missing,
      not a string, blank after cleaning or contains the token becomes null.
@@ -502,12 +503,11 @@ Merge their rows into §4 when the command ships.
   4. If either value is now null, count the entity as left out. It gets no
      row, so a listed title is never null.
   5. Group the rest by title and version.
-- Sort by title, then version, by code point. Large lists page through `get`.
-- The plain HTTP warning applies as for `snapshot`.
-- No field is an identifier. The command never copies entity IDs, entity
-  names, latest versions or release notes. It does copy titles and versions
-  as the integration wrote them, so a custom one can contain a name or an
-  address. Those are saved, returned and shown on the status page.
+- Sort by title, then version, by code point.
+- Output and saves omit entity IDs, entity names, latest versions and
+  release notes. Cleaned titles and versions can still contain custom
+  names or addresses. They are saved, returned and shown on the status
+  page.
 
 ### 9.4 Apple signs
 
@@ -537,15 +537,15 @@ module remembers signs for 30 days.
 
 ### 9.5 Saved reads
 
-`get` accepts IDs that start with `versions_` and the section `versions`.
-A whole read returns all three `data` fields. A section read returns only
-the list. Whole-save validation follows §4.4, and damage gives `not_found`.
-It also requires distinct title and version pairs, counts of at least 1,
-exactly one Core row, only the known Apple sign words with no repeats, and
-a nonnegative left-out count.
+Whole-save validation follows §4.4 before `get` returns any page. The
+save must contain exactly one Core row with count 1. Only that row can
+have a null version. Each title and non-null version must already be
+clean, nonblank and within its cap. Counts must be at least 1, title and
+version pairs must be distinct, Apple signs must be known words without
+repeats, and the left-out count must be nonnegative.
 
-Extend `get`'s `section` choices, fields and kind check in the same change
-as the new command, so every follow-up page works.
+Damage gives `not_found` without repair. A Core row with no `version`
+key reads as null. Saved reads ignore extra keys and keep saved row order.
 
 Retention and the status page treat all of a module's collections alike. A
 `versions` save can push out an old snapshot, and frequent snapshots can
@@ -576,8 +576,8 @@ the last `versions` save
 - **Fixtures:** a typical house, a container install without Supervisor
   or OS, no update entities, a hostile house and a list large enough to page.
 - **Odd values:** missing, blank, non-string and over-long titles and
-  versions, the token inside each, a repeated entity, and two entities whose
-  titles match only after cleaning or the cap.
+  versions, the token inside each, absent or unusable attributes, a repeated
+  entity, and two entities whose titles match only after cleaning or the cap.
 - **Core:** an `update` entity titled `Home Assistant Core` with a different
   version changes nothing.
 - **Apple signs:** each word, each separator, near misses such as
@@ -586,16 +586,20 @@ the last `versions` save
 - **Privacy:** plant names, entity IDs and addresses in all three domains
   and check that none reach output, saves, errors or logs. A custom title
   is the documented exception.
-- **Paths:** the narrow default `domains`, plain HTTP, saved reads with no
-  network, damaged saves, every follow-up page, the allow-list, run
-  history, the saved-result page, mixed runs on the status page, shared
-  retention and conformance.
-- **Evidence:** one typical and one container scenario.
+- **Saved reads:** no network, rejection of damaged saves (§9.5), extra
+  keys ignored, saved row order, recognised warnings and every follow-up
+  page.
+- **Paths:** the narrow default `domains`, invalid `domains`, plain HTTP,
+  the allow-list, run history, the saved-result page, mixed runs on the
+  status page, shared retention and conformance.
+- **Evidence:** one typical scenario, with a `get` of its save, and one
+  with no `update` entities.
 
 ### 9.8 Apple name check and live checks
 
 - **V-1 (decided 2026-12-28).** Jon agreed to reading `device_tracker` and
   `media_player` rows outside `domains`. Only the yes-or-no sign leaves the
   command. `snapshot` already downloads the same rows and drops them.
-- **V-2.** With Jon's OK, check the titles for Supervisor, OS and apps
-  and what the account can read on a live instance.
+- **V-2 (open).** No live check of the command has been done. With Jon's
+  OK, check the titles for Supervisor, OS and apps and what the account
+  can read on a live instance.

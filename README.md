@@ -25,6 +25,7 @@ decide what to change. Housesitter never changes anything in your house.
   point to a recent restart?
 - What do my Home Assistant sensors read right now?
 - Which sensors does Home Assistant report as unavailable?
+- Which versions of Home Assistant and its apps are installed?
 - How did my temperature sensor's recorded readings change over the last day?
 
 ## How it fits together
@@ -76,7 +77,7 @@ flowchart TD
 1. Muse asks the gadget SDK to run a Housesitter command on the Pi.
 2. Housesitter notes the collection attempt and checks the request.
 3. It connects to the chosen system using the saved password or token.
-4. The module reads current data or requests recorded Home Assistant states.
+4. The module reads current data, installed versions or recorded Home Assistant states.
 5. The module picks out the readings and context listed below.
 6. The runner cleans outside text and fits the reply, using pages when needed.
 7. The runner saves the full cleaned result on the Pi.
@@ -101,7 +102,8 @@ flowchart TD
 | --- | --- |
 | Entity | A sensor or other item Home Assistant tracks. Includes its name, current state, unit if reported, and when the state changed or was updated (UTC). |
 | History sample | One recorded state and its time (UTC) for a requested entity. History samples carry no unit. |
-| Summary | Number of entities or samples in the result. History also includes the requested start and end times (UTC). |
+| Installed versions | HA Core and versions reported by update entities, such as Supervisor, OS and apps. The `housesitter.home_assistant.versions` command also reports signs of Apple devices. |
+| Summary | Number of entities in a snapshot, samples in a history result, or update entities left out of a versions result. History also includes the requested start and end times (UTC). |
 
 MAC addresses identify UniFi devices, IP addresses show their network
 addresses, and entity IDs identify items in Home Assistant. Set
