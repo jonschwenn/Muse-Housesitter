@@ -1534,3 +1534,33 @@ def test_pruning_uses_freshly_read_kev():
 
     result, _f = run(saved, set(), handler)
     assert set(result.saved["facts"]["cves"]) == {"CVE-2026-3001"}
+
+
+@pytest.mark.parametrize("source", sorted(FEED_HOSTS))
+@pytest.mark.parametrize("status", [203, 206])
+def test_other_2xx_with_a_good_body_is_failed(source, status):
+    def handler(host, target, headers):
+        response = ok_handler(host, target, headers)
+        if host == FEED_HOSTS[source]:
+            return Response(status, response.headers, response.body)
+        return response
+
+    result, _fake = run({}, ALL_ON, handler)
+    row = rows_by_name(result)[source]
+    assert (row["result"], row["error_code"]) == ("failed", "upstream_unexpected")
+
+
+@pytest.mark.parametrize("source", sorted(FEED_HOSTS))
+def test_one_failure_is_not_failing_yet(source):
+    def handler(host, target, headers):
+        if host == FEED_HOSTS[source]:
+            raise UpstreamError("upstream_unreachable", "down")
+        return ok_handler(host, target, headers)
+
+    first, _fake = run({}, ALL_ON, handler)
+    assert rows_by_name(first)[source]["failures_in_a_row"] == 1
+    assert source not in first.failing
+    second, _fake = run(
+        first.saved, ALL_ON, handler, now=NOW + timedelta(minutes=25)
+    )
+    assert source in second.failing
