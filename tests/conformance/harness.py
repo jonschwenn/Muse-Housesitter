@@ -19,10 +19,12 @@ import io
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -36,9 +38,12 @@ from housesitter.core.store import FileStore
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 FIXTURES_ROOT = REPO_ROOT / "tests" / "fixtures"
 
-_MANIFEST_KEYS = frozenset({"config", "secrets", "spec", "cases"})
+_MANIFEST_REQUIRED = frozenset({"config", "secrets", "spec", "cases"})
+_MANIFEST_KEYS = _MANIFEST_REQUIRED | {"installed"}
 _CASE_KEYS = frozenset({"name", "fixture", "command", "params", "routes", "expect"})
 _ROUTE_KEYS = frozenset({"method", "path", "status", "body", "body_file", "headers"})
+_INSTALLED_ROW_KEYS = frozenset({"title", "model", "version", "count"})
+_MODULE_ID_RE = re.compile(r"[a-z][a-z0-9_]*")
 
 
 def load_manifest(module_id: str, fixture_dir: Path) -> dict:
@@ -57,7 +62,7 @@ def load_manifest(module_id: str, fixture_dir: Path) -> dict:
     unknown = set(manifest) - _MANIFEST_KEYS
     if unknown:
         raise ValueError(f"manifest holds unknown keys: {sorted(unknown)}")
-    missing = _MANIFEST_KEYS - set(manifest)
+    missing = _MANIFEST_REQUIRED - set(manifest)
     if missing:
         raise ValueError(f"manifest is missing keys: {sorted(missing)}")
     if not isinstance(manifest["config"], dict):
@@ -76,7 +81,88 @@ def load_manifest(module_id: str, fixture_dir: Path) -> dict:
     seen = set()
     for case in cases:
         _validate_case(case, seen, Path(fixture_dir))
+    if "installed" in manifest:
+        _validate_installed(manifest["installed"], module_id)
     return manifest
+
+
+def _validate_installed(installed: Any, module_id: str) -> None:
+    """Strictly validate the optional ``installed`` manifest key.
+
+    It maps another module's id to its invented ``versions`` rows, so a
+    module under test that reads ``ctx.installed()`` sees them. Every
+    row must be shaped so the session's pre-written save reads as good
+    (core/installed.py): known keys only, ``title``/``version``/``count``
+    present, ``model`` optional, and at most 500 rows.
+    """
+    if not isinstance(installed, dict):
+        raise ValueError("manifest 'installed' must be an object")
+    for stub_id, rows in installed.items():
+        if not isinstance(stub_id, str) or _MODULE_ID_RE.fullmatch(stub_id) is None:
+            raise ValueError(
+                f"manifest 'installed' holds an invalid module id: {stub_id!r}"
+            )
+        if stub_id == "housesitter":
+            raise ValueError(
+                "manifest 'installed' must not use the reserved id 'housesitter'"
+            )
+        if stub_id == module_id:
+            raise ValueError(
+                "manifest 'installed' must not hold the module under test: "
+                f"{stub_id!r}"
+            )
+        if len(f"housesitter.{stub_id}.versions") > 64:
+            raise ValueError(
+                "manifest 'installed' id makes too long a command name: "
+                f"{stub_id!r}"
+            )
+        if not isinstance(rows, list):
+            raise ValueError(
+                f"manifest 'installed' {stub_id!r} must hold a list of rows"
+            )
+        if len(rows) > 500:
+            raise ValueError(
+                f"manifest 'installed' {stub_id!r} holds more than 500 rows"
+            )
+        for row in rows:
+            _validate_installed_row(row, stub_id)
+
+
+def _validate_installed_row(row: Any, stub_id: str) -> None:
+    if not isinstance(row, dict):
+        raise ValueError(
+            f"manifest 'installed' {stub_id!r} row must hold an object: {row!r}"
+        )
+    unknown = set(row) - _INSTALLED_ROW_KEYS
+    if unknown:
+        raise ValueError(
+            f"manifest 'installed' {stub_id!r} row holds unknown keys: "
+            f"{sorted(unknown)}"
+        )
+    for key in ("title", "version", "count"):
+        if key not in row:
+            raise ValueError(
+                f"manifest 'installed' {stub_id!r} row is missing {key!r}"
+            )
+    if not isinstance(row["title"], str):
+        raise ValueError(
+            f"manifest 'installed' {stub_id!r} row title must be a string"
+        )
+    model = row.get("model")
+    if model is not None and not isinstance(model, str):
+        raise ValueError(
+            f"manifest 'installed' {stub_id!r} row model must be a string or null"
+        )
+    version = row["version"]
+    if version is not None and not isinstance(version, str):
+        raise ValueError(
+            f"manifest 'installed' {stub_id!r} row version must be a string or null"
+        )
+    count = row["count"]
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValueError(
+            f"manifest 'installed' {stub_id!r} row count must be an integer >= 1"
+        )
 
 
 def _validate_case(case: Any, seen: set, fixture_dir: Path) -> None:
@@ -158,26 +244,141 @@ def _validate_route(route: Any, case_name: str, fixture_dir: Path) -> None:
             raise ValueError(f"route headers must be strings: case {case_name!r}")
 
 
+def _string_leaves(value: Any) -> list:
+    """Every string leaf under one parsed body."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        out = []
+        for item in value.values():
+            out.extend(_string_leaves(item))
+        return out
+    if isinstance(value, (list, tuple)):
+        out = []
+        for item in value:
+            out.extend(_string_leaves(item))
+        return out
+    return []
+
+
+def _xml_texts(text: str) -> list:
+    """Element text of one XML body, for harvesting.
+
+    Empty for text without markup. When the body does not parse (hostile
+    control characters are illegal in XML), the tags are stripped
+    instead so the text still reaches the harvest.
+    """
+    if "<" not in text:
+        return []
+    try:
+        import xml.etree.ElementTree as element_tree
+
+        root = element_tree.fromstring(text)
+    except Exception:
+        stripped = re.sub(r"<[^>]*>", " ", text)
+        return [stripped] if stripped != text else []
+    out = []
+    for elem in root.iter():
+        if elem.text:
+            out.append(elem.text)
+        if elem.tail:
+            out.append(elem.tail)
+    return out
+
+
+def _body_string_list(text: str) -> list:
+    """String leaves of one route body: JSON, XML element text, or literal."""
+    try:
+        return _string_leaves(json.loads(text))
+    except ValueError:
+        pass
+    return [text] + _xml_texts(text)
+
+
+def _harvest_body_text(text: str, harvest) -> None:
+    for piece in _body_string_list(text):
+        harvest(piece)
+
+
 def _harvest_bodies(route: dict, fixture_dir: Path, harvest) -> None:
     """Feed one route's body and header values to ``harvest``.
 
     An inline ``body`` parses as JSON when it parses (so secret leaves
-    are recognised individually); otherwise the literal text is used.
-    String header values are harvested too.
+    are recognised individually); otherwise the literal text is used,
+    plus XML element text when the body holds markup. String header
+    values are harvested too.
     """
     if "body" in route:
-        try:
-            harvest(json.loads(route["body"]))
-        except ValueError:
-            harvest(route["body"])
+        _harvest_body_text(route["body"], harvest)
     if "body_file" in route:
-        harvest(
-            json.loads(
-                (Path(fixture_dir) / route["body_file"]).read_text(encoding="utf-8")
-            )
+        _harvest_body_text(
+            (Path(fixture_dir) / route["body_file"]).read_text(encoding="utf-8"),
+            harvest,
         )
     for value in route.get("headers", {}).values():
         harvest(value)
+
+
+def _harvest_installed(installed: dict, harvest) -> None:
+    """Feed every ``installed`` row to ``harvest`` (upstream text)."""
+    for rows in installed.values():
+        harvest(rows)
+
+
+def case_body_strings(case: dict, fixture_dir: Path) -> list:
+    """Every body string of one case's routes, without header values."""
+    found = []
+    for route in case["routes"]:
+        if "body" in route:
+            found.extend(_body_string_list(route["body"]))
+        if "body_file" in route:
+            found.extend(
+                _body_string_list(
+                    (Path(fixture_dir) / route["body_file"]).read_text(
+                        encoding="utf-8"
+                    )
+                )
+            )
+    return found
+
+
+def installed_strings(installed: dict | None) -> list:
+    """Every string leaf in an ``installed`` block (upstream text)."""
+    if not installed:
+        return []
+    found = []
+    for rows in installed.values():
+        found.extend(_string_leaves(rows))
+    return found
+
+
+def stub_module_class(stub_id: str) -> type:
+    """A minimal module with one ``versions`` command, for ``installed``."""
+    from housesitter import sdk
+
+    def versions(self, ctx, params):
+        del ctx, params
+        return sdk.Result(data={})
+
+    return type(
+        f"Stub_{stub_id}",
+        (sdk.Module,),
+        {
+            "id": stub_id,
+            "title": f"{stub_id} versions stub",
+            "version": "0.1.0",
+            "config": {},
+            "http_allow": (),
+            "commands": (
+                sdk.Command(
+                    name="versions",
+                    handler="versions",
+                    description="Read installed versions (conformance stub).",
+                ),
+            ),
+            "versions": versions,
+        },
+    )
 
 
 def planted_strings(manifest: dict, fixture_dir: Path) -> set:
@@ -200,6 +401,8 @@ def planted_strings(manifest: dict, fixture_dir: Path) -> set:
     for case in manifest["cases"]:
         for route in case["routes"]:
             _harvest_bodies(route, fixture_dir, harvest)
+    if manifest.get("installed"):
+        _harvest_installed(manifest["installed"], harvest)
     return found
 
 
@@ -220,6 +423,8 @@ def upstream_string_leaves(manifest: dict, fixture_dir: Path) -> set:
     for case in manifest["cases"]:
         for route in case["routes"]:
             _harvest_bodies(route, fixture_dir, harvest)
+    if manifest.get("installed"):
+        _harvest_installed(manifest["installed"], harvest)
     return found
 
 
@@ -389,8 +594,37 @@ class CaseSession:
         self.env = {"HOME": str(self.home)}
         self.recording_cls, self.records = recording_subclass(module_cls)
         self.registry = Registry.from_classes([self.recording_cls])
+        installed = manifest.get("installed") or {}
+        if "installed" in manifest:
+            _validate_installed(manifest["installed"], self.module_id)
+        self.stub_classes = [stub_module_class(sid) for sid in sorted(installed)]
+        # Runs resolve commands and read installed versions through the
+        # run registry; checks keep using ``registry``, so stubs never
+        # count as modules under test.
+        self.run_registry = Registry.from_classes(
+            [self.recording_cls] + self.stub_classes
+        )
         self.config_path = self.home / ".config" / "housesitter" / "config.json"
         self.secrets_dir = self.home / ".config" / "housesitter" / "secrets"
+        self._write_installed_saves(installed)
+
+    def _write_installed_saves(self, installed: dict) -> None:
+        """Pre-write one good ``versions`` save per stub, before any run."""
+        if not installed:
+            return
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for stub_id in sorted(installed):
+            rows = json.loads(json.dumps(installed[stub_id]))
+            obj = {
+                "schema": f"housesitter.{stub_id}.versions/1",
+                "module": stub_id,
+                "collected_at": stamp,
+                "label": None,
+                "source": {},
+                "data": {"versions": rows},
+                "warnings": [],
+            }
+            FileStore(stub_id, env=self.env).save("versions", obj)
 
     def run(
         self, full_name: str, params: dict, route_dicts: list, case: dict | None = None
@@ -410,6 +644,9 @@ class CaseSession:
         config = _substitute_ports(
             dict(self.manifest["config"]), server.port
         )
+        modules = {self.module_id: {"enabled": True, **config}}
+        for stub in self.stub_classes:
+            modules[stub.id] = {"enabled": True}
         self.config_path.write_text(
             json.dumps(
                 {
@@ -417,9 +654,7 @@ class CaseSession:
                         "identifiers": self.identifiers,
                         "retention": self.retention,
                     },
-                    "modules": {
-                        self.module_id: {"enabled": True, **config}
-                    },
+                    "modules": modules,
                 }
             ),
             encoding="utf-8",
@@ -516,7 +751,7 @@ class CaseSession:
             outcome = runner.run_command(
                 full_name,
                 params,
-                registry=self.registry,
+                registry=self.run_registry,
                 env=self.env,
                 client_factory=factory,
                 log_stream=stream,
@@ -658,8 +893,15 @@ def modules_under_test() -> list:
     return sorted(entries, key=lambda item: item[0].id)
 
 
-def case_string_leaves(case: dict, fixture_dir: Path) -> set:
-    """Every JSON string leaf in one case's fixture bodies."""
+def case_string_leaves(
+    case: dict, fixture_dir: Path, installed: dict | None = None
+) -> set:
+    """Every JSON string leaf in one case's fixture bodies.
+
+    ``installed`` is the manifest's block of the same name: its rows
+    are upstream text for every case, so callers pass it for the
+    warnings check to see them.
+    """
     found = set()
 
     def harvest(value: Any) -> None:
@@ -674,6 +916,8 @@ def case_string_leaves(case: dict, fixture_dir: Path) -> set:
 
     for route in case["routes"]:
         _harvest_bodies(route, fixture_dir, harvest)
+    if installed:
+        _harvest_installed(installed, harvest)
     return found
 
 

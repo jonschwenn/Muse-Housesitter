@@ -76,6 +76,14 @@ and a clean scan leaves the output unchanged.
   loopback with an OS-assigned port. Options are `fixture_set` (`typical`,
   `empty` or `large`), `reject_login` (401), `bad_fingerprint` (pin a
   wrong fingerprint) and `admin_role` (make the account report as an admin).
+- A scenario with `"fake": {"module": "security_watch", "fixture_set":
+  NAME}` instead runs every step through the head tree's
+  [fake feeds](../scripts/fake_feeds.py), which answers the module's fixed
+  public hosts from `tests/fixtures/security_watch/evidence/NAME.json`
+  without touching the network. No certificate or server starts. The
+  builder writes the config and one `versions` save per listed module
+  into the scenario's fresh HOME first. A scenario touching
+  security_watch without this block fails the run.
 - Each side gets a fresh `HOME` and the SDK's minimal drop-in environment,
   plus `PYTHONPATH` and `PYTHONDONTWRITEBYTECODE`. Fake scenarios create a
   config and an invented `unifi_password` file. A test checks that the

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import difflib
 import http.client
 import importlib.util
@@ -2909,3 +2910,198 @@ def test_main_refuses_a_leak_in_long_and_hostile_output(tmp_path, capsys):
     assert "PLANTED-SECRET" not in err
     assert LONG_JSON_LEAK not in err
     assert LONG_RAW_LEAK not in err
+
+
+def _feeds_fixture(installed=None, modules=None, routes=None):
+    return {
+        "routes": routes
+        if routes is not None
+        else [
+            {
+                "host": "feeds-example.com",
+                "path": "/feed-example",
+                "status": 200,
+                "body": "{}",
+            }
+        ],
+        "installed": installed
+        if installed is not None
+        else {
+            "home_assistant": [
+                {"title": "Hub", "model": "H1", "version": "1.0", "count": 1}
+            ],
+            "unifi_wifi": [
+                {"title": "Radio", "version": "2.0", "count": 2}
+            ],
+        },
+        "modules": modules if modules is not None else {"stale_after_hours": 48},
+    }
+
+
+def _head_with_feeds(tmp_path, name="head", fixture_set="demo", fixture=None):
+    """A throwaway HEAD tree holding the feeds script and one set."""
+    head = tmp_path / name
+    (head / "scripts").mkdir(parents=True)
+    shutil.copy(ROOT / "scripts" / "fake_feeds.py", head / "scripts" / "fake_feeds.py")
+    evidence_dir = head / pr_evidence.FEEDS_EVIDENCE_DIR
+    evidence_dir.mkdir(parents=True)
+    (evidence_dir / f"{fixture_set}.json").write_text(
+        json.dumps(fixture if fixture is not None else _feeds_fixture())
+    )
+    return head
+
+
+def test_feeds_spec_needs_a_fixture_set():
+    with pytest.raises(ValueError, match="fixture_set"):
+        pr_evidence.validate_fake_spec({"module": "security_watch"}, "probe")
+
+
+@pytest.mark.parametrize("key", ["reject_login", "reject_token", "bad_fingerprint",
+                                 "admin_role"])
+def test_feeds_spec_rejects_controller_flags(key):
+    spec = {"module": "security_watch", "fixture_set": "demo", key: True}
+    with pytest.raises(ValueError, match="makes no sense"):
+        pr_evidence.validate_fake_spec(spec, "probe")
+
+
+def test_feeds_spec_allows_explicit_false_flags(tmp_path):
+    head = _head_with_feeds(tmp_path)
+    spec = pr_evidence.validate_fake_spec(
+        {"module": "security_watch", "fixture_set": "demo", "reject_login": False},
+        "probe",
+        head_tree=head,
+    )
+    assert spec["fixture_set"] == "demo"
+
+
+def test_feeds_spec_rejects_an_unknown_set(tmp_path):
+    head = _head_with_feeds(tmp_path)
+    with pytest.raises(ValueError, match="unknown fixture set"):
+        pr_evidence.validate_fake_spec(
+            {"module": "security_watch", "fixture_set": "missing"},
+            "probe",
+            head_tree=head,
+        )
+
+
+@pytest.mark.parametrize("name", ["../escape", "a/b", "", None, 42])
+def test_feeds_spec_rejects_bad_set_names(name):
+    with pytest.raises(ValueError, match="fixture_set"):
+        pr_evidence.validate_fake_spec(
+            {"module": "security_watch", "fixture_set": name}, "probe"
+        )
+
+
+def test_other_modules_keep_the_typical_empty_large_rule():
+    for module in ("unifi_wifi", "home_assistant"):
+        with pytest.raises(ValueError, match="fixture_set"):
+            pr_evidence.validate_fake_spec(
+                {"module": module, "fixture_set": "demo"}, "probe"
+            )
+        assert (
+            pr_evidence.validate_fake_spec(
+                {"module": module, "fixture_set": "empty"}, "probe"
+            )["fixture_set"]
+            == "empty"
+        )
+
+
+def test_feeds_fixture_validates_installed_and_modules(tmp_path):
+    head = tmp_path / "head"
+    evidence_dir = head / pr_evidence.FEEDS_EVIDENCE_DIR
+    evidence_dir.mkdir(parents=True)
+
+    def load(fixture):
+        (evidence_dir / "demo.json").write_text(json.dumps(fixture))
+        return pr_evidence.load_feeds_fixture(head, "demo")
+
+    assert load(_feeds_fixture())["modules"] == {"stale_after_hours": 48}
+    bad_installed = _feeds_fixture(
+        installed={"security_watch": [{"title": "T", "version": "1", "count": 1}]}
+    )
+    with pytest.raises(ValueError, match="must not list"):
+        load(bad_installed)
+    bad_row = _feeds_fixture(
+        installed={"alpha_mod": [{"title": "T", "count": 0}]}
+    )
+    with pytest.raises(ValueError, match="row"):
+        load(bad_row)
+    with pytest.raises(ValueError, match="'modules'"):
+        load(_feeds_fixture(modules=["stale_after_hours"]))
+    with pytest.raises(ValueError, match="unknown fixture set"):
+        pr_evidence.load_feeds_fixture(head, "missing")
+
+
+def test_bare_security_watch_scenarios_are_refused():
+    classic = {"id": "probe", "argv": ["invoke", "housesitter.security_watch.check"]}
+    with pytest.raises(ValueError, match="without a feeds fake"):
+        pr_evidence.run_scenario(ROOT, classic)
+    stepped = {
+        "id": "probe",
+        "steps": [{"argv": ["invoke", "housesitter.security_watch.check"]}],
+    }
+    with pytest.raises(ValueError, match="without a feeds fake"):
+        pr_evidence.run_scenario(ROOT, stepped)
+    other_fake = {
+        "id": "probe",
+        "argv": ["invoke", "housesitter.security_watch.check"],
+        "fake": {"module": "unifi_wifi"},
+    }
+    with pytest.raises(ValueError, match="without a feeds fake"):
+        pr_evidence.run_scenario(ROOT, other_fake)
+
+
+def test_write_feeds_home_writes_config_and_saves(tmp_path):
+    head = _head_with_feeds(tmp_path)
+    fixture = pr_evidence.load_feeds_fixture(head, "demo")
+    spec = pr_evidence.validate_fake_spec(
+        {"module": "security_watch", "fixture_set": "demo"}, "probe", head_tree=head
+    )
+    home = tmp_path / "home"
+    home.mkdir()
+    pr_evidence.write_feeds_home(str(home), pr_evidence.FeedsInfo(head, spec, fixture))
+    config = json.loads(
+        (home / ".config" / "housesitter" / "config.json").read_text()
+    )
+    assert set(config["modules"]) == {
+        "security_watch",
+        "home_assistant",
+        "unifi_wifi",
+    }
+    assert config["modules"]["security_watch"]["stale_after_hours"] == 48
+    assert config["modules"]["unifi_wifi"]["base_url"] == "https://192.0.2.1"
+    assert config["modules"]["home_assistant"]["token_secret"] == "ha_token"
+    for module_id in ("home_assistant", "unifi_wifi"):
+        saves = sorted(
+            (home / ".local" / "share" / "housesitter" / module_id).glob(
+                "versions_*.json"
+            )
+        )
+        assert len(saves) == 1
+        saved = json.loads(saves[0].read_text())
+        assert saved["data"]["versions"] == fixture["installed"][module_id]
+        datetime.datetime.strptime(saved["collected_at"], "%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_feeds_run_without_the_module_gives_a_cli_error(tmp_path):
+    head = _head_with_feeds(tmp_path)
+    spec = pr_evidence.validate_fake_spec(
+        {"module": "security_watch", "fixture_set": "demo"}, "probe", head_tree=head
+    )
+    feeds = pr_evidence.FeedsInfo(
+        head, spec, pr_evidence.load_feeds_fixture(head, "demo")
+    )
+    scenario = {
+        "id": "watch",
+        "fake": {"module": "security_watch", "fixture_set": "demo"},
+        "steps": [{"argv": ["invoke", "housesitter.security_watch.check"]}],
+    }
+    result = pr_evidence.run_scenario(ROOT, scenario, feeds, set(), side="head")
+    assert result["exit"] == 1
+    assert "security_watch" in result["stdout"]
+    assert "Traceback" not in result["stdout"]
+    failed = result["stdout"].split("--- stdout ---\n", 1)[1].split(
+        "\n--- stderr ---", 1
+    )[0]
+    envelope = json.loads(failed)
+    assert envelope["error"]["code"] in ("config_invalid", "not_found")

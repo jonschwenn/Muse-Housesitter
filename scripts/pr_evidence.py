@@ -29,6 +29,7 @@ import difflib
 import json
 import os
 import re
+import secrets
 import select
 import shutil
 import subprocess
@@ -37,6 +38,7 @@ import tempfile
 import time
 import unicodedata
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCENARIOS = Path("tests/evidence/scenarios.json")
@@ -73,6 +75,17 @@ class ReportTooLarge(Exception):
 #                                                 # (default "full" renders
 #                                                 # every record)
 #
+# A scenario with ``"fake": {"module": "security_watch",
+# "fixture_set": NAME}`` instead runs every step through the HEAD tree's
+# scripts/fake_feeds.py, which answers the module's fixed public hosts
+# from HEAD's ``tests/fixtures/security_watch/evidence/NAME.json``
+# without touching the network. No certificate or server is started.
+# The builder writes the config (security_watch plus the fixture's
+# ``installed`` modules, enabled) and one ``versions`` save per listed
+# module into the scenario's HOME once, before the first step. Base and
+# head share the HEAD script and fixtures. Any scenario touching
+# security_watch without this block is refused.
+#
 # Without "steps", one step runs scenario["argv"]. Every step's argv may
 # carry $saved_id(N), $more_command(N), or $more_params(N), replaying step
 # N's envelope (the follow-up page replays step 0's "more" call exactly).
@@ -88,9 +101,14 @@ LEAK_MARKER = "PLANTED-SECRET"
 EVIDENCE_PASSWORD = LEAK_MARKER + "-evidence-unifi-wifi-01"
 EVIDENCE_HA_TOKEN = LEAK_MARKER + "-evidence-home-assistant-01"
 FAKE_SCRIPT = Path("scripts/fake_unifi.py")
+FEEDS_SCRIPT = Path("scripts/fake_feeds.py")
+FEEDS_EVIDENCE_DIR = Path("tests/fixtures/security_watch/evidence")
 FAKE_BOOT_TIMEOUT_S = 30
 FIXTURE_SETS = ("typical", "empty", "large")
-FAKE_MODULES = ("unifi_wifi", "home_assistant")
+FAKE_MODULES = ("unifi_wifi", "home_assistant", "security_watch")
+_FEEDS_FLAGS = ("reject_login", "reject_token", "bad_fingerprint", "admin_role")
+_FEEDS_ROW_KEYS = frozenset({"title", "model", "version", "count"})
+_FEEDS_MODULE_ID_RE = re.compile(r"[a-z][a-z0-9_]*")
 
 
 class FakeError(Exception):
@@ -500,10 +518,41 @@ def has_package(tree: Path) -> bool:
     return (tree / "src" / "housesitter" / "__init__.py").exists()
 
 
+def _touches_security_watch(scenario: dict) -> bool:
+    """True when a scenario's argv or steps mention security_watch."""
+    arglists = [scenario.get("argv", [])]
+    for step in scenario.get("steps", []) or []:
+        if isinstance(step, dict):
+            arglists.append(step.get("argv", []))
+    for argv in arglists:
+        if isinstance(argv, list) and any(
+            isinstance(arg, str) and "security_watch" in arg for arg in argv
+        ):
+            return True
+    return False
+
+
+def _refuse_bare_security_watch(scenario: dict) -> None:
+    """Refuse a scenario touching security_watch without a feeds fake.
+
+    Feeds scenarios must set ``'fake': {'module': 'security_watch',
+    'fixture_set': NAME}`` so the run answers from fixtures and never
+    contacts the real internet.
+    """
+    fake = scenario.get("fake")
+    if _touches_security_watch(scenario) and not (
+        isinstance(fake, dict) and fake.get("module") == "security_watch"
+    ):
+        raise ValueError(
+            f"scenario {scenario.get('id', '?')!r} touches security_watch "
+            "without a feeds fake"
+        )
+
+
 def run_scenario(
     tree: Path,
     scenario: dict,
-    fake: FakeInfo | None = None,
+    fake: FakeInfo | FeedsInfo | None = None,
     volatile: set | frozenset = frozenset(),
     side: str | None = None,
 ) -> dict:
@@ -511,9 +560,28 @@ def run_scenario(
     behave exactly as before. A scenario with one needs the shared fake
     (collect_runs passes it so base and head share one); when fake is None
     the run starts its own from this tree's script (tests and local use —
-    never the base tree's script in collect_runs)."""
+    never the base tree's script in collect_runs). Feeds scenarios take a
+    FeedsInfo instead of a FakeInfo and need no server."""
+    _refuse_bare_security_watch(scenario)
     if scenario.get("fake") is None:
         return _run_classic(tree, scenario)
+    # A shared fake/feeds was already validated and loaded against the
+    # HEAD tree; only self-contained runs check their own tree for sets.
+    spec = validate_fake_spec(
+        scenario.get("fake"), scenario["id"], head_tree=None if fake is not None else tree
+    )
+    if spec["module"] == "security_watch":
+        if fake is None:
+            fixture = load_feeds_fixture(tree, spec["fixture_set"])
+            feeds = FeedsInfo(tree, spec, fixture)
+        elif isinstance(fake, FeedsInfo):
+            feeds = fake
+        else:
+            raise ValueError(
+                f"scenario {scenario['id']!r}: a feeds scenario needs its "
+                "feeds fixture, not a fake controller"
+            )
+        return _run_feeds_scenario(tree, scenario, feeds, volatile, side)
     if fake is None:
         try:
             with _self_contained_fake(tree, scenario) as own:
@@ -589,8 +657,14 @@ def _skip_or_fail(side: str | None, reason: str) -> dict:
     return _skip_result(side, reason)
 
 
-def validate_fake_spec(spec: object, scenario_id: str) -> dict:
-    """Check a scenario's "fake" block; authoring bugs fail loudly."""
+def validate_fake_spec(
+    spec: object, scenario_id: str, head_tree: Path | None = None
+) -> dict:
+    """Check a scenario's "fake" block; authoring bugs fail loudly.
+
+    ``head_tree`` is only used for feeds scenarios: their fixture set
+    must name an existing file under that tree.
+    """
     if not isinstance(spec, dict):
         raise ValueError(f"scenario {scenario_id!r}: 'fake' must be an object")
     unknown = set(spec) - {
@@ -607,15 +681,17 @@ def validate_fake_spec(spec: object, scenario_id: str) -> dict:
             f"scenario {scenario_id!r}: 'module' must be one of "
             f"{list(FAKE_MODULES)}, got {module!r}"
         )
+    for key in ("reject_login", "reject_token", "bad_fingerprint", "admin_role"):
+        if key in spec and type(spec[key]) is not bool:
+            raise ValueError(f"scenario {scenario_id!r}: {key!r} must be a bool")
+    if module == "security_watch":
+        return _validate_feeds_spec(spec, scenario_id, head_tree)
     fixture_set = spec.get("fixture_set", "typical")
     if fixture_set not in FIXTURE_SETS:
         raise ValueError(
             f"scenario {scenario_id!r}: 'fixture_set' must be one of "
             f"{list(FIXTURE_SETS)}, got {fixture_set!r}"
         )
-    for key in ("reject_login", "reject_token", "bad_fingerprint", "admin_role"):
-        if key in spec and type(spec[key]) is not bool:
-            raise ValueError(f"scenario {scenario_id!r}: {key!r} must be a bool")
     # A reject flag for the other module would silently do nothing: the fake
     # only reads its own module's flags, so setting the wrong one is loud.
     # admin_role works for both: the UniFi self record, or the HA probe.
@@ -637,6 +713,214 @@ def validate_fake_spec(spec: object, scenario_id: str) -> dict:
         "bad_fingerprint": bool(spec.get("bad_fingerprint", False)),
         "admin_role": bool(spec.get("admin_role", False)),
     }
+
+
+def _validate_feeds_spec(spec: dict, scenario_id: str, head_tree) -> dict:
+    """Check a feeds "fake" block: a real set, no controller flags."""
+    if "fixture_set" not in spec:
+        raise ValueError(
+            f"scenario {scenario_id!r}: 'fixture_set' is required for "
+            "'security_watch'"
+        )
+    fixture_set = spec["fixture_set"]
+    if not isinstance(fixture_set, str) or ID_RE.fullmatch(fixture_set) is None:
+        raise ValueError(
+            f"scenario {scenario_id!r}: 'fixture_set' must match "
+            f"[A-Za-z0-9_.-]{{1,64}}, got {_preview(fixture_set)}"
+        )
+    for key in _FEEDS_FLAGS:
+        if spec.get(key, False):
+            raise ValueError(
+                f"scenario {scenario_id!r}: {key!r} makes no sense for "
+                "'security_watch'"
+            )
+    if head_tree is not None and not (
+        Path(head_tree) / FEEDS_EVIDENCE_DIR / (fixture_set + ".json")
+    ).is_file():
+        raise ValueError(
+            f"scenario {scenario_id!r}: unknown fixture set: {fixture_set!r}"
+        )
+    return {
+        "module": "security_watch",
+        "fixture_set": fixture_set,
+        "reject_login": False,
+        "reject_token": False,
+        "bad_fingerprint": False,
+        "admin_role": False,
+    }
+
+
+def load_feeds_fixture(head_tree: Path, fixture_set: str) -> dict:
+    """Load a feeds fixture set's ``installed`` and ``modules`` blocks.
+
+    The routes are the feeds script's business; this validates what the
+    builder writes (the config and the ``versions`` saves).
+    """
+    path = Path(head_tree) / FEEDS_EVIDENCE_DIR / (fixture_set + ".json")
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ValueError(f"unknown fixture set: {fixture_set!r}") from None
+    except (UnicodeDecodeError, ValueError):
+        raise ValueError(f"fixture set {fixture_set!r} is not valid JSON") from None
+    if not isinstance(doc, dict):
+        raise ValueError(f"fixture set {fixture_set!r} must hold an object")
+    _validate_feeds_installed(doc.get("installed"), fixture_set)
+    modules = doc.get("modules")
+    if not isinstance(modules, dict) or not all(
+        isinstance(key, str) for key in modules
+    ):
+        raise ValueError(f"fixture set {fixture_set!r} 'modules' must be an object")
+    return doc
+
+
+def _validate_feeds_installed(installed: object, fixture_set: str) -> None:
+    """The fixture's ``installed`` block, same shape as the harness key.
+
+    Mirrors ``tests/conformance/harness.py``: known row keys, right
+    types, valid ids, never the module under test.
+    """
+    if not isinstance(installed, dict):
+        raise ValueError(
+            f"fixture set {fixture_set!r} 'installed' must be an object"
+        )
+    for stub_id, rows in installed.items():
+        if (
+            not isinstance(stub_id, str)
+            or _FEEDS_MODULE_ID_RE.fullmatch(stub_id) is None
+        ):
+            raise ValueError(
+                f"fixture set {fixture_set!r} holds an invalid module id: "
+                f"{stub_id!r}"
+            )
+        if stub_id in ("housesitter", "security_watch"):
+            raise ValueError(
+                f"fixture set {fixture_set!r} must not list {stub_id!r}"
+            )
+        if not isinstance(rows, list):
+            raise ValueError(
+                f"fixture set {fixture_set!r} {stub_id!r} must hold a list of rows"
+            )
+        if len(rows) > 500:
+            raise ValueError(
+                f"fixture set {fixture_set!r} {stub_id!r} holds more than 500 rows"
+            )
+        for row in rows:
+            _validate_feeds_row(row, stub_id, fixture_set)
+
+
+def _validate_feeds_row(row: object, stub_id: str, fixture_set: str) -> None:
+    if not isinstance(row, dict):
+        raise ValueError(
+            f"fixture set {fixture_set!r} {stub_id!r} row must hold an object"
+        )
+    unknown = set(row) - _FEEDS_ROW_KEYS
+    if unknown:
+        raise ValueError(
+            f"fixture set {fixture_set!r} {stub_id!r} row holds unknown keys: "
+            f"{sorted(unknown)}"
+        )
+    for key in ("title", "version", "count"):
+        if key not in row:
+            raise ValueError(
+                f"fixture set {fixture_set!r} {stub_id!r} row is missing {key!r}"
+            )
+    if not isinstance(row["title"], str):
+        raise ValueError(
+            f"fixture set {fixture_set!r} {stub_id!r} row title must be a string"
+        )
+    model = row.get("model")
+    if model is not None and not isinstance(model, str):
+        raise ValueError(
+            f"fixture set {fixture_set!r} {stub_id!r} row model must be "
+            "a string or null"
+        )
+    version = row["version"]
+    if version is not None and not isinstance(version, str):
+        raise ValueError(
+            f"fixture set {fixture_set!r} {stub_id!r} row version must be "
+            "a string or null"
+        )
+    count = row["count"]
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValueError(
+            f"fixture set {fixture_set!r} {stub_id!r} row count must be "
+            "an integer >= 1"
+        )
+
+
+class FeedsInfo:
+    """A feeds fixture: the HEAD tree, the validated spec, the loaded doc."""
+
+    def __init__(self, head_tree: Path, spec: dict, fixture: dict):
+        self.head_tree = Path(head_tree)
+        self.spec = spec
+        self.fixture = fixture
+
+
+# Harmless invented settings so the other modules' config sections load:
+# documentation IPs nothing can route to, secret names only (never read,
+# since evidence never invokes those modules), and the feeds wrapper
+# blocks the network anyway.
+_FEEDS_DUMMY_UNIFI = {
+    "base_url": "https://192.0.2.1",
+    "auth": {
+        "username": "housesitter-example",
+        "password_secret": "unifi_password",
+    },
+}
+_FEEDS_DUMMY_HA = {
+    "base_url": "https://192.0.2.2",
+    "token_secret": "ha_token",
+}
+
+
+def write_feeds_home(home: str, feeds: FeedsInfo) -> None:
+    """Write config.json plus one ``versions`` save per installed module."""
+    cfg_dir = Path(home) / ".config" / "housesitter"
+    secrets_dir = cfg_dir / "secrets"
+    secrets_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+    os.chmod(secrets_dir, 0o700)
+    modules = {
+        "security_watch": {"enabled": True, **feeds.fixture.get("modules", {})}
+    }
+    modules["security_watch"]["enabled"] = True
+    for stub_id in feeds.fixture.get("installed", {}):
+        if stub_id == "unifi_wifi":
+            modules[stub_id] = {"enabled": True, **_FEEDS_DUMMY_UNIFI}
+        elif stub_id == "home_assistant":
+            modules[stub_id] = {"enabled": True, **_FEEDS_DUMMY_HA}
+        else:
+            modules[stub_id] = {"enabled": True}
+    (cfg_dir / "config.json").write_text(
+        json.dumps(
+            {
+                "housesitter": {"identifiers": "full", "retention": 500},
+                "modules": modules,
+            },
+            indent=2,
+            sort_keys=True,
+        )
+    )
+    now = datetime.now(timezone.utc)
+    collected = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    for stub_id, rows in feeds.fixture.get("installed", {}).items():
+        module_dir = Path(home) / ".local" / "share" / "housesitter" / stub_id
+        module_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+        os.chmod(module_dir, 0o700)
+        obj = {
+            "schema": f"housesitter.{stub_id}.versions/1",
+            "module": stub_id,
+            "collected_at": collected,
+            "label": None,
+            "source": {},
+            "data": {"versions": rows},
+            "warnings": [],
+        }
+        path = module_dir / f"versions_{stamp}_{secrets.token_hex(2)}.json"
+        path.write_text(json.dumps(obj))
+        os.chmod(path, 0o600)
 
 
 RENDER_MODES = ("full", "data-counts")
@@ -973,10 +1257,11 @@ def _resolve_step_argv(argv: list, envelopes: list, step_index: int) -> list:
     return resolved
 
 
-def _run_one_step(tree: Path, argv: list, home: str, env: dict) -> dict:
+def _spawn(command: list, home: str, env: dict):
+    """Run one step command; return (proc, None) or (None, expired)."""
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "housesitter", *argv],
+            command,
             cwd=home,
             env=env,
             input=b"",
@@ -984,11 +1269,18 @@ def _run_one_step(tree: Path, argv: list, home: str, env: dict) -> dict:
             timeout=RUN_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired as exc:
+        return None, exc
+    return proc, None
+
+
+def _step_result(argv: list, proc, expired) -> dict:
+    """One step's stored result; transport failures never raise."""
+    if expired is not None:
         return {
             "argv": argv,
             "exit": "timeout",
-            "stdout": decode(exc.stdout),
-            "stderr": decode(exc.stderr),
+            "stdout": decode(expired.stdout),
+            "stderr": decode(expired.stderr),
         }
     return {
         "argv": argv,
@@ -996,6 +1288,35 @@ def _run_one_step(tree: Path, argv: list, home: str, env: dict) -> dict:
         "stdout": decode(proc.stdout),
         "stderr": decode(proc.stderr),
     }
+
+
+def _run_one_step(tree: Path, argv: list, home: str, env: dict) -> dict:
+    proc, expired = _spawn(
+        [sys.executable, "-m", "housesitter", *argv], home, env
+    )
+    return _step_result(argv, proc, expired)
+
+
+def _run_one_feeds_step(
+    script: str, fixture_dir: str, fixture_set: str, argv: list, home: str, env: dict
+) -> dict:
+    """Run one step through the feeds script; the stored ``argv`` stays
+    the housesitter argv so the report reads like any other scenario."""
+    proc, expired = _spawn(
+        [
+            sys.executable,
+            script,
+            "--fixture-dir",
+            fixture_dir,
+            "--set",
+            fixture_set,
+            "--",
+            *argv,
+        ],
+        home,
+        env,
+    )
+    return _step_result(argv, proc, expired)
 
 
 def _collect_redactions(step_results: list) -> set:
@@ -1079,6 +1400,49 @@ def _run_fake_scenario(
     tree: Path, scenario: dict, fake: FakeInfo, volatile: set | frozenset, side: str | None
 ) -> dict:
     spec = validate_fake_spec(scenario.get("fake"), scenario["id"])
+    return _run_stepped_scenario(
+        tree,
+        scenario,
+        volatile,
+        side,
+        write_home=lambda home: write_fake_home(home, fake, spec),
+        run_one=lambda argv, home, env: _run_one_step(tree, argv, home, env),
+    )
+
+
+def _run_feeds_scenario(
+    tree: Path, scenario: dict, feeds: FeedsInfo, volatile: set | frozenset, side: str | None
+) -> dict:
+    """Run a feeds scenario: config and saves once, every step via the
+    HEAD tree's feeds script with this tree's code on PYTHONPATH."""
+    script = str(feeds.head_tree / FEEDS_SCRIPT)
+    fixture_dir = str(feeds.head_tree / FEEDS_EVIDENCE_DIR)
+    fixture_set = feeds.spec["fixture_set"]
+    return _run_stepped_scenario(
+        tree,
+        scenario,
+        volatile,
+        side,
+        write_home=lambda home: write_feeds_home(home, feeds),
+        run_one=lambda argv, home, env: _run_one_feeds_step(
+            script, fixture_dir, fixture_set, argv, home, env
+        ),
+    )
+
+
+def _run_stepped_scenario(
+    tree: Path,
+    scenario: dict,
+    volatile: set | frozenset,
+    side: str | None,
+    write_home,
+    run_one,
+) -> dict:
+    """Run a fake or feeds scenario's steps sharing one prepared HOME.
+
+    ``write_home`` prepares config, secrets, and saves once, before the
+    first step; ``run_one`` runs one resolved step argv.
+    """
     steps = scenario_steps(scenario)
     data_counts = validate_render_mode(scenario.get("render"), scenario["id"]) == "data-counts"
     with tempfile.TemporaryDirectory(prefix="hs-evidence-") as home:
@@ -1092,7 +1456,7 @@ def _run_fake_scenario(
             "PYTHONDONTWRITEBYTECODE": "1",
         }
         try:
-            write_fake_home(home, fake, spec)
+            write_home(home)
         except OSError as exc:
             return _skip_or_fail(side, f"could not write the evidence home: {exc}")
         step_results = []
@@ -1111,7 +1475,7 @@ def _run_fake_scenario(
                 )
                 envelopes.append(None)
                 continue
-            result = _run_one_step(tree, argv, home, env)
+            result = run_one(argv, home, env)
             step_results.append(result)
             envelopes.append(_envelope_of(result))
     volatile_set = set(volatile)
@@ -1259,7 +1623,21 @@ def collect_runs(base_tree: Path, head_tree: Path) -> tuple:
                 after = run_scenario(head_tree, scenario)
                 runs.append((scenario, before, after))
                 continue
-            spec = validate_fake_spec(scenario.get("fake"), scenario["id"])
+            spec = validate_fake_spec(
+                scenario.get("fake"), scenario["id"], head_tree=head_tree
+            )
+            if spec["module"] == "security_watch":
+                feeds = FeedsInfo(
+                    head_tree, spec, load_feeds_fixture(head_tree, spec["fixture_set"])
+                )
+                before = (
+                    run_scenario(base_tree, scenario, feeds, volatile, side="base")
+                    if base_ok
+                    else None
+                )
+                after = run_scenario(head_tree, scenario, feeds, volatile, side="head")
+                runs.append((scenario, before, after))
+                continue
             try:
                 if cert_paths is None:
                     cert_paths = make_cert(certdir)
