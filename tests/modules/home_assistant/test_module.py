@@ -335,8 +335,8 @@ def _expected_snapshot_fields():
 def test_command_declarations_and_fields():
     by_name = {command.name: command for command in HomeAssistant.commands}
     assert [command.name for command in HomeAssistant.commands] == [
-        "snapshot", "history", "get"]
-    assert set(by_name) == {"snapshot", "history", "get"}
+        "snapshot", "history", "versions", "get"]
+    assert set(by_name) == {"snapshot", "history", "versions", "get"}
     snap = by_name["snapshot"]
     assert snap.handler == "snapshot"
     assert snap.timeout_ms == 60_000
@@ -382,7 +382,8 @@ def test_command_declarations_and_fields():
     assert set(get.required) == {"id"}
     assert get.required["id"].type == "string"
     assert set(get.optional) == {"section", "offset"}
-    assert tuple(get.optional["section"].enum) == ("entities", "samples")
+    assert tuple(get.optional["section"].enum) == (
+        "entities", "samples", "versions")
     assert get.optional["offset"].type == "integer"
     assert get.optional["offset"].default == 0
     assert get.optional["offset"].minimum == 0
@@ -396,6 +397,15 @@ def test_command_declarations_and_fields():
         f("data.samples[].state", "string", untrusted=True, max_len=128),
         f("data.start_time", "string", nullable=False),
         f("data.end_time", "string", nullable=False),
+        f("data.summary.update_entities_not_listed", "integer",
+          nullable=False),
+        f("data.versions", "array", nullable=False),
+        f("data.versions[].title", "string", nullable=False,
+          untrusted=True, max_len=64),
+        f("data.versions[].version", "string", untrusted=True, max_len=64),
+        f("data.versions[].count", "integer", nullable=False),
+        f("data.apple_signs", "array", nullable=False),
+        f("data.apple_signs[]", "string", nullable=False),
     )
     assert tuple(get.fields) == expected_get
     assert "read-only" in get.description.lower()

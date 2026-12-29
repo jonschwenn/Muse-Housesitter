@@ -20,7 +20,7 @@ comparisons, scores, or advice.
 The collector records attempts for issue #40. `sdk.Command` has `collects: bool = False`. A module command sets it to `True` if it
 contacts upstream or saves a result. Built-in collecting commands are
 `unifi_wifi.snapshot`, `unifi_wifi.versions`, `home_assistant.snapshot`,
-and `home_assistant.history`.
+`home_assistant.history` and `home_assistant.versions`.
 Conformance fails a command that makes HTTP calls or saves without
 declaring it, including saves made directly through `Context` and saves
 requested in a `Result`.

@@ -232,7 +232,7 @@ def error_message(outcome):
 
 def test_history_declaration_is_exact():
     assert [c.name for c in HomeAssistant.commands] == [
-        "snapshot", "history", "get"]
+        "snapshot", "history", "versions", "get"]
     by_name = {c.name: c for c in HomeAssistant.commands}
     hist = by_name["history"]
     assert hist.handler == "history"

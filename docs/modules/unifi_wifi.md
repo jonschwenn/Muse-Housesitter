@@ -825,7 +825,7 @@ Housesitter collects installed versions.
 Network application, UniFi OS and device firmware are installed?" It also
 reports signs of Apple devices. The command only reports installed
 versions. The plan to replace the separate morning version script also
-needs the planned `home_assistant.versions` command.
+needs the `home_assistant.versions` command.
 
 ### 8.2 Behaviour
 
@@ -843,7 +843,7 @@ model and version fields are null.
 | Row | `version` | `model` | When |
 |-----|-----------|---------|------|
 | `UniFi Network` | `stat/sysinfo` `version` | null | Always one row |
-| `UniFi OS` | `stat/sysinfo` `console_display_version` | `stat/sysinfo` `ubnt_device_type` (unverified, V-2) | One row for flavour `unifi_os`, none for `classic` |
+| `UniFi OS` | `stat/sysinfo` `console_display_version` | `stat/sysinfo` `ubnt_device_type` | One row for flavour `unifi_os`, none for `classic` |
 | `UniFi device` | `stat/device` `version` | `stat/device` `model` | One row per model and version |
 
 - `UniFi device` covers every type in `stat/device`, including access
@@ -944,7 +944,7 @@ the last `versions` save
 - **V-1 (decided 2026-12-28).** Jon chose to report firmware for all
   UniFi devices. The same request returns switches and gateways, which
   also receive security fixes.
-- **V-2 (open).** Jon confirmed `console_display_version` on 2026-12-28.
-  No live check of the command has been done. Using `ubnt_device_type`
-  as the console model remains unverified, and the row's `model` may
-  be null. With Jon's OK, check both fields live as the View Only account.
+- **V-2 (closed 2026-12-29).** Jon ran the command on a live UniFi OS
+  console. `console_display_version` agreed with the console's own firmware
+  row, and `ubnt_device_type` gave the same model as that row. Classic
+  controllers have not been checked live.

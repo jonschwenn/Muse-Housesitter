@@ -33,7 +33,7 @@ Each module can make only its listed requests. See the [Home Assistant setup](IN
 | 1. Ask | A command name and any inputs, such as a note or history window. | Housesitter finds the command and checks that its module is enabled. |
 | 2. Check | The collection attempt and the command inputs. | Housesitter records the start before checking the inputs. Invalid requests fail before a read. |
 | 3. Connect | The system address and the password or token from a private file on the Pi. | The connection permits only the listed requests for that system. |
-| 4. Read | UniFi radio and client readings or installed versions, or Home Assistant current or recorded states. | The module checks that the response has the expected shape. |
+| 4. Read | UniFi radio and client readings, Home Assistant current or recorded states, or installed versions from either system. | The module checks that the response has the expected shape. |
 | 5. Select | The readings and context listed below. | The module extracts the fields it needs from the response. |
 | 6. Clean and size | The reply to Muse. | The runner cleans and caps outside text, applies identifier settings and checks that the reply fits. Large replies can be shortened or split into pages. |
 | 7. Save | The full cleaned result, including identifiers. | The runner saves after the answer passes its checks. Later pages can read the saved copy locally. |
@@ -210,11 +210,27 @@ same `source` fields as a snapshot.
 | `data.summary` | Count for the whole history result. | — |
 | `data.summary.samples_total` | Recorded states kept in the result. | samples |
 
+#### Installed versions
+
+`housesitter.home_assistant.versions` reports these fields and leaves
+`source` empty.
+
+| Field | Plain meaning | Unit |
+| --- | --- | --- |
+| `data.versions` | Installed software grouped by title and version. | — |
+| `data.versions[].title` | Software name, such as Home Assistant Core or an app name. **Outside text** | — |
+| `data.versions[].version` | Installed version as HA reports it. Core can have a null version when HA gives no usable value. **Outside text** | — |
+| `data.versions[].count` | Update entities with this title and version, or 1 for Core. | items |
+| `data.apple_signs` | Kinds of clue to Apple devices. | — |
+| `data.apple_signs[]` | An Apple integration or a clue in an entity's ID or display name. | — |
+| `data.summary` | Count for the whole versions result. | — |
+| `data.summary.update_entities_not_listed` | Update entities with no usable title or installed version. | entities |
+
 ## What it cannot see
 
 UniFi snapshots give point-in-time readings of its access points and WiFi devices. They cannot see wired clients, actual transfer speeds, how the device hears the access point, or neighbouring network names or counts. The versions command checks wired clients for Apple signs too. It gives no Apple version or update availability.
 
-Home Assistant history covers states it recorded and still retains. It cannot show how often a sensor repeated a reading. Housesitter cannot see Home Assistant's device or room records.
+Home Assistant history covers states it recorded and still retains. It cannot show how often a sensor repeated a reading. Housesitter cannot see Home Assistant's device or room records. Home Assistant versions reports installed versions and Apple signs. It gives no Apple version or update availability.
 
 ## What it saves on the Pi
 

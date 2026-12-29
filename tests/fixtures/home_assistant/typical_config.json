@@ -11,5 +11,10 @@
   },
   "currency": "EUR",
   "country": "XX",
-  "name": "Example Home"
+  "name": "Example Home",
+  "components": [
+    "apple_tv",
+    "sensor",
+    "update"
+  ]
 }
