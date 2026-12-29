@@ -624,6 +624,8 @@ of the specific faults tested, not every way to break a rule.
 
 ## 5. SKILL.md for a module
 
+Core has its own setup guide in `core/SKILL.md`, returned as `data.setup_skill` by `housesitter.describe`.
+
 This is the runtime guide for Muse, returned as `skill` for each module by
 `housesitter.describe`. It uses the SDK community-skill shape:
 

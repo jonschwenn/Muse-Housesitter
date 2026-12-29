@@ -95,6 +95,7 @@ DESCRIBE_FIELDS = (
     sdk.Field("data.modules[].commands[].optional[].type", "string"),
     sdk.Field("data.modules[].commands[].optional[].description", "string"),
     sdk.Field("data.modules[].commands[].timeout_ms", "integer"),
+    sdk.Field("data.setup_skill", "string", nullable=True),
     sdk.Field("data.core_commands[].name", "string"),
     sdk.Field("data.core_commands[].description", "string"),
     sdk.Field("data.core_commands[].required[].name", "string"),
@@ -156,8 +157,9 @@ CORE_COMMANDS: Mapping[str, sdk.Command] = {
         handler="describe",
         description=(
             "List installed Housesitter modules, their commands and "
-            "parameters, and each module's SKILL.md guide. Read-only; "
-            "safe to call any time."
+            "parameters, and each module's SKILL.md guide. Also returns "
+            "the setup guide for connecting UniFi and Home Assistant. "
+            "Read-only; safe to call any time."
         ),
         fields=DESCRIBE_FIELDS,
         timeout_ms=10_000,
@@ -370,12 +372,21 @@ class CoreCommands:
                     "skill": skill,
                 }
             )
+        setup_skill, setup_warning = _read_skill_text(
+            CoreModule, CoreModule.id
+        )
+        if setup_warning is not None:
+            warnings.append(setup_warning)
         core_commands = [
             _command_shape(f"housesitter.{short}", CORE_COMMANDS[short])
             for short in sorted(CORE_COMMANDS)
         ]
         return sdk.Result(
-            data={"modules": modules, "core_commands": core_commands},
+            data={
+                "modules": modules,
+                "core_commands": core_commands,
+                "setup_skill": setup_skill,
+            },
             warnings=warnings,
         )
 

@@ -621,8 +621,9 @@ def _allow_use(entry: Any) -> str:
     """One allow-list entry's marked use: sign-in, sign-out, or a read.
 
     Sign-in is a POST to a login path; sign-out is a POST to a logout
-    path or the classic GET logout; a ``self`` read serves only
-    ``doctor --check``. Anything else is a plain read.
+    path or the classic GET logout; a ``self`` read and the Home
+    Assistant backup access-check probe serve only ``doctor --check``.
+    Anything else is a plain read.
     """
     try:
         method = entry.method
@@ -636,6 +637,14 @@ def _allow_use(entry: Any) -> str:
     if method == "GET" and pattern == "/logout":
         return "sign-out"
     if pattern.endswith("/self"):
+        return "read (doctor --check only)"
+    # The Home Assistant module's access-check probe: match this exact
+    # regex-escaped pattern only (note the escaped hyphens), not backup
+    # paths in general. Core must not import the module for it.
+    if (
+        method == "GET"
+        and pattern == r"/api/backup/download/housesitter\-access\-check"
+    ):
         return "read (doctor --check only)"
     if pattern == "/":
         return "read (requests to / are refused by the path checks)"

@@ -841,7 +841,10 @@ def test_fake_scenarios_are_deterministic(tmp_path, scenario):
         # Snapshots carry collected_at and saved ids, so the redaction
         # must have fired: without it this equality would prove nothing.
         assert first_text.count(pr_evidence.VOLATILE) >= 2, scenario["id"]
-    elif scenario["id"] == "home-assistant-doctor-check":
+    elif scenario["id"] in (
+        "home-assistant-doctor-check",
+        "home-assistant-doctor-check-admin",
+    ):
         blank = f'"{pr_evidence.VOLATILE}"'
         assert f'"fingerprint_sha256": {blank}' in first_text
         assert f'"port": {blank}' in first_text
@@ -849,12 +852,22 @@ def test_fake_scenarios_are_deterministic(tmp_path, scenario):
         assert '"pin_matches": false' not in first_text
         assert '"pin_matches": null' not in first_text
         assert "Home Assistant answered and accepted the token" in first_text
-        assert (
-            "account access: not verified. Treat this token as able to "
-            "control devices: Home Assistant users made in Settings can, "
-            "even with Administrator off. Housesitter only sends reads."
-            in first_text
-        )
+        if scenario["id"] == "home-assistant-doctor-check":
+            # The fake answers the access probe with 401 by default.
+            assert (
+                "account access: not an administrator (verified from the "
+                "API). This token can still control devices: Home Assistant "
+                "has no read-only token. Housesitter only sends reads."
+                in first_text
+            )
+            assert "not verified" not in first_text
+            assert '"problem": "check_problem"' not in first_text
+        else:
+            assert (
+                "problem: this token belongs to an administrator"
+                in first_text
+            )
+            assert '"problem": "check_problem"' in first_text
     elif scenario["id"] in (
         "unifi-wifi-doctor-check",
         "unifi-wifi-doctor-check-admin",
@@ -950,6 +963,10 @@ HA_SCENARIO_EXPECT = {
         ('"title": ', 1),
         ('"update_entities_not_listed": 0\n', 1),
         ('"ok": true', 1),
+    ),
+    "home-assistant-doctor-check-admin": (
+        ("problem: this token belongs to an administrator", 1),
+        ('"problem": "check_problem"', 1),
     ),
 }
 
@@ -1601,17 +1618,24 @@ def test_fake_spec_reject_token_is_a_validated_bool():
         )
 
 
-@pytest.mark.parametrize("key", ["reject_login", "admin_role"])
-def test_fake_spec_rejects_unifi_flags_for_home_assistant(key):
+def test_fake_spec_rejects_reject_login_for_home_assistant():
     with pytest.raises(ValueError, match="only for 'unifi_wifi'"):
         pr_evidence.validate_fake_spec(
-            {"module": "home_assistant", key: True}, "probe"
+            {"module": "home_assistant", "reject_login": True}, "probe"
         )
     # Explicit false is harmless and stays allowed.
     spec = pr_evidence.validate_fake_spec(
-        {"module": "home_assistant", key: False}, "probe"
+        {"module": "home_assistant", "reject_login": False}, "probe"
     )
-    assert spec[key] is False
+    assert spec["reject_login"] is False
+
+
+def test_fake_spec_allows_admin_role_for_home_assistant():
+    spec = pr_evidence.validate_fake_spec(
+        {"module": "home_assistant", "admin_role": True}, "probe"
+    )
+    assert spec["admin_role"] is True
+    assert spec["module"] == "home_assistant"
 
 
 def test_fake_spec_rejects_reject_token_for_unifi_wifi():

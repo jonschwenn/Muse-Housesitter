@@ -176,13 +176,152 @@ class TestDescribe:
             def read_bytes(self):
                 raise AssertionError("must not read the whole skill file")
 
-        monkeypatch.setattr(resources, "files", lambda name: BigRef())
+        # Only the probe package reads big: the core setup guide reads
+        # from the real tree, so this warning stays the module's alone.
+        real_files = resources.files
+        monkeypatch.setattr(
+            resources,
+            "files",
+            lambda name: BigRef() if name == "bounded_skill_probe" else real_files(name),
+        )
         module_cls = make_module()
         module_cls.__module__ = "bounded_skill_probe"
         registry = Registry.from_classes([module_cls])
         result = self.run_describe(tmp_path, registry, make_config(tmp_path))
         assert result.data["modules"][0]["skill"] is None
         assert list(result.warnings) == ["SKILL.md for demo_sensor is too large"]
+
+    def test_describe_fields_declare_setup_skill(self):
+        from housesitter.core.builtins import DESCRIBE_FIELDS
+
+        by_path = {field.path: field for field in DESCRIBE_FIELDS}
+        assert by_path["data.setup_skill"].type == "string"
+        assert by_path["data.setup_skill"].nullable is True
+
+    def test_setup_skill_with_no_modules(self, tmp_path):
+        from housesitter.core import builtins as builtins_mod
+
+        registry = Registry.from_classes([])
+        result = self.run_describe(tmp_path, registry, make_config(tmp_path))
+        expected = (
+            Path(builtins_mod.__file__).parent / "SKILL.md"
+        ).read_text(encoding="utf-8")
+        assert result.data["setup_skill"] == expected
+        assert list(result.warnings) == []
+
+    def test_setup_skill_with_modules_disabled(self, tmp_path):
+        registry = Registry.from_classes([make_module()])
+        config = make_config(
+            tmp_path, {"demo_sensor": ModuleConfig(enabled=False, retention=500)}
+        )
+        result = self.run_describe(tmp_path, registry, config)
+        assert result.data["modules"][0]["enabled"] is False
+        assert isinstance(result.data["setup_skill"], str)
+        assert result.data["setup_skill"]
+        # The module's own missing guide warns; the present setup guide
+        # stays silent.
+        assert list(result.warnings) == ["SKILL.md for demo_sensor is missing"]
+
+    def test_setup_skill_missing(self, tmp_path, monkeypatch):
+        import importlib.resources as resources
+
+        class MissingRef:
+            def __truediv__(self, other):
+                return self
+
+            def is_file(self):
+                return False
+
+        monkeypatch.setattr(resources, "files", lambda name: MissingRef())
+        registry = Registry.from_classes([])
+        result = self.run_describe(tmp_path, registry, make_config(tmp_path))
+        assert result.data["setup_skill"] is None
+        assert list(result.warnings) == ["SKILL.md for housesitter is missing"]
+
+    def test_setup_skill_oversized_read_is_bounded(self, tmp_path, monkeypatch):
+        import importlib.resources as resources
+
+        # A setup guide far over the cap must report "too large" from a
+        # bounded read: the whole file is never loaded.
+        class BigRef:
+            def __truediv__(self, other):
+                return self
+
+            def is_file(self):
+                return True
+
+            def open(self, mode="r", *args, **kwargs):
+                assert "b" in mode
+                return io.BytesIO(b"y" * (256 * 1024))
+
+            def read_bytes(self):
+                raise AssertionError("must not read the whole skill file")
+
+        monkeypatch.setattr(resources, "files", lambda name: BigRef())
+        registry = Registry.from_classes([])
+        result = self.run_describe(tmp_path, registry, make_config(tmp_path))
+        assert result.data["setup_skill"] is None
+        assert list(result.warnings) == ["SKILL.md for housesitter is too large"]
+
+    def test_setup_skill_file_name_invalid(self, tmp_path, monkeypatch):
+        from housesitter.core.builtins import CoreModule
+
+        monkeypatch.setattr(CoreModule, "skill_file", "../evil-setup.md")
+        registry = Registry.from_classes([])
+        result = self.run_describe(tmp_path, registry, make_config(tmp_path))
+        assert result.data["setup_skill"] is None
+        assert list(result.warnings) == [
+            "SKILL.md file name for housesitter is invalid"
+        ]
+
+    def test_real_setup_skill_front_matter_and_size(self):
+        import importlib.resources as resources
+
+        raw = (resources.files("housesitter.core") / "SKILL.md").read_bytes()
+        assert len(raw) <= 32 * 1024
+        lines = raw.decode("utf-8").splitlines()
+        assert lines and lines[0].strip() == "---"
+        end = next(
+            pos for pos in range(1, len(lines)) if lines[pos].strip() == "---"
+        )
+        keys = {
+            line.split(":", 1)[0].strip()
+            for line in lines[1:end]
+            if ":" in line
+        }
+        assert {"name", "description"} <= keys
+
+    def test_real_describe_fits_budget(self, tmp_path):
+        from housesitter.core import cli as cli_mod
+        from housesitter.core import envelope as envelope_mod
+        from housesitter.core.registry import load_registry
+
+        def no_exit(code):
+            raise AssertionError(f"unexpected hard exit({code})")
+
+        registry = load_registry(include_entry_points=False)
+        assert {entry.id for entry in registry.modules} >= {
+            "unifi_wifi", "home_assistant",
+        }
+        out, err = io.StringIO(), io.StringIO()
+        code = cli_mod.main(
+            ["describe"],
+            env={"HOME": str(tmp_path)},
+            stdin=io.BytesIO(b""),
+            stdout=out,
+            stderr=err,
+            _exit=no_exit,
+            registry=registry,
+            config=make_config(tmp_path),
+        )
+        assert code == 0
+        assert err.getvalue() == ""
+        text = out.getvalue()
+        assert envelope_mod.within_budget(text)
+        body = json.loads(text)
+        assert body["schema"] == "housesitter.describe/1"
+        assert body["truncated"] is False
+        assert body["data"]["setup_skill"]
 
 
 def doctor_run(tmp_path, registry=None, config=None, files=None, ctx=None,

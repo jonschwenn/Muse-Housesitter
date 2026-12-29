@@ -663,7 +663,13 @@ call any local account "admin" (INSTALL §2).
 Rows are checked top to bottom: a sign of write access wins. The
 `problem:` line makes doctor count a problem (MODULES §2). A failed role
 read never fails the check. A sysinfo failure still fails it before the role
-is read. `snapshot` never reads `self`.
+is read.
+
+### 5.1 Account access during setup and collection
+
+Housesitter permits collection with an admin account. During setup,
+Muse explains the risk and lets the owner choose whether to continue
+with that account. Neither `snapshot` nor `versions` reads `self`.
 
 ## 6. Tests
 
