@@ -18,6 +18,11 @@ the owner uses UniFi, Home Assistant, or both. Give one step at a time and
 wait for the owner to finish it. Finish setup and verification for one
 system before moving to the next.
 
+Run `housesitter.doctor` first. If `data.config.exists` or
+`data.secrets.exists` is false, ask the owner to run the installer (step 2
+of the install guide) before going on. It creates both, and the
+hidden-prompt commands fail without the secrets directory.
+
 You can explain the steps, edit `~/.config/housesitter/config.json`, and run
 `housesitter.doctor` with `{"check": true}`. Keep credentials out of config.
 The owner creates the accounts, enters secrets at the hidden prompts in
@@ -84,7 +89,8 @@ yet to confirm those reports.
 4. In `modules.home_assistant`, set `enabled` to `true` and `base_url` to
    the Home Assistant address with no path, including the port if needed.
    Set `token_secret` to the filename `ha_token`. If the section is missing,
-   copy it from `install/config.example.json` in the checkout. If the owner
+   copy it from `install/config.example.json` in the checkout,
+   usually `~/Muse-Housesitter`. If the owner
    is skipping UniFi, set `modules.unifi_wifi.enabled` to `false`.
 5. Prefer HTTPS. Use `"tls": {}` for a trusted certificate. For a self-signed
    certificate, follow the fingerprint check below. The owner decides

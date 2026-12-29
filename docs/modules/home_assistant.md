@@ -471,11 +471,13 @@ one. Doctor uses the probe status for the account access line.
 | --- | --- |
 | 400 (administrator, missing `agent_id`) | `problem: this token belongs to an administrator. In Home Assistant, turn Administrator off for the Housesitter user, or create a new token while signed in as that user.` |
 | 401 (non-administrator) | `account access: not an administrator (verified from the API). This token can still control devices: Home Assistant has no read-only token. Housesitter only sends reads.` |
-| Any other outcome, including 404 without the backup integration, 403, 5xx, redirect, or timeout | `account access: not verified. Treat this token as able to control devices: Home Assistant users made in Settings can, even with Administrator off. Housesitter only sends reads.` |
+| Any other outcome, including 404 without the backup integration or on HA before 2025.1, 403, 5xx, redirect, or timeout | `account access: not verified. Treat this token as able to control devices: Home Assistant users made in Settings can, even with Administrator off. Housesitter only sends reads.` |
 
 Doctor interprets 401 from the probe as an access finding because
 `/api/config` already accepted the token. Probe failures leave access
-unverified and keep the token-accepted line.
+unverified and keep the token-accepted line. A reverse proxy that answers
+this path with its own 401 would make an administrator token read as
+non-administrator, because doctor sees only the status.
 
 Claude tested this on 2026-12-29 with a throwaway HA 2026.12.3 instance
 installed with pip on loopback, invented users, and real long-lived tokens.
