@@ -819,6 +819,18 @@ def test_feeds_scenarios_are_deterministic(scenario):
     assert text.count(pr_evidence.VOLATILE) >= 2
 
 
+def test_feeds_scenarios_run_from_a_relative_tree(monkeypatch):
+    # The CI job passes "--head-tree head", relative to its workspace.
+    monkeypatch.chdir(ROOT.parent)
+    tree = Path(ROOT.name)
+    scenario = REPO_FEEDS[0]
+    spec = scenario["fake"]
+    feeds = pr_evidence.FeedsInfo(
+        tree, spec, pr_evidence.load_feeds_fixture(tree, spec["fixture_set"]))
+    result = pr_evidence.run_scenario(tree, scenario, feeds, REPO_VOLATILE)
+    assert result["exit"] == 0, result
+
+
 @pytest.mark.parametrize(
     "scenario", REPO_CONTROLLERS, ids=[s["id"] for s in REPO_CONTROLLERS])
 def test_fake_scenarios_are_deterministic(tmp_path, scenario):

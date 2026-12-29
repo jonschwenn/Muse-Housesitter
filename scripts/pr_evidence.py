@@ -853,7 +853,8 @@ class FeedsInfo:
     """A feeds fixture: the HEAD tree, the validated spec, the loaded doc."""
 
     def __init__(self, head_tree: Path, spec: dict, fixture: dict):
-        self.head_tree = Path(head_tree)
+        # Absolute: CI passes relative trees, and steps run in a scratch HOME.
+        self.head_tree = Path(head_tree).resolve()
         self.spec = spec
         self.fixture = fixture
 
