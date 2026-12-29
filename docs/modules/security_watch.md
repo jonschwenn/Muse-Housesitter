@@ -134,7 +134,7 @@ that the module can't place. It holds at most 50 strings (U, 64 characters).
 | `known_exploited` | boolean? | True if any of its CVEs is in KEV. False means not listed there. Null if KEV has never been read or the item has no CVE. |
 | `cves[]` | string | CVE ids, at most 50. |
 | `cve_count` | integer | All of them. |
-| `status` | string | `new`, `reminder`, `waiting` (sent, not acknowledged), `acked` or `listed` (doesn't meet §5.4). |
+| `status` | string | `new`, `reminder`, `waiting` (sent, not acknowledged), `acked` or `listed` (hasn't woken Muse, for example because it doesn't meet §5.4). |
 
 `data.problems[]`
 
@@ -299,7 +299,9 @@ doesn't wake Muse, but a renamed product can't disappear unnoticed.
 | Blog post to read | Yes, while `home_assistant` is enabled |
 
 - **Until acknowledged.** A woken item wakes Muse again after 24 hours without
-  an `ack`. A crash can cause a repeat but not a lost alert.
+  an `ack`, even if it no longer meets the table. A crash can cause a repeat but
+  not a lost alert. If the recorded time is in the future because the clock was
+  wrong, it wakes Muse again now.
 - **After `ack`,** an item stays quiet unless a new or different fixed version
   is named, its severity rises, it enters KEV, or it goes from `unknown` or
   `not_affected` to `affected`. These compare with the facts at the `ack`. A
@@ -307,7 +309,9 @@ doesn't wake Muse, but a renamed product can't disappear unnoticed.
   count, so an item already dealt with stays quiet when fresh versions arrive.
   A fixed version counts as different only while the relation is the same.
 - **When the installed version gets the fix,** the item closes silently. If the
-  home later goes back to an affected version, it wakes Muse as new.
+  home later goes back to an affected version, it wakes Muse as new. If that
+  version is then only stale or missing, the item is `listed` and doesn't wake
+  Muse, because the last known version had the fix.
 - **No versions at all** (`versions_missing` or `versions_unreadable`) means
   nothing was compared. Items for that module aren't listed, and what is
   remembered about them stays as it was. A blog post still waiting to be read
