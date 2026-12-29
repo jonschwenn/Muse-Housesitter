@@ -310,9 +310,11 @@ doesn't wake Muse, but a renamed product can't disappear unnoticed.
   home later goes back to an affected version, it wakes Muse as new.
 - **No versions at all** (`versions_missing` or `versions_unreadable`) means
   nothing was compared. Items for that module aren't listed, and what is
-  remembered about them stays as it was.
+  remembered about them stays as it was. A blog post still waiting to be read
+  is the exception: it stays listed and wakes Muse.
 - **A blog post** acknowledged with a fixed version is then compared like any
-  other item. Without one, it is done.
+  other item. Without one, it is done and no longer listed. If it wakes Muse
+  again later, an `ack` without a version keeps the one sent before.
 - **First run.** The same rules apply, so only items needing action wake Muse.
 
 ### 5.5 Problems
@@ -326,7 +328,9 @@ doesn't wake Muse, but a renamed product can't disappear unnoticed.
 | `cve_backlog` | UniFi records are still waiting after three runs. |
 
 Each problem enters `wake` once. It clears silently and can wake Muse
-again if it returns. Only items use `ack`.
+again if it returns. Only items use `ack`. The subject is the source for
+`source_failing`, `cve` for `cve_backlog` and the module for the others. In
+`wake`, problems come after items, sorted by id.
 
 If the schedule itself stops, `check` can't say so. `housesitter doctor --check`
 reports a last check over 2 hours old, from local state and without contacting
