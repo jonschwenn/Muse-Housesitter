@@ -1,9 +1,10 @@
 # Security watch: design recommendation
 
-Draft, 2026-12-28, revised the same day with Jon's answers. The security
-watch and the `versions` commands are **Planned**. Live checks against
-a UniFi console and a Home Assistant (HA) instance are pending for that
-work. The feed facts were checked on 2026-12-28 with
+Draft, 2026-12-28, revised the same day with Jon's answers.
+`unifi_wifi.versions` is implemented. `security_watch` and
+`home_assistant.versions` are **Planned**. Live checks against a UniFi
+console and a Home Assistant (HA) instance are pending.
+The feed facts were checked on 2026-12-28 with
 plain anonymous requests to the public feeds. The HA facts come from HA's
 source at 2026.12.3.
 
@@ -11,8 +12,8 @@ source at 2026.12.3.
 
 - Add one module, `security_watch`. It reads public feeds only and holds
   no house credentials.
-- Add a `versions` command to `home_assistant` and `unifi_wifi`, so each
-  module reports what it can already read.
+- Use the implemented `unifi_wifi.versions` command and add
+  `home_assistant.versions` so both modules report installed versions.
 - Housesitter proposes a schedule, and Muse sets it up in its own
   scheduler. A small script there calls Housesitter and starts the agent
   only when there is something to act on. Housesitter installs no timer and
@@ -81,7 +82,7 @@ current 30-minute feed poller already works that way (confirmed by Jon,
 
 | Piece | Responsibility | Never does |
 | --- | --- | --- |
-| `home_assistant.versions`, `unifi_wifi.versions` | Read and save installed versions with existing access. Replaces the morning script. | Read feeds. |
+| `unifi_wifi.versions` (implemented), `home_assistant.versions` (planned) | Read and save installed versions with existing access. Together they will replace the morning script. | Read feeds. |
 | `security_watch.check` | Read due feeds, match them to installed products, compare versions and return new items. | Contact a house system. |
 | `security_watch.items` | Page through items, alert history and source status. Local only. | Contact anything. |
 | `security_watch.ack` | Record what Muse did with an item, in local state only. | Change an observed system. |
@@ -143,12 +144,13 @@ of them are in replies Housesitter already fetches:
 
 | Sign | Where | Limit |
 | --- | --- | --- |
-| The manufacturer is Apple | UniFi client list, already collected as `vendor` | iPhones and iPads often use a private WiFi address, which hides the manufacturer |
+| The manufacturer is Apple | `unifi_wifi.versions` checks `oui` in the UniFi client list | iPhones and iPads often use a private WiFi address, which hides the manufacturer |
 | An Apple integration is loaded, such as `apple_tv` or `icloud` | `components` in HA's `GET /api/config`, discarded today | `mobile_app` proves nothing: HA loads it by default, and it covers Android too |
 | The name contains a word like "iPhone", "iPad" or "MacBook" | UniFi client and HA entity names | Owners can rename devices, so this is only a hint |
 
-- Each `versions` command checks its own replies and reports only yes or no
-  and which kind of sign it saw. It sends no names or addresses.
+- `unifi_wifi.versions` lists the kinds of Apple sign it sees. The planned
+  `home_assistant.versions` command will do the same for its own replies.
+  The signs carry no names or addresses.
 - Remember a sign for 30 days, so a phone that is away or asleep during the
   morning read doesn't turn the watch off. Skip clients UniFi marks as
   guests. A visitor's phone on the main network can still count.
@@ -224,14 +226,14 @@ and nothing about the house.
 | HA apps (add-ons), including Z-Wave JS | Same, with the app's name as `title` | Gives the **app's** version, not the Z-Wave JS driver's. Driver items stay unknown unless the driver version can be read. |
 | ESPHome devices | Same, on each device's `update` entity | The ESPHome version. HA disables the dashboard's update entities by default, so many homes won't show it. |
 | UniFi Network | `stat/sysinfo` | Already collected |
-| UniFi access points, switches and gateways | `stat/device` | Access points already collected, with model and firmware. The others are in the same reply. |
-| UniFi OS | `stat/sysinfo` | The morning script already reads it there with the View Only account. The field is `console_display_version` (confirmed by Jon, 2026-12-28). Housesitter makes the same request but discards it, so no new access is needed. |
+| UniFi access points, switches and gateways | `stat/device` | `unifi_wifi.versions` collects model and firmware for all device types in the reply. |
+| UniFi OS | `stat/sysinfo` | `unifi_wifi.versions` reads `console_display_version`. Jon confirmed the field in the morning script on 2026-12-28 using the View Only account. |
 | Apple | None today. Signs of Apple devices come from UniFi and HA. | Version unknown, handled [as above](#apple-and-ring) |
 
-`versions` reads `update` entities even when `update` is not in the
-configured `domains`, and keeps only title and installed version. It
-groups rows, for example "ESPHome 2026.11.0, 6 devices", with no names,
-MACs, IPs or entity IDs.
+The planned `home_assistant.versions` command will read `update` entities
+even when `update` is absent from the configured `domains`. It will keep
+only the title and installed version and group rows, for example
+"ESPHome 2026.11.0, 6 devices", with no names, MACs, IPs or entity IDs.
 
 ### Replacing the morning script
 
@@ -241,9 +243,9 @@ the modules that already hold those logins. A separate collector module
 would need its own copy of both credentials, and modules can't share code
 or data.
 
-1. Add `unifi_wifi.versions` for Network, UniFi OS, the console model
-   and firmware for all UniFi devices
-   ([spec](../modules/unifi_wifi.md#8-planned-versions-command)).
+1. Implemented `unifi_wifi.versions` for Network, UniFi OS, the console
+   model when available, and firmware for all UniFi devices.
+   [UniFi spec](../modules/unifi_wifi.md#8-versions-command)
 2. Add `home_assistant.versions`: Core, Supervisor, OS and apps
    ([spec](../modules/home_assistant.md#9-planned-versions-command)).
 3. Run both beside the script for a week and compare the results.
@@ -409,7 +411,7 @@ untested. It would not separate ordinary users from Read only.
 | Step | What | Coder |
 | --- | --- | --- |
 | 1 | HA token warning (implemented) | Ember |
-| 2 | `versions` commands, then retire the morning script | Ember |
+| 2 | `unifi_wifi.versions` implemented. Add `home_assistant.versions`, then retire the morning script after the comparison run. | Ember |
 | 3 | Core changes: installed versions, durable state, hosts in the allow-list | Spark |
 | 4 | `security_watch` with HA, KEV and UniFi sources, and the proposed schedule | Ember |
 | 5 | ESPHome, Z-Wave JS and Apple | Ember |

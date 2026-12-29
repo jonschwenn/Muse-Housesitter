@@ -229,7 +229,8 @@ the final file, opening, fsyncing, and closing the module directory are all
 best effort. A failure in any of these steps does not fail a save whose
 file is already linked.
 
-Retention counts saved files across all kinds within each module. After
+Retention counts saved files across all kinds within each module, including
+both `snapshot` and `versions` saves for UniFi. After
 each save, the store selects the oldest files beyond `retention` by filename
 timestamp, with id as a tie-breaker, but skips the file it just wrote without
 selecting a replacement. A save's own prune therefore never deletes the file

@@ -2,8 +2,9 @@
 
 Status: implemented on branch unifi-wifi-module (0.1.0); open questions in §7 await Jon. Verified on UniFi OS, Network 10.6.x (U1, issue #16); classic unverified.
 AP room labels (§7, U6) are **Planned**. Jon approved the `versions` spec
-(§8) on 2026-12-28. The command is **Planned**.
-Schemas: `housesitter.unifi_wifi.snapshot/2` and `housesitter.unifi_wifi.get/2`
+(§8) on 2026-12-28.
+Schemas: `housesitter.unifi_wifi.snapshot/2`, `housesitter.unifi_wifi.versions/1`,
+and `housesitter.unifi_wifi.get/2`
 
 Version `/2` removes seven radio field copies and two constants from
 `data.aps[].bands[]` (§4.1.1, ARCHITECTURE §4).
@@ -34,7 +35,7 @@ The module gathers and labels these numbers. Muse interprets them.
 - "Which AP radio has weak clients, and is its retry data complete enough
   to trust?"
 
-### What it cannot see
+### What a snapshot cannot see
 
 - Wired clients.
 - Actual throughput or a guaranteed minimum speed. Reported rates are
@@ -142,17 +143,17 @@ The fingerprint is not a secret. **Planned (core):** include it in the
 
 ## 3. Commands
 
-Commands are declared with the short names `snapshot` and `get`, under
-`housesitter.unifi_wifi.`. The runner names each envelope schema per command:
-`snapshot` returns `housesitter.unifi_wifi.snapshot/2`, and `get` returns
-`housesitter.unifi_wifi.get/2`. Both use the data fields in §4. When
-`section` is given, `get` returns only `aps` or only `clients`.
+Commands are declared with the short names `snapshot`, `versions`, and
+`get` under `housesitter.unifi_wifi.`. Each uses its own envelope schema
+(see status) and the data fields in §4. Adding versions reads to `get`
+extends schema `/2` without breaking existing snapshot reads.
 
 | Command | Params | Timeout | Does |
 |---------|--------|---------|------|
 | `housesitter.unifi_wifi.snapshot` | `label?: string` (≤ 200 chars) | 60 s | Logs in, reads sysinfo, devices, and clients, logs out. Saves the full snapshot. Returns it, compacted or paged if over budget. At most 6 requests, and each request's timeout is the smaller of `request_timeout_s` and the time left before the deadline. |
 | `housesitter.unifi_wifi.list` | `offset?: integer` (default 0), `limit?: integer` (default 20, max 100) | 10 s (proposed) | **Not built — pending Jon's decision (Q1/Q2, §7)**. Proposed: lists **all** saved snapshots, newest first and paged: `id`, `collected_at`, `label`, `ap_count`, `client_count`, plus `total`. No network. |
-| `housesitter.unifi_wifi.get` | `id: string` (required), `section?: string` (`aps` or `clients`), `offset?: integer` (min 0, default 0); `limit?: integer` (default 100, max 200): **Not built — pending Jon's decision (Q1/Q2, §7)** | 10 s | Returns a saved snapshot, or one section of it, paged, with the identifier policy re-applied. No network. `id` must match the store's naming pattern and exist in this module's store, or the result is `not_found`. If the page is over budget, `more` points at the next page. |
+| `housesitter.unifi_wifi.versions` | none | 60 s | Reads installed Network, UniFi OS, and device firmware versions, plus signs of Apple devices. Saves as kind `versions` and records the run (§8). |
+| `housesitter.unifi_wifi.get` | `id: string` (required), `section?: string` (`aps`, `clients`, or `versions`), `offset?: integer` (min 0, default 0). Proposed `limit?: integer` is pending Jon's decision (Q1/Q2, §7). | 10 s | Returns a saved snapshot or versions result, or one section of it, paged, with the identifier policy re-applied. No network. IDs start with `snapshot_` or `versions_`; the ID must match the store's naming pattern and exist in this module's store, or the result is `not_found`. |
 
 `get` rejects a positive `offset` without `section` as `bad_params`. Paging
 is by size budget only; there is no implemented `limit` parameter.
@@ -162,7 +163,7 @@ the warning that TLS verification was disabled at collection (§4.4).
 There is no `compare` command. Comparing snapshots is analysis, so Muse does
 it (AGENTS rule 2). SKILL.md explains how.
 
-## 4. Output schema (`data` of a snapshot)
+## 4. Output schema
 
 ### 4.0 Conventions
 
@@ -171,6 +172,8 @@ it (AGENTS rule 2). SKILL.md explains how.
   Percentages are 0–100; out-of-range upstream percentages become `null`.
   Upstream percentage fields accept only integral values; the cumulative
   retry percentage is calculated separately and is currently unrounded.
+- Snapshot fields apply to `snapshot` and snapshot reads through `get`.
+  Versions fields apply to `versions` and versions reads through `get`.
 - Unknown values are `null`, except `band` and `vendor`, which use `"unknown"`.
 - **Band** is `"2.4GHz"`, `"5GHz"`, `"6GHz"`, or `"unknown"`, from UniFi's
   `radio`: `ng`→2.4, `na`→5, `6e`→6.
@@ -211,6 +214,9 @@ it (AGENTS rule 2). SKILL.md explains how.
 | `clients` | list | — | `stat/sta` | WiFi clients (§4.2). |
 | `no_ap_clients` | list | — | `stat/sta` | Up to 10 devices reported with no AP (§4.2). |
 | `summary` | object | — | derived from `aps`, `clients`, and the full no-AP count | Counts and groupings (§4.3). |
+| `versions` | list | — | see §8.3 | One row per distinct title, model and version. |
+| `apple_signs` | list | — | `stat/sta` | Kinds of sign seen (§8.4). Empty when none. |
+| `apple_signs[]` | string | — | derived from `stat/sta` | One sign, `manufacturer` or `device_name`. Never null (§8.4). |
 
 ### 4.1 APs
 
@@ -457,7 +463,15 @@ clients; the clients list still includes every client.
 
 ### 4.4 Order, compact form, paging
 
-`get` re-validates saved records with the same value rules used at collection,
+A whole versions read returns `versions` and `apple_signs`. Only the
+`versions` list is paged. A section-only read returns that list from
+`offset`. Use `aps` or `clients` with a snapshot ID and `versions` with
+a versions ID. A mismatch gives `bad_params`. For either saved kind, call
+`more.command` with `more.params` exactly when `truncated` is true.
+
+#### Saved snapshots
+
+`get` re-validates saved snapshot records with the same value rules used at collection,
 with the record-retention exception below.
 An AP or client record that cannot be read or has no valid MAC `id`, two
 APs with the same MAC `id`, an AP with more than 16 saved radios, or a source with an invalid `kind`, `flavor`,
@@ -511,14 +525,17 @@ The count is preserved, never recomputed from the capped list.
 Section-only `get` (`aps` or `clients`) does not include `no_ap_clients`;
 there is no `no_ap_clients` section.
 
-Whole and section-only `get` also validate saved top-level `warnings`:
-missing means an empty list; any value other than a list of strings gives
-the damaged-snapshot error. Each string must match a known warning
-template exactly, including its singular or plural wording, to be
-repeated: unreadable AP/client records, duplicate AP/client MACs, the
-radio, SSID, and no-AP limits below, the exact core warning
-"TLS verification disabled by config (unifi_wifi.tls.insecure)", or
-"N more warnings omitted". Counts are decimal integers from 1 to
+#### Saved warnings
+
+Whole and section-only `get` validate saved top-level `warnings`.
+A missing field means an empty list. A value other than a list of strings
+gives the damaged-save error for that kind. For `get` to repeat a warning,
+it must exactly match a known template, including singular or plural
+wording. The shared templates cover unreadable AP or client records,
+duplicate AP or client MACs, the radio, SSID, and no-AP limits below,
+"UniFi device records skipped: N" from versions collection,
+"TLS verification disabled by config (unifi_wifi.tls.insecure)",
+and "N more warnings omitted". Counts are decimal integers from 1 to
 `10**9`, without leading zeros; the no-AP cap warning uses the singular for 1
 and the plural for counts of 2 or more, just like duplicate-MAC warnings.
 Recognised warnings are regenerated from
@@ -539,6 +556,8 @@ Limit warnings use these exact texts (`N` and `M` are counts):
 The radio warning counts omitted radios across all APs and is emitted only
 when at least one was omitted. The SSID warning counts omitted groups and
 their clients; singular `client` is used when the client count is 1.
+
+#### Snapshot order and paging
 
 - `aps` are ordered by `name`, then `id`. `clients` are ordered by
   `ap_name`, then `name`, then `id`. The order is deterministic and doesn't
@@ -569,7 +588,6 @@ their clients; singular `client` is used when the client count is 1.
   page always holds at least one AP, and the core's "one item in <section>
   is larger than the output limit" error is not expected for a snapshot
   this module saved.
-- When `truncated` is true, call `more.command` with `more.params` exactly.
 
 ### 4.5 Source
 
@@ -583,6 +601,17 @@ their clients; singular `client` is used when the client count is 1.
 | `site` | string | — | config | |
 
 `host` is **not** included.
+
+### 4.6 Version rows
+
+`data.versions[]`
+
+| Field | Type | Unit | Source | Meaning |
+|-------|------|------|--------|---------|
+| `title` | string | — | constant | `UniFi Network`, `UniFi OS` or `UniFi device`. |
+| `model` | string\|null | — | see below | Hardware model code. Null for `UniFi Network`. |
+| `version` | string\|null | — | see below | Installed version. Null when missing or in an unexpected format. |
+| `count` | int | — | derived | Items with this title, model and version, at least 1. |
 
 ## 5. Config
 
@@ -640,7 +669,7 @@ is read. `snapshot` never reads `self`.
 
 | Fixture (`tests/fixtures/unifi_wifi/`) | Purpose |
 |----------------------------------------|---------|
-| `unifi_os_*.json`, `classic_*.json` | Login responses, sysinfo, device, and sta for each flavour. The same invented house: 3 APs, 14 WiFi clients across all three bands, including a private-MAC phone and a 2.4 GHz-only device. Plus 1 wired record (excluded) and 1 no-AP client: a bridged speaker with no `ap_mac` and `is_wired: false`, listed in `no_ap_clients`; two WiFi clients, one with empty-string `oui` and one with no `oui` (both `"unknown"`); one radio with no satisfaction, retry counters, tx power, or tx power mode (nulls); one radio whose channel in use differs from its setting. Per-AP `num_sta` values match each AP's clients, so AP counts add up to the client count. |
+| `unifi_os_*.json`, `classic_*.json` | Login responses, sysinfo, device, and sta for each flavour. The same invented house: 3 APs, 14 WiFi clients across all three bands, including a private-MAC phone and a 2.4 GHz-only device. Plus 2 wired records (excluded from snapshots), including an Apple TV for `versions`, and 1 no-AP client: a bridged speaker with no `ap_mac` and `is_wired: false`, listed in `no_ap_clients`; two WiFi clients, one with empty-string `oui` and one with no `oui` (both `"unknown"`); one radio with no satisfaction, retry counters, tx power, or tx power mode (nulls); one radio whose channel in use differs from its setting. Per-AP `num_sta` values match each AP's clients, so AP counts add up to the client count. |
 | `edge_*.json` | Missing `radio_table_stats`, a null `signal`, an unknown `radio`, a `tx_packets` of 0 (no divide-by-zero), an AP that is offline. `edge_sta.json` adds no-AP records with empty-string and whitespace-only `ap_mac`, one with `is_wired` missing, and one sharing a MAC with a WiFi client (dropped as duplicate); null, non-string, and zero-width-only `oui` values (all `"unknown"`). Existing unmatched-AP clients are kept with `ap_id` null. |
 | `hostile_*.json` | Names that are 5 KB long, names with control, bidi, or zero-width characters, an injection-style name, two clients with the same name, `x_authkey` and `x_passphrase` in device records, an `X-CSRF-Token` value, and a controller error message that tries to inject text. The planted secrets must be absent from output, saved files, and logs, and the error text must be absent from stderr. |
 | `many_no_ap_sta.json` | 25 no-AP records, exercising the 10-record cap and its warning. |
@@ -785,49 +814,31 @@ The tests check:
   stay in `clients` with `ap_id` and `ap_name` null, without a warning.
   See DECISIONS D29 (§4.2).
 
-## 8. Planned: `versions` command
+## 8. `versions` command
 
-**Planned.** Jon approved the spec on 2026-12-28. The
-[security watch design](../proposals/security-watch.md) explains why.
+The [security watch design](../proposals/security-watch.md) explains why
+Housesitter collects installed versions.
 
 ### 8.1 Purpose
 
 `housesitter.unifi_wifi.versions` answers "Which versions of the UniFi
 Network application, UniFi OS and device firmware are installed?" It also
-reports signs of Apple devices. It reports no available updates and makes
-no comparisons. With `home_assistant.versions`, it replaces
-the separate morning version script.
+reports signs of Apple devices. The command only reports installed
+versions. The plan to replace the separate morning version script also
+needs the planned `home_assistant.versions` command.
 
 ### 8.2 Behaviour
 
-| Command | Params | Timeout | Does |
-|---------|--------|---------|------|
-| `housesitter.unifi_wifi.versions` | none | 60 s | Logs in, reads `stat/sysinfo`, `stat/device` and `stat/sta`, and always attempts logout. Saves as kind `versions`. Recorded in run history. |
-
-Use the same requests, account, allow-list and login rules as `snapshot`.
-A failed read fails the command before it saves. The envelope schema is
-`housesitter.unifi_wifi.versions/1`.
+The command uses the same account, allow-list, and login rules as
+`snapshot`. It reads `stat/sysinfo`, `stat/device`, and `stat/sta`, then
+attempts logout even if a read fails. A failed read fails the command
+before it saves.
 
 ### 8.3 Output
 
-These field tables are marked planned so the conformance check skips them.
-Merge their rows into §4 when the command ships.
-
-`data` (planned)
-
-| Field | Type | Unit | Source | Meaning |
-|-------|------|------|--------|---------|
-| `versions` | list | — | below | One row per distinct title, model and version. |
-| `apple_signs` | list | — | `stat/sta` | Kinds of sign seen (§8.4). Empty when none. |
-
-`data.versions[]` (planned)
-
-| Field | Type | Unit | Source | Meaning |
-|-------|------|------|--------|---------|
-| `title` | string | — | constant | `UniFi Network`, `UniFi OS` or `UniFi device`. |
-| `model` | string\|null | — | see below | Hardware model code. Null for `UniFi Network`. |
-| `version` | string\|null | — | see below | Installed version. Null when missing or in an unexpected format. |
-| `count` | int | — | derived | Items with this title, model and version, at least 1. |
+The versions fields are defined in §4. Collection uses only the first
+`stat/sysinfo` record. If it is absent or unreadable, the corresponding
+model and version fields are null.
 
 | Row | `version` | `model` | When |
 |-----|-----------|---------|------|
@@ -844,7 +855,7 @@ Merge their rows into §4 when the command ships.
   earlier MAC. If any were skipped, add the warning
   `UniFi device records skipped: N`.
 - Put `UniFi Network` first, then `UniFi OS`, then devices by model,
-  then version, by code point. A null sorts last in each. Large lists page through `get`.
+  then version, by code point. A null sorts last in each.
 - `source` is the same as for `snapshot` (§4.5).
 - No field is an identifier. The command never copies MAC, IP, name, SSID
   or serial number fields. `model` and `version` are copied if they fit the
@@ -866,11 +877,12 @@ name fields because a renamed phone can still report its original hostname.
 
 The Apple device words are `iphone`, `ipad`, `ipod`, `imac`, `macbook`,
 `macbookpro`, `macbookair`, `homepod`, `appletv`, `apple tv` and `apple
-watch`. In the last two, the space can also be `-` or `_`. Ignore case.
+watch`. In the last two, the space can also be `-` or `_`. Ignore ASCII case.
 Match only when the character on each side is not an ASCII letter, or is
 the end of the text. `Demo-iPhone15` matches. `ipaddress` doesn't.
-Check only string values, after removing control and formatting characters
-and before any cap.
+Check only strings in `name`, `hostname`, and `oui`. Remove Unicode
+control (`Cc`) and formatting (`Cf`) characters before matching and
+before any cap.
 The `home_assistant` spec uses the same words. Modules can't share code,
 so each keeps its own copy and uses the same test examples.
 
@@ -881,22 +893,15 @@ module remembers signs for 30 days.
 
 ### 8.5 Saved reads
 
-`get` accepts IDs that start with `versions_` and the section `versions`.
-A whole read returns both `data` fields. A section read returns only the
-list. The sections `aps` and `clients` fit only a snapshot, and `versions`
-fits only a versions save. A mismatch gives `bad_params`.
-
-`get` validates the saved source as in §4.5. Whole and section reads both
-check the full save. They require what collection produces: one `UniFi
-Network` row that matches `source.controller_version`, one `UniFi OS` row
-for `unifi_os` and none for `classic`, count 1 for both, distinct device
-rows with counts of at least 1, and known Apple sign words without repeats.
-Damage gives `upstream_unexpected` with "That saved result is damaged."
-Repeat the disabled TLS warning and the new skipped-records warning as in
-§4.4. Add the new one to the known warnings, or `get` would drop it.
-
-Extend `get`'s `section` choices, fields and kind check in the same change
-as the new command, so every follow-up page works.
+`get` checks the full save for both whole and section reads (§4.4).
+It validates the source as in §4.5 and requires one `UniFi Network` row
+that matches `source.controller_version`, one `UniFi OS` row for
+`unifi_os` and none for `classic`, count 1 for both, distinct device rows
+with counts of at least 1, and known Apple sign words without repeats.
+Any damage, including an invalid saved model or version, fails with
+`upstream_unexpected` and "That saved result is damaged." `get` makes no
+repairs. It ignores extra saved keys, keeps the saved row order, and
+repeats recognised saved warnings (§4.4).
 
 Retention and the status page treat all of a module's collections alike. A
 `versions` save can push out an old snapshot, and frequent snapshots can
@@ -910,32 +915,36 @@ the last `versions` save
 
 ### 8.6 Tests
 
-- **Fixtures:** extend the invented sysinfo and device records with
-  `console_display_version`, `ubnt_device_type`, a switch and a gateway. Add
-  an Apple TV on a cable to the client list. Keep `snapshot` output
-  unchanged.
+- **Fixtures:** invented sysinfo with `console_display_version` and
+  `ubnt_device_type`, device records with a switch and a gateway, and a
+  wired Apple TV in the client list. Existing snapshot expectations
+  still apply.
 - **Odd values:** every new field missing, null, blank, wrong-type and
-  over-long, for both flavours.
+  over-long, for both flavours. Only the first sysinfo record contributes.
 - **Grouping:** same model with two versions, null model, null version,
   duplicate MACs, and a house large enough to page.
 - **Apple signs:** each word, each separator, near misses such as
   `ipaddress` and a maker called `Pineapple`, a guest, a wired device, and a
-  renamed phone whose hostname still matches.
+  renamed phone whose hostname still matches. Include control and
+  formatting characters inside matching words.
 - **Privacy:** plant names, MACs, IPs, a serial number and secret fields in
   the fields the command doesn't copy, in all three replies. Check that none
   reach output, saves, errors or logs.
 - **Paths:** a logout attempt after each failed read, saved reads with no
-  network, damaged and inconsistent saves, every follow-up page, the
-  allow-list, run history, the saved-result page, mixed runs on the status
-  page, shared retention and conformance.
-- **Evidence:** one scenario for each flavour.
+  network, and every follow-up page. Cover refusal to repair damage
+  (including an invalid model or version), ignoring extra saved keys, and
+  preserving saved row order. Check the allow-list, run history, the
+  saved-result page, mixed runs on the status page, shared retention, and
+  conformance.
+- **Evidence:** one UniFi OS scenario, with a `get` of its save. The fake
+  controller has no classic mode, so module tests cover classic.
 
 ### 8.7 Firmware scope and live checks
 
 - **V-1 (decided 2026-12-28).** Jon chose to report firmware for all
   UniFi devices. The same request returns switches and gateways, which
   also receive security fixes.
-- **V-2.** With Jon's OK, check `console_display_version` and
-  `ubnt_device_type` live as the View Only account. Jon confirmed the first
-  field on 2026-12-28. The second is a guess at the console model. The
-  row's `model` is null if the guess is wrong.
+- **V-2 (open).** Jon confirmed `console_display_version` on 2026-12-28.
+  No live check of the command has been done. Using `ubnt_device_type`
+  as the console model remains unverified, and the row's `model` may
+  be null. With Jon's OK, check both fields live as the View Only account.

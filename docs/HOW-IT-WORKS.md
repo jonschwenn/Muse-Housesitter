@@ -33,7 +33,7 @@ Each module can make only its listed requests. See the [Home Assistant setup](IN
 | 1. Ask | A command name and any inputs, such as a note or history window. | Housesitter finds the command and checks that its module is enabled. |
 | 2. Check | The collection attempt and the command inputs. | Housesitter records the start before checking the inputs. Invalid requests fail before a read. |
 | 3. Connect | The system address and the password or token from a private file on the Pi. | The connection permits only the listed requests for that system. |
-| 4. Read | UniFi access points and connected devices, or Home Assistant current or recorded states. | The module checks that the response has the expected shape. |
+| 4. Read | UniFi radio and client readings or installed versions, or Home Assistant current or recorded states. | The module checks that the response has the expected shape. |
 | 5. Select | The readings and context listed below. | The module extracts the fields it needs from the response. |
 | 6. Clean and size | The reply to Muse. | The runner cleans and caps outside text, applies identifier settings and checks that the reply fits. Large replies can be shortened or split into pages. |
 | 7. Save | The full cleaned result, including identifiers. | The runner saves after the answer passes its checks. Later pages can read the saved copy locally. |
@@ -41,7 +41,7 @@ Each module can make only its listed requests. See the [Home Assistant setup](IN
 
 ## Fields Muse can receive
 
-The module specs are authoritative about field rules, sources and paging. [UniFi spec](modules/unifi_wifi.md#4-output-schema-data-of-a-snapshot) · [Home Assistant spec](modules/home_assistant.md#4-output-schema)
+The module specs are authoritative about field rules, sources and paging. [UniFi spec](modules/unifi_wifi.md#4-output-schema) · [Home Assistant spec](modules/home_assistant.md#4-output-schema)
 
 Paths with `[]` refer to each item in a list. **ID** fields are left out of replies when `identifiers` is set to `"none"`. **Outside text** comes from the connected system and is cleaned and length-limited. Names still appear when IDs are omitted.
 
@@ -162,6 +162,21 @@ An access point provides WiFi. A band is a range of radio frequencies. A client 
 | `source.controller_version` | UniFi controller version. | — |
 | `source.site` | Site selected in Housesitter settings. | — |
 
+#### Installed versions
+
+`housesitter.unifi_wifi.versions` reports the fields below and uses the
+same `source` fields as a snapshot.
+
+| Field | Plain meaning | Unit |
+| --- | --- | --- |
+| `data.versions` | Installed UniFi software and firmware grouped by title, model and version. | — |
+| `data.versions[].title` | UniFi Network, UniFi OS, or UniFi device. | — |
+| `data.versions[].model` | Hardware model code, when available. | — |
+| `data.versions[].version` | Installed software or firmware version, when available. | — |
+| `data.versions[].count` | Items with this title, model and version. | items |
+| `data.apple_signs` | Kinds of clue to Apple devices seen in the client list. | — |
+| `data.apple_signs[]` | A manufacturer or device-name clue. | — |
+
 ### Home Assistant
 
 #### Current states, summary and source
@@ -197,7 +212,7 @@ An access point provides WiFi. A band is a range of radio frequencies. A client 
 
 ## What it cannot see
 
-UniFi takes point-in-time readings of its own access points and WiFi devices. It cannot see wired clients, actual transfer speeds, how the device hears the access point, or neighbouring network names or counts.
+UniFi snapshots give point-in-time readings of its access points and WiFi devices. They cannot see wired clients, actual transfer speeds, how the device hears the access point, or neighbouring network names or counts. The versions command checks wired clients for Apple signs too. It gives no Apple version or update availability.
 
 Home Assistant history covers states it recorded and still retains. It cannot show how often a sensor repeated a reading. Housesitter cannot see Home Assistant's device or room records.
 
