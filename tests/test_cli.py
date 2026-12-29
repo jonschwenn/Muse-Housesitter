@@ -6,6 +6,8 @@ import subprocess
 import subprocess as subprocess_mod
 import sys
 
+import pytest
+
 from housesitter import __version__, sdk
 from housesitter.core import cli
 from housesitter.core import cli as cli_mod
@@ -125,6 +127,23 @@ def run_cli(argv, tmp_path, module_cls=None, stdin=b"", **kwargs):
     return code, out.getvalue(), err.getvalue()
 
 
+def run_cli_stream(argv, tmp_path, stdin, module_cls=None):
+    module_cls = module_cls if module_cls is not None else make_cli_module()
+    registry = Registry.from_classes([module_cls])
+    out, err = io.StringIO(), io.StringIO()
+    code = cli_mod.main(
+        argv,
+        env={"HOME": str(tmp_path)},
+        stdin=stdin,
+        stdout=out,
+        stderr=err,
+        _exit=no_exit,
+        registry=registry,
+        config=make_cli_config(tmp_path, module_cls.id),
+    )
+    return code, out.getvalue(), err.getvalue()
+
+
 class TestInvoke:
     FULL = "housesitter.demo_sensor.probe"
 
@@ -178,6 +197,104 @@ class TestInvoke:
         assert err.getvalue().splitlines()[-1].endswith(
             "bad_params: cannot read params from stdin"
         )
+
+    def test_terminal_stdin_uses_empty_params(self, tmp_path):
+        class TerminalStdin(io.BytesIO):
+            def isatty(self):
+                return True
+
+            def read(self, *args, **kwargs):
+                raise AssertionError("must not read params from a terminal")
+
+        code, out, _ = run_cli_stream(
+            ["invoke", self.FULL], tmp_path, TerminalStdin(b'{"count": 1}')
+        )
+        assert code == 1
+        body = json.loads(out)
+        assert body["error"]["code"] == "bad_params"
+        assert "count" in body["error"]["message"]
+        assert "cannot read params from stdin" not in body["error"]["message"]
+
+    def test_params_win_over_terminal_stdin(self, tmp_path):
+        class TerminalStdin(io.BytesIO):
+            def isatty(self):
+                return True
+
+            def read(self, *args, **kwargs):
+                raise AssertionError("must not read stdin when --params is given")
+
+        code, out, _ = run_cli_stream(
+            ["invoke", self.FULL, "--params", '{"count": 2}'],
+            tmp_path,
+            TerminalStdin(b"not json at all"),
+        )
+        assert code == 0
+        assert json.loads(out)["data"] == {"count": 2}
+
+    def test_piped_stdin_is_still_read(self, tmp_path):
+        class PipedStdin(io.BytesIO):
+            def isatty(self):
+                return False
+
+        code, out, _ = run_cli_stream(
+            ["invoke", self.FULL], tmp_path, PipedStdin(b'{"count": 5}')
+        )
+        assert code == 0
+        assert json.loads(out)["data"] == {"count": 5}
+
+    def test_stdin_without_usable_isatty_is_still_read(self, tmp_path):
+        class NoIsatty:
+            def __init__(self, payload):
+                self._buf = io.BytesIO(payload)
+
+            def read(self, n=-1):
+                return self._buf.read(n)
+
+        class RaisingIsatty(io.BytesIO):
+            def isatty(self):
+                raise OSError("no terminal here")
+
+        assert not hasattr(NoIsatty(b""), "isatty")
+        for stream in (NoIsatty(b'{"count": 7}'), RaisingIsatty(b'{"count": 7}')):
+            code, out, _ = run_cli_stream(["invoke", self.FULL], tmp_path, stream)
+            assert code == 0
+            assert json.loads(out)["data"] == {"count": 7}
+
+    def test_terminal_stdin_never_waits_for_input(self, tmp_path):
+        pty = pytest.importorskip("pty")
+        primary, replica = pty.openpty()
+        try:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "housesitter",
+                 "invoke", "housesitter.unifi_wifi.versions"],
+                stdin=replica,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env={**os.environ,
+                     "HOME": str(tmp_path),
+                     "HOUSESITTER_CONFIG": str(tmp_path / "config.json")},
+            )
+        finally:
+            os.close(replica)
+        try:
+            try:
+                out, _ = proc.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                pytest.fail(
+                    "invoke waited for terminal input instead of using empty params"
+                )
+        finally:
+            os.close(primary)
+        assert proc.returncode == 1
+        assert json.loads(out) == {
+            "ok": False,
+            "error": {
+                "code": "config_invalid",
+                "message": "module unifi_wifi is not enabled in the config",
+            },
+        }
 
     def test_bad_params(self, tmp_path):
         code, out, err = run_cli(

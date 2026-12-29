@@ -341,6 +341,21 @@ def _real_stdin_buffer() -> object:
         return None
 
 
+def _stdin_is_terminal(stream_in: object) -> bool:
+    """True only when the params stream is an interactive terminal.
+
+    A stream with no ``isatty``, or whose ``isatty()`` raises, counts
+    as not a terminal: piped and redirected input must still be read.
+    """
+    isatty = getattr(stream_in, "isatty", None)
+    if not callable(isatty):
+        return False
+    try:
+        return bool(isatty())
+    except Exception:
+        return False
+
+
 # Drop-ins for retired commands, removed on install and upgrade.
 # Anything else unknown is left in place with a stale warning: only
 # these fixed names are ever deleted.
@@ -782,6 +797,10 @@ def _main_guarded(
             if args.params is not None:
                 raw: bytes | str | dict | None = args.params
             elif stream_in is None:
+                raw = b""
+            elif _stdin_is_terminal(stream_in):
+                # A terminal with no --params: use empty params instead
+                # of waiting for typed input, exactly as blank input does.
                 raw = b""
             else:
                 try:
