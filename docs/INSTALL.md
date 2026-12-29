@@ -28,6 +28,8 @@ change a checkout it owns. Use a View Only UniFi account and type sudo
 commands yourself. Muse can edit config and run checks. Enter secrets only
 at the hidden prompts on the Pi. Keep them out of config and chats with Muse.
 
+After step 2, you can ask Muse to walk you through steps 3–5. Enter secrets only on the Pi.
+
 ## 3. Connect UniFi
 
 In **Admins & Users** on your UniFi console, create a dedicated local
@@ -113,8 +115,15 @@ housesitter doctor --check
 - **UniFi:** Look for `account role: View Only (verified from the API)`.
   If doctor says the role is unverified, confirm it in **Admins & Users**.
 - **Home Assistant:** Look for `Home Assistant answered and accepted the token`.
-  Doctor reports account access as unverified and tells you to treat the
-  token as able to control devices, even with **Administrator** off.
+  An administrator finding means you can reduce access by turning off
+  **Administrator** for the dedicated user or replacing a token made
+  under a different user. A verified non-admin token can still control
+  devices. If access is unverified, confirm in **Settings → People → Users**
+  that **Administrator** is off for the user who made the token.
+
+If Muse is walking you through setup and doctor finds a broader role,
+Muse explains the risk and offers the fix. If you want to keep that
+access, you can type **I UNDERSTAND** to continue.
 
 Config and secret changes need no Muse restart. If you opened a separate
 shell in step 2, type `exit` now.

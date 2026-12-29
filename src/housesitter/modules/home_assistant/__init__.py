@@ -73,6 +73,29 @@ _HTTP_WARNING = (
     "unencrypted"
 )
 
+# Doctor's access check: HA needs ``agent_id`` before it looks up a
+# backup, so this request can never download one. Only the status is
+# read; the pattern below is this path regex-escaped (note the
+# escaped hyphens).
+_ACCESS_PROBE_PATH = "/api/backup/download/housesitter-access-check"
+_ACCESS_PROBE_PATTERN = r"/api/backup/download/housesitter\-access\-check"
+# Fixed doctor text. The probe body is never echoed (rule 8).
+_ACCESS_ADMIN = (
+    "problem: this token belongs to an administrator. In Home "
+    "Assistant, turn Administrator off for the Housesitter user, or "
+    "create a new token while signed in as that user."
+)
+_ACCESS_NOT_ADMIN = (
+    "account access: not an administrator (verified from the API). "
+    "This token can still control devices: Home Assistant has no "
+    "read-only token. Housesitter only sends reads."
+)
+_ACCESS_UNVERIFIED = (
+    "account access: not verified. Treat this token as able to "
+    "control devices: Home Assistant users made in Settings can, "
+    "even with Administrator off. Housesitter only sends reads."
+)
+
 
 def _snapshot_fields() -> tuple:
     f = sdk.Field
@@ -217,6 +240,31 @@ def _fetch(session: object, path: str, token: str, root_type: type) -> object:
     if type(body) is not root_type:
         raise sdk.CommandError("upstream_unexpected", _UNEXPECTED)
     return body
+
+
+def _access_finding(session: object, token: str) -> str:
+    """One fixed line about whether the token belongs to an administrator.
+
+    Looks only at the probe status, never the body: 400 means an
+    administrator answered (HA wants the missing ``agent_id``), 401
+    means a non-administrator was refused. ``/api/config`` already
+    accepted the token, so 401 here is an access finding, not an auth
+    failure. Any other outcome leaves access unverified without
+    failing the check. Only transport failures are caught: a
+    programming error such as ``NotAllowed`` propagates.
+    """
+    try:
+        response = session.get(
+            _ACCESS_PROBE_PATH,
+            headers={"Authorization": "Bearer " + token},
+        )
+    except sdk.UpstreamError as exc:
+        if exc.code == "upstream_auth" and exc.status == 401:
+            return _ACCESS_NOT_ADMIN
+        return _ACCESS_UNVERIFIED
+    if response.status == 400:
+        return _ACCESS_ADMIN
+    return _ACCESS_UNVERIFIED
 
 
 def _cleaned(value: str) -> str:
@@ -459,6 +507,8 @@ class HomeAssistant(sdk.Module):
     }
     http_allow = (
         sdk.Allow("GET", r"/api/config"),
+        # doctor only: the access-check probe. Query refused.
+        sdk.Allow("GET", _ACCESS_PROBE_PATTERN),
         sdk.Allow("GET", r"/api/states"),
         sdk.Allow("GET", _HISTORY_PATH_PATTERN, allow_query=True),
     )
@@ -541,18 +591,20 @@ class HomeAssistant(sdk.Module):
     )
 
     def check(self, ctx: sdk.Context) -> list:
-        """Read-only doctor check: the token is accepted."""
+        """Read-only doctor check: the token is accepted, then probe access."""
         token, _domains = _prepare(ctx)
         session = _open(ctx)
         try:
             _fetch(session, "/api/config", token, dict)
+            # The token travels only in the Authorization header: drop
+            # any cookie the first response set before the probe.
+            session.clear_auth()
+            access = _access_finding(session, token)
         finally:
             _close(session)
         lines = [
             "Home Assistant answered and accepted the token",
-            "account access: not verified. Treat this token as able to "
-            "control devices: Home Assistant users made in Settings can, "
-            "even with Administrator off. Housesitter only sends reads.",
+            access,
         ]
         if _uses_plain_http(ctx.config):
             lines.append(_HTTP_WARNING)

@@ -1470,6 +1470,52 @@ class TestFormats:
             == "read"
         )
 
+    def test_allow_use_marks_home_assistant_probe(self):
+        from housesitter.modules.home_assistant import HomeAssistant
+
+        (probe,) = [
+            entry for entry in HomeAssistant.http_allow
+            if "backup" in entry.pattern
+        ]
+        assert probe.method == "GET"
+        assert (
+            status._allow_use(probe) == "read (doctor --check only)"
+        )
+
+    def test_allow_use_leaves_other_home_assistant_reads_plain(self):
+        from types import SimpleNamespace
+
+        from housesitter.modules.home_assistant import HomeAssistant
+
+        others = [
+            entry for entry in HomeAssistant.http_allow
+            if "backup" not in entry.pattern
+        ]
+        assert len(others) == 3
+        for entry in others:
+            assert status._allow_use(entry) == "read"
+        # Near misses of the probe pattern stay plain reads too.
+        for pattern in (
+            "/api/backup/download/other-backup-id",
+            "/api/backup/download/housesitter-access-check/trailing",
+            # The live pattern is regex-escaped: unescaped hyphens differ.
+            "/api/backup/download/housesitter-access-check",
+        ):
+            assert (
+                status._allow_use(
+                    SimpleNamespace(method="GET", pattern=pattern)
+                )
+                == "read"
+            )
+        assert (
+            status._allow_use(SimpleNamespace(
+                method="POST",
+                pattern=(r"/api/backup/download/"
+                         r"housesitter\-access\-check"),
+            ))
+            == "read"
+        )
+
     def test_host_port_parsing(self):
         assert status._host_port({}) == (None, None)
         assert status._host_port({"base_url": None}) == (None, None)

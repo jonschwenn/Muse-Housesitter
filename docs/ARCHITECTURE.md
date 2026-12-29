@@ -44,7 +44,7 @@ supplies them:
 |------|-----|
 | **Drop-in commands** (primary) | `housesitter install-commands` writes one SDK drop-in JSON file per command into `/etc/musegadget/commands.d/`. Muse sees them next to the built-ins, with their descriptions and parameters. After a `systemctl restart musegadget` they are callable. |
 | **CLI via `system.run`** (fallback) | `housesitter invoke <command> --params '{...}'` prints the same envelope. This is useful before the drop-ins are installed, and for Muse to explore. |
-| **`housesitter.describe`** | Returns the list of installed modules and each module's `SKILL.md`, so Muse gets its guidance from the device, versioned with the code. |
+| **`housesitter.describe`** | Returns the core setup guide, the list of installed modules, and each module's `SKILL.md`, so Muse gets its guidance from the device, versioned with the code. |
 | **Paging via `get`** | A module can save full results and declare a paging command (often `get`). When output is truncated, `more` gives the next call. Paging handlers run through the same identifier policy. |
 
 Housesitter does **not** use `musegadget send-user-msg` in v1. Muse
@@ -133,7 +133,11 @@ they print the musegadget restart command and warning.
 The core commands run through the runner and return envelopes with module
 `housesitter` and schemas `housesitter.describe/1` and `housesitter.doctor/1`.
 
-`describe` returns `data.modules` and `data.core_commands`. Each module has
+`describe` returns `data.modules`, `data.core_commands`, and `data.setup_skill`.
+`setup_skill` contains the text of the packaged `core/SKILL.md` even
+when no module is enabled. It is null with an envelope warning if the
+guide is missing or over 32 KiB. The schema remains `housesitter.describe/1`.
+Each module has
 `id`, `title`, `version`, `third_party`, `enabled`, `skill`, and `commands`.
 Each command has `name`, `description`, `required`, `optional`, and
 `timeout_ms`. `required` and `optional` are lists sorted by parameter name,

@@ -45,6 +45,11 @@ Behaviour notes:
   ``GET /api/history/period/<start>`` with any query). A read answers
   401 unless it carries a non-empty bearer token, or always with
   ``--reject-token``; anything else is 404, like the UniFi unknown paths.
+* The HA access-check probe
+  (``GET /api/backup/download/housesitter-access-check``) answers 401
+  by default, or 400 with ``--admin-role``; a missing or empty bearer
+  token (or ``--reject-token``) is still 401 on this route too. The
+  bodies are invented: doctor reads only the status.
 """
 
 from __future__ import annotations
@@ -82,6 +87,9 @@ _SITE_SELF_RE = re.compile(r"^/proxy/network/api/s/([A-Za-z0-9_-]{1,64})/self$")
 # The window start is one path segment; the history query is accepted but
 # ignored, so every window serves the same invented fixture.
 _HA_HISTORY_RE = re.compile(r"^/api/history/period/[^/?\s]+(\?.*)?$")
+# The exact probe path doctor --check reads (same bearer check as the
+# other HA routes, then 400 for --admin-role, else 401).
+_HA_ACCESS_PROBE_PATH = "/api/backup/download/housesitter-access-check"
 # Which invented fixture file answers each stat endpoint. "typical" is the
 # small house in unifi_os_*.json; "empty" answers no APs and no clients;
 # "large" replays the bulk-client sta fixture. Every set reuses the existing
@@ -209,6 +217,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_ha_get(self):
         path = self.path or ""
+        if path == _HA_ACCESS_PROBE_PATH:
+            self._ha_access_probe()
+            return
         if path == "/api/config":
             key = "config"
         elif path == "/api/states":
@@ -225,6 +236,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         name = self.server.fixture_files[key]
         self._send_json(json.loads(_ha_fixture(name).decode("utf-8")))
+
+    def _ha_access_probe(self):
+        # What doctor --check reads after /api/config: a bad token is
+        # still 401 on every route, an administrator gets HA's 400 for
+        # the missing agent_id, and anyone else gets 401. Bodies are
+        # invented; only the status matters.
+        if self.server.reject_token or not _has_bearer(
+            self.headers.get("Authorization")
+        ):
+            self._send_json({"message": "Unauthorized"}, status=401)
+            return
+        if self.server.admin_role:
+            self._send_json({"message": "Bad request"}, status=400)
+            return
+        self._send_json({"message": "Unauthorized"}, status=401)
 
     def do_POST(self):
         if self.server.module == "home_assistant":
@@ -328,7 +354,8 @@ def main(argv=None):
     parser.add_argument(
         "--admin-role",
         action="store_true",
-        help="answer the self record as an admin (role-problem evidence).",
+        help=("answer as an admin: the UniFi self record, or the HA "
+              "access probe's 400 (role-problem evidence)."),
     )
     args = parser.parse_args(argv)
     server = build_server(

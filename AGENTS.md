@@ -316,7 +316,7 @@ scripts/   pr_evidence.py
 web/       status.css
 src/housesitter/
   sdk.py              public module API: Module, Command, Param, Context, Result
-  core/               CLI, registry, config, secrets, http, envelope, storage, dropins
+  core/               CLI, registry, config, secrets, http, envelope, storage, dropins, SKILL.md
   modules/<id>/       __init__.py (the Module), SKILL.md, normalise.py, ...
 tests/
   conformance/  modules/<id>/  fixtures/<id>/  live/

@@ -1327,3 +1327,27 @@ against Opus 5.5 with subtler planted bugs and a design critique (D51).
   houses gives Muse two shapes to learn. Dropping `radio_count` too would
   hide when a band has more than one radio.
 - **Status.** In effect from this PR. A two-way door.
+
+### D56. Setup guide for Muse in describe (2026-12-29, Jon)
+
+- **Decision.** Package `core/SKILL.md` and return its text in
+  `housesitter.describe` as `data.setup_skill`, even with no module enabled.
+  Keep schema `housesitter.describe/1` and the 32 KiB guide cap. A missing
+  or oversized guide gives null and an envelope warning.
+  Doctor checks whether the Home Assistant token belongs to an
+  administrator after verifying that the token works. During setup,
+  Muse explains a finding of extra access, offers the lower-access
+  setup, and waits for the owner to type **I UNDERSTAND** or a clear
+  equivalent if they want to continue with that access. The choice
+  applies until the account or credential changes.
+  [Home Assistant check](modules/home_assistant.md#81-access-check)
+- **Why.** Muse can help the owner set up dedicated accounts, keep secrets
+  on the Pi and check what level of access each system granted. Owners
+  can knowingly choose how much access to grant.
+- **Rejected.** A separate `housesitter.setup` command would add a drop-in
+  just to return text. Keeping the steps only in `INSTALL.md` assumes Muse
+  can read the repo. Refusing collection would overrule an owner who
+  understands the risk and chooses to proceed. A config setting to record
+  the acknowledgement would add state to maintain. Doctor continues to
+  report what it finds.
+- **Status.** In effect from this PR. A two-way door.
