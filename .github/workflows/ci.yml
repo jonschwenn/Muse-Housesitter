@@ -16,8 +16,9 @@
 #   fake the evidence in its own run, but it cannot get a green
 #   `ci-ok`/`ci-guard` pair onto `main` through the guard.
 # - The evidence job runs PR code (the report builder) with a read-only
-#   token. A report build failure fails `evidence` and `ci-ok`. See
-#   docs/REVIEW.md, "Evidence".
+#   token. A report build failure, or a scenario that exits with a code it
+#   doesn't expect (D63), fails `evidence` and `ci-ok`. See docs/REVIEW.md,
+#   "Evidence".
 # - Checkouts don't persist credentials.
 name: CI
 

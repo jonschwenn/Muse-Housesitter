@@ -290,7 +290,9 @@ handoff's "license not chosen; don't publish."
     maintain, or write permission (collaborator permission from the API,
     not `author_association`; D32).
   - The `main` ruleset requires `ci-ok` **and** `ci-guard`.
-- **What is protected:** `.github/**` (workflows, ruleset, templates);
+- **What was protected at first** (the current list is in
+  [`scripts/ci_guard.py`](../scripts/ci_guard.py); D48 and D63 changed it):
+  `.github/**` (workflows, ruleset, templates);
   `tests/test_hygiene.py` (pins the repo-hygiene scan);
   `scripts/hygiene_scan.py` (the trusted scanner);
   `tests/core/helpers.py` (conformance helper);

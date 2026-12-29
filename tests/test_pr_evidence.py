@@ -2716,6 +2716,20 @@ def _main_args(base: Path, head: Path, out: Path, results_out: Path) -> list:
     ]
 
 
+@pytest.mark.parametrize("bad", [True, None, "1", 1.0, -1, 256])
+def test_expect_exit_must_be_an_exit_code(tmp_path, bad):
+    head = make_tree(
+        tmp_path, "head", None, [*VERSION, {"id": "x", "argv": [], "expect_exit": bad}])
+    with pytest.raises(pr_evidence.ScenariosError, match=r"scenarios\[1\].*expect_exit"):
+        pr_evidence.load_scenarios(head)
+
+
+@pytest.mark.parametrize("good", [0, 255])
+def test_expect_exit_limits_are_accepted(tmp_path, good):
+    head = make_tree(tmp_path, "head", None, [{**VERSION[0], "expect_exit": good}])
+    assert pr_evidence.load_scenarios(head)[0][0]["expect_exit"] == good
+
+
 def test_main_fails_on_an_unexpected_exit_but_writes_the_report(tmp_path, capsys):
     scenarios = [*VERSION, {"id": "bad", "argv": ["--nope"]}]
     base = make_tree(tmp_path, "base", "1.0.0", [])

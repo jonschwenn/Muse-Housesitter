@@ -179,7 +179,7 @@ environment variables. PR content stays data throughout.
 A test in `tests/test_ci_guard.py`
 checks that local imports from `tests/` and file loads from `scripts/`
 used by protected suites are also protected (the full path list is in
-D16). It follows imports transitively, including static imports at any
+[`scripts/ci_guard.py`](../scripts/ci_guard.py)). It follows imports transitively, including static imports at any
 depth, relative imports, `from package import submodule`, parent package
 `__init__.py` files, and `tests.*` imports from the repository root.
 It also covers literal-string `import_module` and `__import__` calls,

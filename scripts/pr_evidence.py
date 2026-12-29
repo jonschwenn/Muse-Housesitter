@@ -465,8 +465,9 @@ def load_scenarios(tree: Path) -> tuple[list[dict], list[str]]:
     Every scenario must be an object with an id matching
     ``[A-Za-z0-9_.-]{1,64}`` and, if present, a string title of at most 200
     characters with no control characters or lone surrogates; ids must be
-    unique. Errors name the scenario's position and show only a short
-    escaped piece of the bad value.
+    unique; ``expect_exit`` is a whole number from 0 to 255.
+    Errors name the scenario's position and show only a short escaped piece
+    of the bad value.
     """
     path = tree / SCENARIOS
     if not path.exists():
@@ -514,6 +515,13 @@ def load_scenarios(tree: Path) -> tuple[list[dict], list[str]]:
         seen[ident] = index
         if "title" in scenario:
             _check_title(where, scenario["title"])
+        # A boolean is refused too: True == 1, so it would accept exit 1.
+        expected = scenario.get("expect_exit", 0)
+        if type(expected) is not int or not 0 <= expected <= 255:
+            raise ScenariosError(
+                f"{where} has a bad expect_exit: must be a whole number from "
+                f"0 to 255, got {_preview(expected)}"
+            )
     return scenarios, data.get("volatile_keys", [])
 
 
