@@ -18,6 +18,7 @@ bash ~/Muse-Housesitter/install/install.sh install --run-as "$(whoami)" --with-d
 
 The installer restarts `musegadget`, which stops any command Muse is running.
 Add `--dry-run` to the install command to preview it.
+Set `NO_COLOR=1` to turn off the installer's terminal art.
 
 If you installed the SDK with a different `--run-as` account, replace
 `"$(whoami)"` with that account's name and do steps 3–5 in a shell opened
@@ -179,6 +180,11 @@ Run this yourself on the Pi. Your settings and saved data are kept.
 cd ~/Muse-Housesitter && git pull --ff-only && bash install/install.sh upgrade --restart-musegadget
 ```
 
+The upgrade restarts the status page service if it is running or waiting
+for an automatic restart, and leaves an owner-stopped service stopped.
+After restarting, the installer checks once a second for up to 20 checks
+and says so in the summary if it never sees five active checks in a row.
+
 If you want to connect Home Assistant over HTTP after upgrading, give Muse
 the HTTP address you use at home. Muse updates the settings and checks
 the connection. See [Connect Home Assistant](#4-connect-home-assistant)
@@ -212,6 +218,7 @@ Delete the UniFi account and revoke the Home Assistant token you created.
 | `upstream_auth` | Check the UniFi username, password, and account access, or the Home Assistant token. |
 | `timeout` | Check that the Pi can reach the system on the configured port. |
 | Muse can't see the commands | Run `sudo journalctl -u musegadget \| grep commands`. Look for `housesitter.describe`. If the SDK is too old, update it. |
+| `housesitter-serve: restarted, but not staying up` | The upgrade completes. Run `sudo journalctl -u housesitter-serve -n 20` and look for startup errors, such as a config that names an unknown module. |
 | Install failed partway | Fix the reported error, run `bash ~/Muse-Housesitter/install/install.sh uninstall`, then repeat the install command in step 2. |
 
 [sdk]: https://github.com/facebookincubator/muse-gadget-sdk/tree/main/linux

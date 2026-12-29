@@ -42,10 +42,23 @@ def lab(tmp_path, monkeypatch):
     home.mkdir(parents=True)
     sudo_log = tmp_path / "sudo.log"
     sudo_log.write_text("", encoding="utf-8")
+    systemctl_log = tmp_path / "systemctl.log"
+    systemctl_log.write_text("", encoding="utf-8")
+    sleep_log = tmp_path / "sleep.log"
+    sleep_log.write_text("", encoding="utf-8")
 
     write_shim(
         shim / "sudo",
-        'printf "%s\\n" "$*" >> "$FAKE_SUDO_LOG"\nexit 0\n',
+        'printf "%s\\n" "$*" >> "$FAKE_SUDO_LOG"\n'
+        'if [ "${FAKE_SUDO_FAIL_RESTART:-0}" = "1" ]; then\n'
+        '  case "$*" in\n'
+        '    "systemctl restart housesitter-serve") exit 1 ;;\n'
+        "  esac\n"
+        "fi\n"
+        # Real sudo install reads its piped input; a fake that exits
+        # first breaks the pipe at random under pipefail.
+        'case " $* " in *" /dev/stdin "*) cat >/dev/null ;; esac\n'
+        "exit 0\n",
     )
     write_shim(
         shim / "id",
@@ -68,12 +81,47 @@ def lab(tmp_path, monkeypatch):
         "fi\n"
         "exit 2\n",
     )
+    # systemctl: log every call. is-active prints a state word and exits
+    # 0 only for "active", like the real one. FAKE_SYSTEMCTL_STATES, when
+    # set, is a comma-separated cycle of answers, one word per is-active
+    # call; otherwise FAKE_SYSTEMCTL_ACTIVE=1 answers "active" and
+    # anything else answers "inactive".
     write_shim(
         shim / "systemctl",
         'printf "%s\\n" "$*" >> "$FAKE_SYSTEMCTL_LOG"\n'
         'if [ "$1" = "is-active" ]; then\n'
-        '  [ "${FAKE_SYSTEMCTL_ACTIVE:-0}" = "1" ] && exit 0 || exit 3\n'
+        '  if [ -n "${FAKE_SYSTEMCTL_STATES:-}" ]; then\n'
+        '    seq_file="${FAKE_SYSTEMCTL_LOG}.idx"\n'
+        '    idx=$(cat "$seq_file" 2>/dev/null || echo 0)\n'
+        '    case "$idx" in "" | *[!0-9]*) idx=0 ;; esac\n'
+        '    count=1; rest="$FAKE_SYSTEMCTL_STATES"\n'
+        '    while [ "${rest#*,}" != "$rest" ]; do\n'
+        '      count=$((count + 1)); rest="${rest#*,}"\n'
+        "    done\n"
+        '    pick=$((idx % count))\n'
+        '    rest="$FAKE_SYSTEMCTL_STATES"\n'
+        '    while [ "$pick" -gt 0 ]; do\n'
+        '      rest="${rest#*,}"; pick=$((pick - 1))\n'
+        "    done\n"
+        '    word="${rest%%,*}"\n'
+        '    echo $((idx + 1)) > "$seq_file"\n'
+        '    printf "%s\\n" "$word"\n'
+        '    [ "$word" = "active" ] && exit 0 || exit 3\n'
+        "  fi\n"
+        '  if [ "${FAKE_SYSTEMCTL_ACTIVE:-0}" = "1" ]; then\n'
+        '    printf "active\\n"; exit 0\n'
+        "  else\n"
+        '    printf "inactive\\n"; exit 3\n'
+        "  fi\n"
         "fi\n"
+        "exit 0\n",
+    )
+
+    # sleep: instant, but logged, so the stays-up polls stay fast and
+    # their count is observable.
+    write_shim(
+        shim / "sleep",
+        'printf "%s\\n" "$*" >> "$FAKE_SLEEP_LOG"\n'
         "exit 0\n",
     )
 
@@ -96,7 +144,10 @@ def lab(tmp_path, monkeypatch):
         "FAKE_USER": USER,
         "FAKE_HOME": str(home),
         "FAKE_SUDO_LOG": str(sudo_log),
-        "FAKE_SYSTEMCTL_LOG": str(tmp_path / "systemctl.log"),
+        "FAKE_SYSTEMCTL_LOG": str(systemctl_log),
+        "FAKE_SLEEP_LOG": str(sleep_log),
+        "FAKE_SYSTEMCTL_STATES": "",
+        "FAKE_SUDO_FAIL_RESTART": "0",
         "FAKE_UID": "1000",
         "FAKE_EUID": "1000",
         "FAKE_GROUPS": USER,
@@ -111,6 +162,8 @@ def lab(tmp_path, monkeypatch):
         "root": root,
         "home": home,
         "sudo_log": sudo_log,
+        "systemctl_log": systemctl_log,
+        "sleep_log": sleep_log,
         "ss_log": tmp_path / "ss.log",
     }
 
@@ -129,6 +182,17 @@ def run_script(*argv, stdin=""):
 def sudo_calls(lab):
     # type: (dict) -> str
     return lab["sudo_log"].read_text(encoding="utf-8")
+
+
+def is_active_calls(lab):
+    # type: (dict) -> int
+    lines = lab["systemctl_log"].read_text(encoding="utf-8").splitlines()
+    return sum(1 for line in lines if line.startswith("is-active"))
+
+
+def sleep_calls(lab):
+    # type: (dict) -> list
+    return lab["sleep_log"].read_text(encoding="utf-8").splitlines()
 
 
 def test_help_and_no_args():
@@ -1096,6 +1160,9 @@ def installing_lab(lab, tmp_path, monkeypatch):
         '&& [ "$7" = "sh" ] && [ "$8" = "$FAKE_HOME" ]; then\n'
         f'  case "$6" in {allowed}) shift 3; exec "$@" ;; esac\n'
         'fi\n'
+        # Real sudo install reads its piped input; a fake that exits
+        # first breaks the pipe at random under pipefail.
+        'case " $* " in *" /dev/stdin "*) cat >/dev/null ;; esac\n'
         'exit 0\n',
     )
     return lab
@@ -1459,3 +1526,205 @@ def test_real_upgrade_with_stale_stamp_and_git_failing_installs_unstamped(
     assert not Path(os.environ["FAKE_STAMP_CAPTURE"]).exists()
     assert not (ROOT / "src" / "housesitter" / "_build.json").exists()
     assert "done: upgrade complete" in proc.stdout
+
+
+# -- serve restart check -------------------------------------------------------
+#
+# Upgrades restart housesitter-serve when it is running, then check it
+# stays up. A crash-looping unit answers "activating" between restarts,
+# which the old is-active --quiet check read as stopped and left alone.
+
+STAYING_UP_LINE = "checking that housesitter-serve stays up"
+NOT_STAYING_UP_LINE = (
+    "housesitter-serve: restarted, but not staying up "
+    "(see: sudo journalctl -u housesitter-serve -n 20)"
+)
+
+
+def seed_restartable_upgrade(lab):
+    # type: (dict) -> None
+    make_upgrade_stub(lab["root"] / "opt" / "housesitter")
+    write_serve_unit(lab["root"])
+
+
+@pytest.mark.parametrize("state", ["active", "activating", "reloading"])
+def test_real_upgrade_restarts_a_running_serve(lab, monkeypatch, state):
+    # A unit waiting for its automatic restart answers "activating": it
+    # is running and must be restarted, never left stopped.
+    seed_restartable_upgrade(lab)
+    monkeypatch.setenv(
+        "FAKE_SYSTEMCTL_STATES", ",".join([state] + ["active"] * 5)
+    )
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "systemctl restart housesitter-serve" in sudo_calls(lab)
+    assert STAYING_UP_LINE in out
+    assert "restarted: housesitter-serve" in out
+    assert "left stopped" not in out
+    assert NOT_STAYING_UP_LINE not in out
+    # One state read, then five polls to reach five in a row.
+    assert is_active_calls(lab) == 6
+    assert sleep_calls(lab) == ["1"] * 4
+
+
+@pytest.mark.parametrize(
+    "state", ["inactive", "failed", "unknown", "deactivating"]
+)
+def test_real_upgrade_leaves_a_stopped_serve_stopped(lab, monkeypatch, state):
+    # Never start a unit the owner stopped: only active, activating and
+    # reloading are restarted. Anything else keeps the old text.
+    seed_restartable_upgrade(lab)
+    monkeypatch.setenv("FAKE_SYSTEMCTL_STATES", state)
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "systemctl restart housesitter-serve" not in sudo_calls(lab)
+    assert "housesitter-serve: not running; left stopped" in out
+    assert STAYING_UP_LINE not in out
+    assert NOT_STAYING_UP_LINE not in out
+    assert is_active_calls(lab) == 1
+    assert sleep_calls(lab) == []
+
+
+def test_real_upgrade_reports_a_flapping_serve(lab, monkeypatch):
+    # active/activating forever is never five in a row: the upgrade
+    # still finishes with the full summary and exit 0, and the polls
+    # stop after 20.
+    seed_restartable_upgrade(lab)
+    monkeypatch.setenv("FAKE_SYSTEMCTL_STATES", "active,activating")
+    proc = run_script("upgrade", "--restart-musegadget")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "done: upgrade complete" in out
+    assert "version: housesitter 0.1.0 -> housesitter 0.1.0" in out
+    assert "drop-ins: installed 4, removed retired 1" in out
+    assert "restarted: musegadget" in out.splitlines()
+    assert "restarted: housesitter-serve" not in out
+    assert NOT_STAYING_UP_LINE in out
+    assert "left stopped" not in out
+    assert is_active_calls(lab) == 21
+    assert sleep_calls(lab) == ["1"] * 19
+
+
+def test_real_upgrade_counts_five_consecutive_active(lab, monkeypatch):
+    # Four actives, a wobble that resets the count, then five: up, after
+    # ten polls and nine one-second waits.
+    seed_restartable_upgrade(lab)
+    monkeypatch.setenv(
+        "FAKE_SYSTEMCTL_STATES",
+        ",".join(
+            ["active"] + ["active"] * 4 + ["activating"] + ["active"] * 5
+        ),
+    )
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "restarted: housesitter-serve" in out
+    assert NOT_STAYING_UP_LINE not in out
+    assert is_active_calls(lab) == 11
+    assert sleep_calls(lab) == ["1"] * 9
+
+
+@pytest.mark.parametrize(
+    "polls, up",
+    [
+        (["activating"] * 15 + ["active"] * 5, True),
+        (["activating"] * 16 + ["active"] * 4, False),
+    ],
+    ids=["fifth-active-on-poll-20", "four-active-at-poll-20"],
+)
+def test_real_upgrade_poll_limit_boundary(lab, monkeypatch, polls, up):
+    # Exactly at the poll limit: the fifth consecutive active landing on
+    # poll 20 counts as up; only four by then does not.
+    seed_restartable_upgrade(lab)
+    monkeypatch.setenv(
+        "FAKE_SYSTEMCTL_STATES", ",".join(["activating"] + polls)
+    )
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert STAYING_UP_LINE in out
+    assert is_active_calls(lab) == 21
+    assert sleep_calls(lab) == ["1"] * 19
+    if up:
+        assert "restarted: housesitter-serve" in out
+        assert NOT_STAYING_UP_LINE not in out
+    else:
+        assert NOT_STAYING_UP_LINE in out
+        assert "restarted: housesitter-serve" not in out
+
+
+def test_real_upgrade_survives_a_failing_restart(lab, monkeypatch):
+    # The restart itself failing must not abort the script under set -e:
+    # full summary, exit 0, serve omitted from the restarted line.
+    seed_restartable_upgrade(lab)
+    monkeypatch.setenv("FAKE_SYSTEMCTL_ACTIVE", "1")
+    monkeypatch.setenv("FAKE_SUDO_FAIL_RESTART", "1")
+    proc = run_script("upgrade", "--restart-musegadget")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "systemctl restart housesitter-serve" in sudo_calls(lab)
+    assert "done: upgrade complete" in out
+    assert "restarted: musegadget" in out.splitlines()
+    assert (
+        "housesitter-serve: restart failed "
+        "(run: sudo systemctl restart housesitter-serve)"
+    ) in out.splitlines()
+    assert NOT_STAYING_UP_LINE not in out
+    assert STAYING_UP_LINE not in out
+    assert "left stopped" not in out
+    assert is_active_calls(lab) == 1
+    assert sleep_calls(lab) == []
+
+
+def test_upgrade_dry_run_with_activating_plans_the_restart(lab, monkeypatch):
+    # A dry run plans the restart for an activating unit but never polls.
+    make_installed_housesitter(lab["root"] / "opt" / "housesitter")
+    write_serve_unit(lab["root"])
+    monkeypatch.setenv("FAKE_SYSTEMCTL_STATES", "activating")
+    proc = run_script("upgrade", "--dry-run")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "would run: sudo systemctl restart housesitter-serve" in out
+    assert "left stopped" not in out
+    assert STAYING_UP_LINE not in out
+    assert is_active_calls(lab) == 1
+    assert sleep_calls(lab) == []
+    assert proc.stdout.splitlines()[-1] == "dry run: nothing was changed"
+    assert sudo_calls(lab) == ""
+
+
+def test_real_upgrade_without_systemctl_leaves_serve_stopped(
+    lab, monkeypatch, tmp_path
+):
+    # No systemctl on PATH: the unit counts as not running and is left
+    # stopped, never started.
+    import shutil as shutil_mod
+
+    seed_restartable_upgrade(lab)
+    bindir = tmp_path / "bindir"
+    bindir.mkdir()
+    for tool in ("bash", "python3", "uname", "grep", "cut", "dirname", "sleep"):
+        found = shutil_mod.which(tool)
+        assert found, tool
+        (bindir / tool).symlink_to(found)
+    nosys = tmp_path / "nosys"
+    nosys.mkdir()
+    shim = lab["home"].parents[1] / "shim" / "bin"
+    for entry in shim.iterdir():
+        if entry.name != "systemctl":
+            (nosys / entry.name).symlink_to(entry)
+    monkeypatch.setenv("PATH", str(nosys) + os.pathsep + str(bindir))
+    missing = subprocess.run(
+        ["bash", "-c", "command -v systemctl || echo MISSING"],
+        capture_output=True, text=True, timeout=30,
+    )
+    assert missing.stdout.strip() == "MISSING"
+    proc = run_script("upgrade")
+    assert proc.returncode == 0, proc.stderr
+    out = proc.stdout
+    assert "housesitter-serve: not running; left stopped" in out
+    assert "systemctl restart housesitter-serve" not in sudo_calls(lab)
+    assert STAYING_UP_LINE not in out
+    assert NOT_STAYING_UP_LINE not in out
