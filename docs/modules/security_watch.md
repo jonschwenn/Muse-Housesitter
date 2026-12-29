@@ -124,13 +124,13 @@ U marks untrusted text. The last four rows of this table belong to `ack`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `wake` | string | Ids of items and problems Muse should look at now. **Empty means stay asleep.** |
-| `items` | object | Every tracked flaw that affects the home, might affect it, or needs reading. Items in `wake` come first, then newest first. |
-| `problems` | object | What is wrong with the watch itself. |
-| `sources` | object | One row for each source. |
-| `installed` | object | The versions used for the comparison. |
-| `not_watched` | string | Constant names, sorted: `apple`, `esphome`, `ha_phone_apps` and `zwave_js` always; `unifi_access`, `unifi_connect`, `unifi_other_devices`, `unifi_protect` and `unifi_talk` with `unifi_wifi` on. `home_assistant` or `unifi` if that module is off. |
-| `unmatched` | string, U | Product names and device models from §5.2 that the module can't place. At most 50, each up to 64 characters. |
+| `wake[]` | string | Ids of items and problems Muse should look at now. **Empty means stay asleep.** |
+| `items` | array of objects | Every tracked flaw that affects the home, might affect it, or needs reading. Items in `wake` come first, then newest first. |
+| `problems` | array of objects | What is wrong with the watch itself. |
+| `sources` | array of objects | One row for each source. |
+| `installed` | array of objects | The versions used for the comparison. |
+| `not_watched[]` | string | Constant names, sorted: `apple`, `esphome`, `ha_phone_apps` and `zwave_js` always; `unifi_access`, `unifi_connect`, `unifi_other_devices`, `unifi_protect` and `unifi_talk` with `unifi_wifi` on. `home_assistant` or `unifi` if that module is off. |
+| `unmatched[]` | string, U | Product names and device models from §5.2 that the module can't place. At most 50, each up to 64 characters. |
 | `id` | string | The item `ack` recorded. |
 | `outcome` | string | `told_owner` or `no_action`, as sent. |
 | `relation` | string | `affected`, `unknown` or `not_affected`. |
@@ -152,7 +152,7 @@ U marks untrusted text. The last four rows of this table belong to `ack`.
 | `needs_reading` | boolean | True for a blog post whose facts are only in its text. |
 | `severity` | string? | `critical`, `high`, `medium` or `low`, as the source rates it. The highest one that applies. |
 | `known_exploited` | boolean? | True if any of its CVEs is in KEV. False means not listed there. Null if KEV has never been read or the item has no CVE. |
-| `cves[]` | string | CVE ids, at most 50. |
+| `cves` | array of strings | CVE ids, at most 50. |
 | `cve_count` | integer | All of them. |
 | `status` | string | `new`, `reminder`, `waiting` (sent, not acknowledged), `acked` or `listed` (hasn't woken Muse, for example because it doesn't meet §5.4). |
 
@@ -369,6 +369,14 @@ If the schedule itself stops, `check` can't say so. `housesitter doctor --check`
 reports a last check over 2 hours old, from local state and without contacting
 the feeds. The status page shows the time of the last run.
 
+`doctor --check` returns these lines, and contacts nothing:
+
+- `problem: neither home_assistant nor unifi_wifi is enabled, so no versions are compared`
+- `problem: no security check has run yet`
+- `problem: the last security check was more than 2 hours ago`, also when the
+  recorded time is more than 2 hours in the future
+- `The last security check was within the last 2 hours`
+
 ## 6. State
 
 `state.json` holds the last attempt, last success, failures and cache
@@ -381,6 +389,10 @@ UniFi records and blog posts leave after 400 days. A UniFi record in KEV stays.
 `check` reads the state, contacts the feeds without a lock, then merges its
 results under the lock. An `ack` that arrives meanwhile is kept. Comparing and
 deciding what wakes Muse happens under the lock too, on the memory as it is then.
+
+A state file whose contents this module can't use fails `check`, `ack` and the
+doctor check with `config_invalid`, and stays in place. Move it aside to start
+again: Muse is then told about every open item once more.
 
 ## 7. Config
 
