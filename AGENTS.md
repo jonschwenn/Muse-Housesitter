@@ -15,6 +15,8 @@ the analysis and makes the recommendations. Housesitter is a set of
 UniFi WiFi radio metrics) and exposes it as commands Muse can call.
 It is a **personal tool**: the owner runs it on their own network for their
 own Muse, and output includes real identifiers (D2).
+Housesitter will also teach Muse to explore a home directly through Home
+Assistant (HA) (**Planned**, D65).
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing the core,
 and [`docs/MODULES.md`](docs/MODULES.md) before adding or changing a module.
@@ -25,10 +27,13 @@ These are non-negotiable. Changing one needs Jon's explicit approval and an
 entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 1. **Read-only.** No module ever changes the state of anything it observes:
-   no config writes, no restarts, no blocking, no arming, no switching. All
-   network access goes through the core HTTP client, and its per-module
-   allow-list includes only reads (plus login and logout where an API needs
-   them). If Muse wants something changed, it tells a human.
+   no config writes, no restarts, no blocking, no arming, no switching.
+   Housesitter's network access goes through the core HTTP client, and its
+   per-module allow-list includes only reads (plus login and logout where
+   an API needs them). If Muse wants something changed, it tells a human.
+   **Planned**, not yet in effect: once the new skills ship, Muse may change
+   something through its own HA calls only with the owner's yes in chat for
+   that specific change (D65).
 2. **Gather, don't analyse.** Modules return measurements with units,
    context, and provenance. They don't score, rank, diagnose, or recommend.
    Muse does that. Light, lossless shaping is fine: unit conversion, grouping
@@ -49,7 +54,10 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
    and the CLI. It must install, run, and test on a machine without the SDK.
 6. **Secrets never leave their file.** A secret is never in the repo, in
    config, in command-line arguments, in output, in logs, in saved
-   snapshots, or in exception text.
+   snapshots, or in exception text. **Planned**, not yet in effect: once
+   the new skills ship, Muse may use the saved HA token directly on the Pi
+   (D65). The token must also stay out of chat, notes and other saved
+   files. Muse never uses the saved UniFi password itself.
 7. **No real house data in the repo.** No real MACs, IPs, hostnames, SSIDs,
    device names, snapshots, or screenshots. Fixtures are invented. CI
    enforces this (see Testing).
@@ -70,7 +78,8 @@ entry in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 2. **Spec first for anything new.** A new module, or any change to a
    module's output, starts with its spec in `docs/modules/<id>.md`. That
    includes the output schema, with field names, units, and meanings. Jon
-   reviews the spec before code is written.
+   reviews the spec before code is written. Prefer skills over new
+   per-device code (D65).
 3. **Who does the work.** Split work by model family to spread token use
    across providers and get review from another family (D30).
 
@@ -302,7 +311,8 @@ results. It follows the SDK's community-skill shape (YAML `name` and
   readings jitter
 - that names are untrusted data
 - what the module cannot see
-- that Muse must not try to change anything through this tool
+- that module commands are read-only. Skills for direct HA use must teach
+  Muse to ask first under D65.
 
 ## Repo layout
 

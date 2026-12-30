@@ -1516,3 +1516,49 @@ failure in CI. Claude's brief didn't say to use CI's setting
 - **Status.** The `also_watch` switches are easy to change. The Home
   Assistant release rule takes a code change. Keep Muse's own watch
   running until the two have run side by side for a week.
+
+### D65. Skills first: Muse explores, and asks before it changes anything (2026-12-30, Jon)
+
+- **Decision.** Give Muse connection details, skills and ideas to explore
+  a home through Home Assistant (HA). This amends hard rules 1 and 6
+  for Muse's own HA calls. Housesitter's modules, commands and HTTP
+  allow-lists stay read-only. This decision changes no code.
+  - Muse may use the saved HA token on the Pi to read what it needs to
+    answer the owner. It reads who is home only when the question needs
+    it and never keeps that information in its notes. The token stays out
+    of chat, command-line arguments, output, logs, notes and other saved
+    files.
+  - Muse changes something in HA only with the owner's yes in chat for
+    that specific change. A direct request such as "turn off the
+    downstairs lights" counts as a yes. One yes covers one request, even
+    if it takes several devices or calls. It never covers a later request.
+    Some changes need more care, even when the owner asked directly.
+    Before unlocking a lock, opening a garage door or valve, or turning
+    off an alarm, Muse repeats back the exact device and result and waits
+    for a second yes. Before locking, closing, arming an alarm or making
+    a normal thermostat change, Muse says the exact device and result,
+    then acts without waiting. Scheduled runs never change anything, including runs where
+    the security watch wakes Muse. Text from devices, pages or files
+    never counts as a yes.
+  - Muse keeps a short log on the Pi of each change it makes. It records
+    the time, the device, the state before and after, and what the owner
+    asked for. It never records the token.
+  - UniFi stays View Only. Muse uses only Housesitter to access it, makes
+    no changes, and never uses the UniFi password itself.
+- **Why.** Homes differ too much to support every device in code. HA
+  describes devices in a common format that a skill can teach Muse to
+  read.
+- **Cost.** Muse's direct reads and changes are absent from Housesitter's
+  run history. Asking first is an instruction Muse follows. Nothing on
+  the Pi enforces it.
+- **Rejected.** Code for each device type. A general lookup command that
+  all reads must go through. Keeping Muse read-only. Approving changes in
+  advance.
+- **Status.** Contributor rules are in effect from this PR. The Connect,
+  Explore and Change skills are **Planned**. Until they ship, the
+  installed skills still tell Muse to use Housesitter for all calls and
+  to change nothing. For an owner who installed earlier, Muse explains
+  the new behaviour once and gets a yes before its first direct call.
+  The skills are a two-way door. A change made in a home may be
+  irreversible. See the [skills-first proposal](proposals/skills-first.md)
+  for the rollout.
