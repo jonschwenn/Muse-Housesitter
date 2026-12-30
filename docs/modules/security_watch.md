@@ -99,7 +99,8 @@ the stored facts.
   feed or record. At most 10,000 CVE ids can wait. A search that would pass that
   has failed, and ids from KEV join as others are read. Keep the newest 500 KEV
   entries of the watched vendors and the newest 200 matching releases of each
-  project. More than 100 advisories from one project is a failed read. These
+  project. More than 100 advisories from ESPHome or either
+  Z-Wave JS project is a failed read. These
   limits keep the file under its 4 MB limit. One full file would stop every check.
 - **NVD search.** `keywordSearch=UniFi`. The first run covers the last 365 days
   by publication date, in windows of at most 120 days. Later runs ask for
