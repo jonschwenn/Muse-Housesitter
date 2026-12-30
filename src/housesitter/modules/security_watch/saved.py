@@ -13,6 +13,8 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 
+from .versions import parse_version
+
 _STAMP_RE = re.compile(
     r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z"
 )
@@ -111,30 +113,6 @@ _SAVED_FILE_KEYS = frozenset({
     "schema", "module", "module_version", "housesitter_version",
     "collected_at", "label", "source", "data", "warnings",
 })
-
-
-def _plain_version(text):
-    """Plain-version tuple for a saved stable version, or None.
-
-    Same shape as ``versions.parse_version``: 2 to 4 dot-separated
-    groups of 1 to 9 ASCII digits and nothing else.
-    """
-    if not isinstance(text, str) or not 3 <= len(text) <= 39:
-        return None
-    parts = text.split(".")
-    if not 2 <= len(parts) <= 4:
-        return None
-    values = []
-    for part in parts:
-        if not 1 <= len(part) <= 9:
-            return None
-        for char in part:
-            if char < "0" or char > "9":
-                return None
-        values.append(int(part))
-    while len(values) < 4:
-        values.append(0)
-    return tuple(values)
 
 
 def _bad():
@@ -274,7 +252,7 @@ def _validate_facts(facts):
     for product, version in ha_stable.items():
         if product not in _HA_PRODUCTS:
             _bad()
-        if not isinstance(version, str) or _plain_version(version) is None:
+        if parse_version(version) is None:
             _bad()
     blog = facts["blog"]
     if not isinstance(blog, list):

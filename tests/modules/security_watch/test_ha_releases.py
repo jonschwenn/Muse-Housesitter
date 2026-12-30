@@ -534,9 +534,7 @@ def test_old_state_without_new_key_or_source_loads_and_ack_stays_quiet(
         home_dir, stable_obj(core="2026.2.0"),
         now=T0 + timedelta(hours=2),
     )
-    item = item_by_id(data, CORE_ID)
-    assert item is not None
-    assert item["status"] == "acked"
+    assert item_by_id(data, CORE_ID) is None
     assert CORE_ID not in data["wake"]
 
 
@@ -659,9 +657,7 @@ def test_acknowledged_and_hidden_stays_quiet_after_return(tmp_path):
         home_dir, stable_obj(core="2026.2.0"),
         now=T0 + timedelta(hours=51),
     )
-    item = item_by_id(data, CORE_ID)
-    assert item is not None
-    assert item["status"] == "acked"
+    assert item_by_id(data, CORE_ID) is None
     assert CORE_ID not in data["wake"]
 
 
@@ -740,7 +736,7 @@ def test_caught_up_acknowledged_is_remembered_and_stays_quiet(tmp_path):
         home_dir, stable_obj(core="2026.2.0"),
         now=T0 + timedelta(hours=3),
     )
-    assert item_by_id(data, CORE_ID)["status"] == "acked"
+    assert item_by_id(data, CORE_ID) is None
     assert CORE_ID not in data["wake"]
 
 
@@ -783,7 +779,7 @@ def test_switched_off_forgets_unacked_but_remembers_acked(tmp_path):
         home_dir, stable_obj(core="2026.2.0", supervisor="2026.2.0"),
         now=T0 + timedelta(hours=3),
     )
-    assert item_by_id(data, CORE_ID)["status"] == "acked"
+    assert item_by_id(data, CORE_ID) is None
     assert CORE_ID not in data["wake"]
     assert item_by_id(data, SUP_ID)["status"] == "new"
     assert SUP_ID in data["wake"]
@@ -799,7 +795,7 @@ def test_ack_remembered_exactly_400_days_then_forgotten(tmp_path):
     _o, _i, data = check_stable(
         home_dir, stable_obj(core="2026.2.0"), now=at_400)
     assert CORE_ID in memory_ids(home_dir)
-    assert item_by_id(data, CORE_ID)["status"] == "acked"
+    assert item_by_id(data, CORE_ID) is None
     _o, _i, data = check_stable(
         home_dir, stable_obj(core="2026.2.0"),
         now=at_400 + timedelta(seconds=1),
@@ -854,7 +850,7 @@ def test_acked_item_stays_quiet_while_still_behind(tmp_path):
         home_dir, stable_obj(core="2026.2.0"),
         now=T0 + timedelta(days=30),
     )
-    assert item_by_id(data, CORE_ID)["status"] == "acked"
+    assert item_by_id(data, CORE_ID) is None
     assert CORE_ID not in data["wake"]
 
 

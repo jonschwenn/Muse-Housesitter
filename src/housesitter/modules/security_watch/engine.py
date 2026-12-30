@@ -785,6 +785,11 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
         row = rows[0][0]
         if parse_version(row.version) >= stable_tuple:
             continue
+        # Acknowledged means done: no longer listed (section 5.2).
+        prev = old_items.get(f"ha_release:{product}:{stable_text}")
+        ack_dt = _parse(prev.get("acked_at")) if isinstance(prev, dict) else None
+        if ack_dt is not None and ha_now_utc - ack_dt <= timedelta(days=400):
+            continue
         candidates.append(
             {
                 "kind": "ha_release",
