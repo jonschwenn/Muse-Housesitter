@@ -1002,9 +1002,13 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
             if prev is not None and prev.get("closed"):
                 new_items[item_id] = prev
                 continue
-            if prev is not None and not prev.get("last_needs_reading"):
-                # Compared before and the row has gone: quiet, and
-                # remembered as it was.
+            if (
+                prev is not None
+                and not prev.get("last_needs_reading")
+                and not _is_recent(published_dt)
+            ):
+                # Compared before, the row has gone, and it is too old
+                # to become an item to read: remembered as it was.
                 new_items[item_id] = prev
                 continue
             if published_dt is None or _facts_too_old(published_dt):

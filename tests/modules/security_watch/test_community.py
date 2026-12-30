@@ -680,7 +680,7 @@ def test_compared_ack_then_row_disappears_not_listed(tmp_path):
         home_dir, routes, now=T0 + timedelta(hours=2))
     assert item_by_id(data, item_id) is None
     assert item_id not in data["wake"]
-    assert "esphome" in data["not_watched"] or True
+    assert "esphome" in data["not_watched"]
     # The row returns with the same facts: still quiet.
     refresh_ha(home_dir, T0 + timedelta(hours=3),
                ha_rows_extra(esp="2026.1.0"))
@@ -899,6 +899,7 @@ def test_release_drafts_prereleases_and_odd_tags_ignored(tmp_path):
         release("../../x", body="security"),
         release("2026.2.5\n", body="security"),
         release("release-2026.2.6", body="security"),
+        # Not text: broken records, counted as skipped.
         release(12345, body="security"),
         {"name": "no tag", "body": "security",
          "published_at": "2025-12-29T00:00:00Z"},
@@ -907,7 +908,7 @@ def test_release_drafts_prereleases_and_odd_tags_ignored(tmp_path):
     _o, _i, data = check_with(
         home_dir, community_routes(esp_rel=rels))
     assert set(new_items(data)) == {"esphome_release:2026.2.7"}
-    assert source_row(data, "esphome_releases")["records_skipped"] == 0
+    assert source_row(data, "esphome_releases")["records_skipped"] == 2
 
 
 def test_release_wrong_type_and_bad_date_are_skipped(tmp_path):
@@ -1545,3 +1546,69 @@ def test_fixture_feeds_produce_items(tmp_path):
         "zwave_js_ui_advisory:GHSA-3333-bbbb-4444",
         "zwave_js_ui_release:11.0.0",
     }
+
+
+# --- Old advisories, wrong types and rows that go away -------------------
+
+
+def test_esphome_advisory_over_400_days_old_is_still_compared(tmp_path):
+    home_dir = home(tmp_path, ha=ha_rows_extra(esp="2024.1.0"))
+    routes = community_routes(esp_adv=[
+        esp_advisory(published="2023-01-01T00:00:00Z")])
+    data = check_with(home_dir, routes)[2]
+    item_id = f"esphome_advisory:{ESP_GHSA}"
+    assert item_by_id(data, item_id)["relation"] == "affected"
+    assert item_id in data["wake"]
+
+
+@pytest.mark.parametrize("change", [
+    {"tag_name": 5}, {"tag_name": None}, {"draft": None},
+    {"draft": "no"}, {"prerelease": None}, {"prerelease": 0},
+])
+def test_release_with_a_wrong_typed_field_is_skipped(tmp_path, change):
+    home_dir = home(tmp_path, also_watch={"zwave_js": True})
+    bad = release("v1.0.0", body="security")
+    bad.update(change)
+    routes = community_routes(zw_rel=[bad, release("v1.0.1", body="security")])
+    data = check_with(home_dir, routes)[2]
+    assert source_row(data, "zwave_js_releases")["records_skipped"] == 1
+    assert "zwave_js_release:v1.0.0" not in data["wake"]
+    assert "zwave_js_release:v1.0.1" in data["wake"]
+
+
+def test_unacknowledged_esphome_flaw_becomes_reading_when_row_goes(tmp_path):
+    home_dir = home(
+        tmp_path, ha=ha_rows_extra(esp="2026.1.0"),
+        also_watch={"esphome": True})
+    routes = community_routes(esp_adv=[esp_advisory()])
+    item_id = f"esphome_advisory:{ESP_GHSA}"
+    assert item_id in check_with(home_dir, routes)[2]["wake"]
+    refresh_ha(home_dir, T0 + timedelta(hours=1), ha_rows_extra())
+    data = check_with(home_dir, routes, now=T0 + timedelta(hours=25))[2]
+    item = item_by_id(data, item_id)
+    assert (item["needs_reading"], item["relation"]) == (True, "unknown")
+    assert item["installed_version"] is None
+    assert item_id in data["wake"]
+
+
+def test_never_woken_esphome_flaw_wakes_when_row_goes(tmp_path):
+    home_dir = home(
+        tmp_path, ha=ha_rows_extra(esp="odd"), also_watch={"esphome": True})
+    routes = community_routes(esp_adv=[esp_advisory()])
+    item_id = f"esphome_advisory:{ESP_GHSA}"
+    assert item_id not in check_with(home_dir, routes)[2]["wake"]
+    refresh_ha(home_dir, T0 + timedelta(hours=1), ha_rows_extra())
+    data = check_with(home_dir, routes, now=T0 + timedelta(hours=2))[2]
+    assert item_by_id(data, item_id)["status"] == "new"
+    assert item_id in data["wake"]
+
+
+def test_zwave_items_keep_reminding_past_day_30(tmp_path):
+    home_dir = home(tmp_path, also_watch={"zwave_js": True})
+    routes = community_routes(
+        zw_adv=[zw_advisory()], zw_rel=[release("v1.0.1", body="security")])
+    ids = {f"zwave_js_advisory:{ZW_GHSA}", "zwave_js_release:v1.0.1"}
+    assert ids <= set(check_with(home_dir, routes)[2]["wake"])
+    data = check_with(home_dir, routes, now=T0 + timedelta(days=40))[2]
+    assert ids <= set(data["wake"])
+    assert {item_by_id(data, i)["status"] for i in ids} == {"reminder"}

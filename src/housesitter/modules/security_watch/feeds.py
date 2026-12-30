@@ -552,11 +552,18 @@ def parse_github_releases(data):
                 if not isinstance(record, dict):
                     skipped += 1
                     continue
-                if record.get("draft") is True or (
-                    record.get("prerelease") is True
-                ):
-                    continue
+                draft = record.get("draft")
+                prerelease = record.get("prerelease")
                 tag = record.get("tag_name")
+                if (
+                    not isinstance(draft, bool)
+                    or not isinstance(prerelease, bool)
+                    or not isinstance(tag, str)
+                ):
+                    skipped += 1
+                    continue
+                if draft or prerelease:
+                    continue
                 version = _release_version(tag)
                 if version is None:
                     continue

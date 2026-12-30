@@ -642,6 +642,10 @@ class _Runner:
 
         self.facts["blog"] = [post for post in self.facts["blog"] if keep(post)]
         for key in _NEW_FACT_LISTS:
+            if key == "esphome_advisories":
+                # Compared with the installed version at any age, like
+                # the Home Assistant advisories.
+                continue
             self.facts[key] = [
                 record for record in self.facts.get(key) or [] if keep(record)
             ]
