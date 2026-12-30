@@ -1,0 +1,11 @@
+[
+  {
+    "tag_name": "11.0.0",
+    "name": "Z-Wave JS UI 11.0.0",
+    "body": "Security improvements in example handling.",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2025-12-28T00:00:00Z",
+    "html_url": "https://github.com/zwave-js/zwave-js-ui/releases/tag/11.0.0"
+  }
+]

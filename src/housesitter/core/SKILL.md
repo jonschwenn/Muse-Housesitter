@@ -245,7 +245,8 @@ For security alerts, use `describe`. If `security_watch` is missing, say
 this install lacks it. If disabled, say it is off. Any separate watch you
 run is your own, not Housesitter's. Claim ongoing coverage only if the
 module is enabled, you set up a schedule, and `housesitter doctor --check`
-shows a check within two hours. The `versions` commands don't check for flaws.
+shows a check within two hours. The `versions` commands collect installed versions and Apple signs.
+The watch reads public feeds. Use its skill for coverage and scheduling.
 
 The status page shows current problems, each enabled system's host, port
 and allow-listed requests, recent runs, doctor checks and last success.

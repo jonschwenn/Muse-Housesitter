@@ -158,7 +158,14 @@ def advisory_obj(ghsa="GHSA-aaaa-bbbb-cccc", summary="Example flaw",
 
 def kev_obj(entries):
     return {"vulnerabilities": [
-        {"cveID": cve_id, "vendorProject": vendor}
+        {
+            "cveID": cve_id,
+            "vendorProject": vendor,
+            "product": "Example product",
+            "vulnerabilityName": f"Example flaw {cve_id}",
+            "dateAdded": "2025-12-31",
+            "notes": "",
+        }
         for cve_id, vendor in entries
     ]}
 
@@ -209,6 +216,11 @@ def typical_routes():
         "/api/cve/CVE-2026-10002": _json_response(
             cve_obj("CVE-2026-10002", "critical")
         ),
+        "/stable.json": _json_response({
+            "homeassistant": {"default": "2026.1.3"},
+            "supervisor": "2026.1.0",
+            "hassos": {"example-board": "17.1"},
+        }),
     }
 
 
@@ -414,7 +426,21 @@ def test_identity_config_and_allow_list():
     assert SecurityWatch.title == "Security watch"
     assert SecurityWatch.version == "0.1.0"
     assert SecurityWatch.reads_installed is True
-    assert set(SecurityWatch.config) == {"stale_after_hours"}
+    assert set(SecurityWatch.config) == {"stale_after_hours", "also_watch"}
+    also = SecurityWatch.config["also_watch"]
+    assert also.type == "object"
+    assert set(also.properties) == {
+        "apple", "nabu_casa", "ring", "esphome", "zwave_js"}
+    assert all(
+        also.properties[key].type == "boolean"
+        and also.properties[key].default is True
+        for key in ("apple", "nabu_casa", "ring")
+    )
+    assert all(
+        also.properties[key].type == "boolean"
+        and also.properties[key].default is False
+        for key in ("esphome", "zwave_js")
+    )
     stale = SecurityWatch.config["stale_after_hours"]
     assert (stale.type, stale.default, stale.minimum, stale.maximum,
             stale.required) == ("integer", 48, 24, 336, False)
@@ -432,6 +458,19 @@ def test_identity_config_and_allow_list():
         ("GET", r"/rest/json/cves/2\.0", True, "services.nvd.nist.gov"),
         ("GET", r"/api/cve/CVE-[0-9]{4}-[0-9]{4,}", False,
          "cveawg.mitre.org"),
+        ("GET", r"/stable\.json", False, "version.home-assistant.io"),
+        ("GET", r"/repos/esphome/esphome/security\-advisories",
+         True, "api.github.com"),
+        ("GET", r"/repos/esphome/esphome/releases",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js/security\-advisories",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js/releases",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js\-ui/security\-advisories",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js\-ui/releases",
+         True, "api.github.com"),
     ]
 
 
@@ -509,6 +548,7 @@ def _expected_check_fields():
         f("data.not_watched[]", "string", nullable=False),
         f("data.unmatched[]", "string", nullable=False,
           untrusted=True, max_len=64),
+        f("data.exploited_only[]", "string", nullable=False),
     )
 
 
@@ -629,15 +669,17 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
 
     assert data["problems"] == []
     assert [s["name"] for s in data["sources"]] == [
-        "ha_blog", "ha_advisories", "kev", "nvd", "cve"]
+        "ha_blog", "ha_advisories", "kev", "nvd", "cve", "ha_stable"]
     assert all(s["result"] == "read" for s in data["sources"])
     assert {r["product"] for r in data["installed"]} == {
         "ha_core", "ha_supervisor", "ha_os", "unifi_network", "unifi_os"}
     assert data["installed"][0]["read_at"] == fmt(T0)
     assert data["not_watched"] == [
-        "apple", "esphome", "ha_phone_apps", "unifi_access",
+        "esphome", "ha_phone_apps", "zwave_js"]
+    assert data["exploited_only"] == [
+        "apple", "nabu_casa", "ring", "unifi_access",
         "unifi_connect", "unifi_other_devices", "unifi_protect",
-        "unifi_talk", "zwave_js"]
+        "unifi_talk"]
     assert data["unmatched"] == []
 
     got = targets(info)
@@ -660,7 +702,8 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
         ("https", 443)}
     assert {c["host"] for c in info["factory_calls"]} == {
         "www.home-assistant.io", "api.github.com", "www.cisa.gov",
-        "services.nvd.nist.gov", "cveawg.mitre.org"}
+        "services.nvd.nist.gov", "cveawg.mitre.org",
+        "version.home-assistant.io"}
 
     saved_path = (
         home / ".local" / "share" / "housesitter" / "security_watch"
@@ -676,8 +719,12 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
     assert doc["last_check_at"] == fmt(T0)
     assert set(doc["saved"]) == {"facts", "sources"}
     assert set(doc["saved"]["facts"]) == {
-        "blog", "advisories", "kev", "cves", "pending"}
-    assert set(doc["memory"]) == {"items", "problems"}
+        "blog", "advisories", "kev", "cves", "pending", "ha_stable",
+        "esphome_advisories", "zwave_js_advisories",
+        "zwave_js_ui_advisories", "esphome_releases", "zwave_js_releases",
+        "zwave_js_ui_releases"}
+    assert set(doc["memory"]) == {
+        "items", "problems", "community_watch"}
     assert HA_ADVISORY_ID in doc["memory"]["items"]
 
 
@@ -703,7 +750,7 @@ def test_check_only_home_assistant(tmp_path):
         tmp_path, enable_unifi=False, unifi=None)
     data = outcome.envelope["data"]
     assert [s["name"] for s in data["sources"]] == [
-        "ha_blog", "ha_advisories", "kev"]
+        "ha_blog", "ha_advisories", "kev", "ha_stable"]
     assert item_by_id(data, HA_ADVISORY_ID) is not None
     assert "unifi" in data["not_watched"]
     assert "unifi_protect" not in data["not_watched"]
@@ -717,7 +764,8 @@ def test_check_only_unifi(tmp_path):
     assert item_by_id(data, HA_ADVISORY_ID) is None
     assert item_by_id(data, BLOG_ID) is None
     assert "home_assistant" in data["not_watched"]
-    assert "unifi_protect" in data["not_watched"]
+    assert "unifi_protect" in data["exploited_only"]
+    assert "unifi_protect" not in data["not_watched"]
 
 
 def test_check_versions_missing_blog_still_wakes(tmp_path):
@@ -1531,10 +1579,14 @@ def test_allow_list_matches_exact_paths_only():
 
 
 def test_allow_list_query_only_where_declared():
-    by_host = {e.host: e for e in SecurityWatch.http_allow}
-    assert http_core.Allow.matches(
-        by_host["api.github.com"], "GET",
-        "/repos/home-assistant/core/security-advisories")
+    github = [
+        e for e in SecurityWatch.http_allow if e.host == "api.github.com"
+    ]
+    assert any(
+        http_core.Allow.matches(
+            e, "GET", "/repos/home-assistant/core/security-advisories")
+        for e in github
+    )
     client = http_core.Client(
         "https", "www.home-assistant.io", 443,
         allow=SecurityWatch.http_allow)

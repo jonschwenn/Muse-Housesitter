@@ -36,12 +36,44 @@ def parse_version(text):
     return tuple(values)
 
 
+def _parse_plain_or_beta(text):
+    """Return (tuple, plain_text, is_beta) for a plain or beta version.
+
+    A beta is a plain version plus ``b`` and 1 to 4 ASCII digits, as
+    in an advisory's range or fixed version (spec coverage section
+    5.3). ``parse_version`` itself still refuses a beta, so installed
+    versions, ``ack`` fixed versions and CVE records do not accept
+    one. Anything else is None.
+    """
+    plain = parse_version(text)
+    if plain is not None:
+        return plain, text, False
+    if not isinstance(text, str) or len(text) < 5 or len(text) > 44:
+        return None
+    index = text.find("b")
+    if index <= 0:
+        return None
+    suffix = text[index + 1:]
+    if not 1 <= len(suffix) <= 4:
+        return None
+    for char in suffix:
+        if char < "0" or char > "9":
+            return None
+    base = text[:index]
+    base_tuple = parse_version(base)
+    if base_tuple is None:
+        return None
+    return base_tuple, base, True
+
+
 def parse_fixed(text):
     """Return the plain version named by a fixed-version text, or None.
 
     Readable forms: ``X``, ``>= X`` (space optional), ``X and newer``,
     ``X and later``, ``X or newer`` and ``X or later``. Outer
-    whitespace is ignored. The version text is returned as written.
+    whitespace is ignored. The version text is returned as written,
+    except that a beta ``XbN`` is shown as its plain ``X`` (coverage
+    section 5.3: fixed in ``Xb2`` means fixed in ``X``).
     """
     if not isinstance(text, str):
         return None
@@ -50,28 +82,32 @@ def parse_fixed(text):
         return None
     if stripped.startswith(">="):
         rest = stripped[2:].strip()
-        return rest if parse_version(rest) is not None else None
+        parsed = _parse_plain_or_beta(rest)
+        return parsed[1] if parsed is not None else None
     parts = stripped.split()
     if len(parts) == 1:
-        return parts[0] if parse_version(parts[0]) is not None else None
+        parsed = _parse_plain_or_beta(parts[0])
+        return parsed[1] if parsed is not None else None
     if (
         len(parts) == 3
         and parts[1] in ("and", "or")
         and parts[2] in ("newer", "later")
     ):
-        return parts[0] if parse_version(parts[0]) is not None else None
+        parsed = _parse_plain_or_beta(parts[0])
+        return parsed[1] if parsed is not None else None
     return None
 
 
-def in_range(installed, text):
-    """Return True/False if installed is inside/outside a readable range.
+def _range_result(installed, text, allow_beta):
+    """Range test shared by advisories (beta-aware) and CVE records.
 
-    Return None if the installed version is not plain or the range
-    cannot be read. Readable ranges are an operator before a plain
-    version, several of those separated by commas, a bare version
-    (exact match), and ``A to B`` (inclusive, whitespace around
-    ``to`` required). Spaces around operators and commas are
-    optional; outer whitespace is ignored.
+    With ``allow_beta`` a beta bound compares a plain installed
+    version by the coverage section 5.3 table: ``< XbN`` and
+    ``<=``/``≤ XbN`` mean below ``X``; ``>``/``>= XbN`` mean ``X``
+    or newer; ``= XbN`` or a bare ``XbN`` match no plain version.
+    In ``A to B`` the start follows the ``>=`` row and the end the
+    ``<=`` row. Without it only plain bounds are readable, which
+    keeps CVE record comparison unchanged.
     """
     installed_tuple = parse_version(installed)
     if installed_tuple is None:
@@ -81,15 +117,26 @@ def in_range(installed, text):
     stripped = text.strip()
     if not stripped:
         return None
+
+    def parse_bound(value):
+        if allow_beta:
+            return _parse_plain_or_beta(value)
+        plain = parse_version(value)
+        return (plain, value, False) if plain is not None else None
+
     parts = stripped.split()
     if "to" in parts:
         if len(parts) != 3 or parts[1] != "to":
             return None
-        low = parse_version(parts[0])
-        high = parse_version(parts[2])
+        low = parse_bound(parts[0])
+        high = parse_bound(parts[2])
         if low is None or high is None:
             return None
-        return low <= installed_tuple <= high
+        if installed_tuple < low[0]:
+            return False
+        if high[2]:
+            return installed_tuple < high[0]
+        return installed_tuple <= high[0]
     terms = stripped.split(",")
     results = []
     for raw_term in terms:
@@ -106,24 +153,50 @@ def in_range(installed, text):
         if operator is None:
             if len(terms) != 1:
                 return None
-            wanted = parse_version(term)
-            if wanted is None:
+            parsed = parse_bound(term)
+            if parsed is None:
                 return None
-            return installed_tuple == wanted
-        wanted = parse_version(rest)
-        if wanted is None:
+            if parsed[2]:
+                return False
+            return installed_tuple == parsed[0]
+        parsed = parse_bound(rest)
+        if parsed is None:
             return None
+        wanted, _text, is_beta = parsed
         if operator == "<":
             results.append(installed_tuple < wanted)
         elif operator in ("<=", "≤"):
-            results.append(installed_tuple <= wanted)
+            if is_beta:
+                results.append(installed_tuple < wanted)
+            else:
+                results.append(installed_tuple <= wanted)
         elif operator == ">":
-            results.append(installed_tuple > wanted)
+            if is_beta:
+                results.append(installed_tuple >= wanted)
+            else:
+                results.append(installed_tuple > wanted)
         elif operator == ">=":
             results.append(installed_tuple >= wanted)
         else:  # "="
-            results.append(installed_tuple == wanted)
+            if is_beta:
+                results.append(False)
+            else:
+                results.append(installed_tuple == wanted)
     return all(results)
+
+
+def in_range(installed, text):
+    """Return True/False if installed is inside/outside a readable range.
+
+    Return None if the installed version is not plain or the range
+    cannot be read. Readable ranges are an operator before a plain
+    or beta version, several of those separated by commas, a bare
+    version (exact match), and ``A to B`` (inclusive, whitespace
+    around ``to`` required). Spaces around operators and commas are
+    optional; outer whitespace is ignored. Beta bounds follow
+    coverage section 5.3; an installed beta still gives None.
+    """
+    return _range_result(installed, text, True)
 
 
 def _as_pair_list(value):
@@ -306,7 +379,9 @@ def _normal_entry_result(installed, installed_tuple, fields):
         if version_tuple <= installed_tuple <= lte_tuple:
             return "affected", None, None
         return "not_affected", None, None
-    inside = in_range(installed, version)
+    # CVE records keep plain-only bounds (coverage section 5.3 is
+    # for advisory ranges and fixed versions).
+    inside = _range_result(installed, version, False)
     if inside is None:
         return "unknown", None, None
     if inside:

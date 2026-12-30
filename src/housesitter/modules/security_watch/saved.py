@@ -13,6 +13,8 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 
+from .versions import parse_version
+
 _STAMP_RE = re.compile(
     r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z"
 )
@@ -23,6 +25,15 @@ _GHSA_RE = re.compile(r"GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}")
 _PRODUCTS = frozenset({
     "ha_core", "ha_supervisor", "ha_os", "unifi_network", "unifi_os",
     "unifi_gateway", "unifi_ap", "unifi_switch",
+    "apple", "ha_other", "nabu_casa", "ring", "unifi_other",
+    "esphome", "zwave_js",
+})
+_INSTALLED_PRODUCTS = frozenset({
+    "ha_core", "ha_supervisor", "ha_os", "unifi_network", "unifi_os",
+    "unifi_gateway", "unifi_ap", "unifi_switch", "esphome",
+})
+_KEV_PRODUCTS = frozenset({
+    "apple", "ha_other", "nabu_casa", "ring", "unifi_other",
 })
 _HA_PRODUCTS = frozenset({"ha_core", "ha_supervisor", "ha_os"})
 _SEVERITIES = frozenset({"critical", "high", "medium", "low"})
@@ -30,18 +41,36 @@ _RELATIONS = frozenset({"affected", "unknown", "not_affected"})
 _ITEM_RELATIONS = frozenset({"affected", "unknown"})
 _FIXED_SOURCES = frozenset({"vendor", "muse_read"})
 _STATUSES = frozenset({"new", "reminder", "waiting", "acked", "listed"})
-_SOURCES = frozenset({"ha_blog", "ha_advisories", "kev", "nvd", "cve"})
+_SOURCES = frozenset({
+    "ha_blog", "ha_advisories", "kev", "nvd", "cve", "ha_stable",
+    "esphome_advisories", "esphome_releases", "zwave_js_advisories",
+    "zwave_js_releases", "zwave_js_ui_advisories", "zwave_js_ui_releases",
+})
 _RESULTS = frozenset({"read", "unchanged", "not_due", "failed"})
 _PROBLEM_CODES = frozenset({
     "source_failing", "versions_missing", "versions_unreadable",
     "versions_stale", "model_unknown", "cve_backlog",
 })
-_ITEM_PREFIXES = ("ha_blog:", "ha_advisory:", "unifi:")
+_ITEM_PREFIXES = (
+    "ha_blog:", "ha_advisory:", "unifi:", "kev:", "ha_release:",
+    "esphome_advisory:", "zwave_js_advisory:", "zwave_js_ui_advisory:",
+    "esphome_release:", "zwave_js_release:", "zwave_js_ui_release:",
+)
 _REMOVED = ("Cc", "Cf", "Cs")
 
 _STATE_KEYS = frozenset({"version", "last_check_at", "saved", "memory"})
 _SAVED_KEYS = frozenset({"facts", "sources"})
 _FACT_KEYS = frozenset({"blog", "advisories", "kev", "cves", "pending"})
+_FACT_KEYS_NEW = _FACT_KEYS | {"ha_stable"}
+_FACT_KEYS_OPTIONAL = frozenset({
+    "ha_stable", "esphome_advisories", "zwave_js_advisories",
+    "zwave_js_ui_advisories", "esphome_releases", "zwave_js_releases",
+    "zwave_js_ui_releases",
+})
+_PROJECT_ADVISORY_KEYS = frozenset({
+    "id", "title", "url", "published_at", "severity", "cve", "ranges",
+})
+_RELEASE_FACT_KEYS = frozenset({"tag", "version", "published_at"})
 _SOURCE_STATE_KEYS = frozenset({
     "last_attempt_at", "last_success_at", "failures_in_a_row",
     "records_skipped", "validator",
@@ -50,7 +79,11 @@ _BLOG_KEYS = frozenset({"id", "title", "url", "published_at"})
 _ADVISORY_KEYS = frozenset({
     "id", "title", "url", "published_at", "severity", "cve", "products",
 })
-_KEV_KEYS = frozenset({"all", "ubiquiti"})
+_KEV_KEYS = frozenset({"all", "ubiquiti", "vendors"})
+_KEV_KEYS_OLD = frozenset({"all", "ubiquiti"})
+_KEV_VENDOR_KEYS = frozenset({
+    "id", "product", "title", "published_at", "url",
+})
 _CVE_KEYS = frozenset({
     "id", "rejected", "bulletin", "title", "url", "published_at",
     "severity", "products",
@@ -61,6 +94,8 @@ _CVE_VERSION_KEYS = frozenset({
 })
 _PENDING_KEYS = frozenset({"failures", "runs"})
 _MEMORY_KEYS = frozenset({"items", "problems"})
+_MEMORY_KEYS_NEW = _MEMORY_KEYS | {"community_watch"}
+_COMMUNITY_WATCH_KEYS = frozenset({"esphome", "zwave_js"})
 _MEMORY_ITEM_KEYS = frozenset({
     "relation", "closed", "woke_at", "acked_at", "ack_facts",
     "blog_fixed", "blog_acked", "last_fixed", "last_severity",
@@ -74,6 +109,10 @@ _ACK_FACTS_KEYS = frozenset({
 _PROBLEM_MEMORY_KEYS = frozenset({"since"})
 
 _DATA_KEYS = frozenset({
+    "wake", "items", "problems", "sources", "installed", "not_watched",
+    "unmatched", "exploited_only",
+})
+_DATA_KEYS_OLD = frozenset({
     "wake", "items", "problems", "sources", "installed", "not_watched",
     "unmatched",
 })
@@ -217,8 +256,85 @@ def _validate_sources(sources):
             _text(validator, 200)
 
 
+def _validate_release_tag(tag, version):
+    if not isinstance(tag, str) or not 1 <= len(tag) <= 40:
+        _bad()
+    plain = tag[1:] if tag.startswith("v") else tag
+    if plain != version or parse_version(version) is None:
+        _bad()
+
+
+def _validate_project_facts(facts):
+    for key in (
+        "esphome_advisories", "zwave_js_advisories", "zwave_js_ui_advisories",
+    ):
+        if key not in facts:
+            continue
+        advisories = facts[key]
+        if not isinstance(advisories, list):
+            _bad()
+        for advisory in advisories:
+            _exact(advisory, _PROJECT_ADVISORY_KEYS)
+            if not isinstance(advisory["id"], str) or (
+                _GHSA_RE.fullmatch(advisory["id"]) is None
+            ):
+                _bad()
+            _text(advisory["title"], 160)
+            _text(advisory["url"], 300, allow_none=True)
+            if not _is_stamp(advisory["published_at"]):
+                _bad()
+            severity = advisory["severity"]
+            if severity is not None and severity not in _SEVERITIES:
+                _bad()
+            cve_id = advisory["cve"]
+            if cve_id is not None and (
+                not isinstance(cve_id, str)
+                or _CVE_RE.fullmatch(cve_id) is None
+            ):
+                _bad()
+            ranges = advisory["ranges"]
+            if not isinstance(ranges, list):
+                _bad()
+            if key != "esphome_advisories" and ranges:
+                _bad()
+            for pair in ranges:
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    _bad()
+                for part in pair:
+                    if part is not None:
+                        _text(part, 64)
+    for key in (
+        "esphome_releases", "zwave_js_releases", "zwave_js_ui_releases",
+    ):
+        if key not in facts:
+            continue
+        releases = facts[key]
+        if not isinstance(releases, list):
+            _bad()
+        for release in releases:
+            _exact(release, _RELEASE_FACT_KEYS)
+            _validate_release_tag(release["tag"], release["version"])
+            if not _is_stamp(release["published_at"]):
+                _bad()
+
+
 def _validate_facts(facts):
-    _exact(facts, _FACT_KEYS)
+    # A state file written before the stable versions (or the
+    # community sources) were saved lacks those keys; they read as
+    # empty. New files carry them and are checked strictly.
+    if not isinstance(facts, dict) or not _FACT_KEYS <= set(facts) <= (
+        _FACT_KEYS | _FACT_KEYS_OPTIONAL
+    ):
+        _bad()
+    _validate_project_facts(facts)
+    ha_stable = facts.get("ha_stable", {})
+    if not isinstance(ha_stable, dict):
+        _bad()
+    for product, version in ha_stable.items():
+        if product not in _HA_PRODUCTS:
+            _bad()
+        if parse_version(version) is None:
+            _bad()
     blog = facts["blog"]
     if not isinstance(blog, list):
         _bad()
@@ -267,11 +383,32 @@ def _validate_facts(facts):
                         _text(part, 64)
     kev = facts["kev"]
     if kev is not None:
-        _exact(kev, _KEV_KEYS)
+        # A state file written before the vendor facts were saved
+        # has no ``vendors`` yet; it reads as an empty list. New
+        # files carry the facts and are checked strictly.
+        if not isinstance(kev, dict) or set(kev) not in (
+            _KEV_KEYS, _KEV_KEYS_OLD,
+        ):
+            _bad()
         _str_list(kev["all"], 64)
         _str_list(kev["ubiquiti"], 64)
         for cve_id in kev["all"] + kev["ubiquiti"]:
             if _CVE_RE.fullmatch(cve_id) is None:
+                _bad()
+        vendors = kev.get("vendors", [])
+        if not isinstance(vendors, list):
+            _bad()
+        for vendor in vendors:
+            _exact(vendor, _KEV_VENDOR_KEYS)
+            if not isinstance(vendor["id"], str) or (
+                _CVE_RE.fullmatch(vendor["id"]) is None
+            ):
+                _bad()
+            if vendor["product"] not in _KEV_PRODUCTS:
+                _bad()
+            _text(vendor["title"], 160)
+            _text(vendor["url"], 300, allow_none=True)
+            if not _is_stamp(vendor["published_at"]):
                 _bad()
     cves = facts["cves"]
     if not isinstance(cves, dict):
@@ -324,7 +461,15 @@ def _validate_facts(facts):
 
 
 def _validate_memory(memory):
-    _exact(memory, _MEMORY_KEYS)
+    if not isinstance(memory, dict) or set(memory) not in (
+        _MEMORY_KEYS, _MEMORY_KEYS_NEW,
+    ):
+        _bad()
+    if "community_watch" in memory:
+        watch = _exact(memory["community_watch"], _COMMUNITY_WATCH_KEYS)
+        for flag in watch.values():
+            if not isinstance(flag, bool):
+                _bad()
     items = memory["items"]
     problems = memory["problems"]
     if not isinstance(items, dict) or not isinstance(problems, dict):
@@ -403,7 +548,12 @@ def validate_saved(saved):
         _bad()
     for warning in warnings:
         _text(warning, 200)
-    data = _exact(saved["data"], _DATA_KEYS)
+    raw_data = saved["data"]
+    if not isinstance(raw_data, dict) or set(raw_data) not in (
+        _DATA_KEYS, _DATA_KEYS_OLD,
+    ):
+        _bad()
+    data = raw_data
     result = {
         "wake": _str_list(data["wake"], 200),
         "items": _validate_items(data["items"]),
@@ -414,6 +564,8 @@ def validate_saved(saved):
         "unmatched": _str_list(
             data["unmatched"], 64, maximum=50, must_be_clean=True
         ),
+        # Saves written before this field existed read as empty.
+        "exploited_only": _str_list(data.get("exploited_only", []), 64),
     }
     return result, label, collected_at, list(warnings)
 
@@ -434,6 +586,19 @@ def _validate_items(items):
             _bad()
         if item["product"] not in _PRODUCTS:
             _bad()
+        if item_id.startswith((
+            "esphome_advisory:", "zwave_js_advisory:",
+            "zwave_js_ui_advisory:",
+        )):
+            if _GHSA_RE.fullmatch(item_id.split(":", 1)[1]) is None:
+                _bad()
+        elif item_id.startswith((
+            "esphome_release:", "zwave_js_release:", "zwave_js_ui_release:",
+        )):
+            tag = item_id.split(":", 1)[1]
+            _validate_release_tag(
+                tag, tag[1:] if tag.startswith("v") else tag
+            )
         _text(item["title"], 160, must_be_clean=True)
         _text(item["url"], 300, allow_none=True, must_be_clean=True)
         _stamp_or_none(item["published_at"])
@@ -513,7 +678,7 @@ def _validate_installed(rows):
     out = []
     for row in rows:
         _exact(row, _INSTALLED_ROW_KEYS)
-        if row["product"] not in _PRODUCTS:
+        if row["product"] not in _INSTALLED_PRODUCTS:
             _bad()
         _text(row["model"], 64, allow_none=True, must_be_clean=True)
         _text(row["version"], 64, allow_none=True, must_be_clean=True)

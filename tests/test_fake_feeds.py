@@ -263,6 +263,13 @@ def test_days_ago_works_in_json_and_xml(tmp_path):
     assert xml == f"<feed><updated>{fake_feeds.midnight_utc(1)}</updated></feed>"
 
 
+def test_date_ago_gives_the_date_alone():
+    text = fake_feeds.apply_days_ago('["{date_ago:3}", "{days_ago:3}"]')
+    date, stamp = json.loads(text)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)
+    assert stamp == date + "T00:00:00Z"
+
+
 def test_days_ago_works_from_a_body_file(tmp_path):
     feed_dir = tmp_path / "feeds"
     feed_dir.mkdir()

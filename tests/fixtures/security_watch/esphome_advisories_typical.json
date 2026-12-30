@@ -1,0 +1,18 @@
+[
+  {
+    "ghsa_id": "GHSA-1111-aaaa-2222",
+    "summary": "Example ESPHome flaw allows a bad thing",
+    "html_url": "https://github.com/advisories/GHSA-1111-aaaa-2222",
+    "published_at": "2025-12-30T00:00:00Z",
+    "severity": "high",
+    "cve_id": "CVE-2026-4101",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {"ecosystem": "pip", "name": "esphome"},
+        "vulnerable_version_range": "< 2026.2.0",
+        "patched_versions": "2026.2.0"
+      }
+    ]
+  }
+]

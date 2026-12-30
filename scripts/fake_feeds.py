@@ -26,7 +26,8 @@ evidence builder; this script reads only ``routes`` and writes no files.
 
 A ``{days_ago:N}`` string in a body becomes midnight UTC N days ago
 (``YYYY-MM-DDTHH:MM:SSZ``), in JSON and in text such as XML alike, so
-fixtures do not expire.
+fixtures do not expire. ``{date_ago:N}`` gives only the date
+(``YYYY-MM-DD``), as CISA's list writes it.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ from pathlib import Path
 
 _SET_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 _DAYS_AGO_RE = re.compile(r"\{days_ago:(\d+)\}")
+_DATE_AGO_RE = re.compile(r"\{date_ago:(\d+)\}")
 _ROUTE_KEYS = frozenset({"host", "path", "status", "body", "body_file", "headers"})
 
 _ROUTES: list = []
@@ -60,8 +62,9 @@ def midnight_utc(days_ago: int) -> str:
 
 
 def apply_days_ago(text: str) -> str:
-    """Replace every ``{days_ago:N}`` with its UTC midnight stamp."""
-    return _DAYS_AGO_RE.sub(lambda match: midnight_utc(int(match.group(1))), text)
+    """Replace every ``{days_ago:N}`` and ``{date_ago:N}``."""
+    text = _DAYS_AGO_RE.sub(lambda match: midnight_utc(int(match.group(1))), text)
+    return _DATE_AGO_RE.sub(lambda match: midnight_utc(int(match.group(1)))[:10], text)
 
 
 def load_fixture_set(fixture_dir, name) -> list:

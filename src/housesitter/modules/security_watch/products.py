@@ -37,7 +37,15 @@ _TITLE_TO_PRODUCT = {
     "homeassistantsupervisor": "ha_supervisor",
     "homeassistantoperatingsystem": "ha_os",
     "unifinetwork": "unifi_network",
+    "esphome": "esphome",
+    "esphomedevicebuilder": "esphome",
 }
+
+# Titles (normalised) that turn community products on (coverage
+# section 3). Z-Wave JS titles are only used for that decision:
+# their rows are never compared or listed as installed.
+_ESPHOME_TITLES = frozenset({"esphome", "esphomedevicebuilder"})
+_ZWAVE_TITLES = frozenset({"zwavejs", "zwavejsui"})
 
 
 def _build_indexes():
@@ -139,6 +147,80 @@ def cve_matches(name, item):
 
 def _text_or_none(value):
     return value if isinstance(value, str) else None
+
+
+def _also_flag(also_watch, key, default):
+    getter = getattr(also_watch, "get", None)
+    if callable(getter):
+        try:
+            return getter(key, default) is True
+        except Exception:
+            return False
+    return False
+
+
+def _previous_watch(previous_memory, key):
+    if isinstance(previous_memory, dict):
+        watch = previous_memory.get("community_watch")
+        if isinstance(watch, dict):
+            return watch.get(key) is True
+    return False
+
+
+def community_watch(records, also_watch, previous_memory=None):
+    """Which of ESPHome and Z-Wave JS are watched (coverage section 3).
+
+    A product is watched when its ``also_watch`` switch is on, or
+    when the newest usable Home Assistant ``versions`` save has a
+    matching title (matched on the full normalised title). When
+    Home Assistant is enabled but has no usable save, whatever was
+    watched at the last check is kept. A usable save without the
+    row, or Home Assistant off, stops the watch.
+    """
+    result = {"esphome": False, "zwave_js": False}
+    ha_record = None
+    try:
+        record_list = (
+            list(records) if records is not None else []
+        )
+    except Exception:
+        record_list = []
+    for record in record_list:
+        try:
+            if getattr(record, "module_id", None) == "home_assistant":
+                ha_record = record
+                break
+        except Exception:
+            continue
+    for key, titles in (
+        ("esphome", _ESPHOME_TITLES),
+        ("zwave_js", _ZWAVE_TITLES),
+    ):
+        if _also_flag(also_watch, key, False):
+            result[key] = True
+            continue
+        if ha_record is None:
+            continue
+        try:
+            problem = getattr(ha_record, "problem", None)
+        except Exception:
+            problem = "unreadable"
+        if problem is not None:
+            result[key] = _previous_watch(previous_memory, key)
+            continue
+        try:
+            rows = list(getattr(ha_record, "versions", None) or ())
+        except Exception:
+            rows = []
+        for row in rows:
+            try:
+                title = getattr(row, "title", None)
+            except Exception:
+                continue
+            if normalise_name(title) in titles:
+                result[key] = True
+                break
+    return result
 
 
 def installed_products(rows):

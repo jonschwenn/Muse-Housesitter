@@ -203,9 +203,10 @@ def test_advisory_affected_with_fix_wakes_new_with_exact_fields():
         # unknown, known exploited and critical: wakes
         ([["garbage", "N/A"]], "critical", ["CVE-2026-00001"],
          "unknown", True, "new"),
-        # unknown, known exploited but less than critical: listed
+        # unknown, known exploited but less than critical: wakes
+        # at any severity (coverage section 5.1 changed this row)
         ([["garbage", "N/A"]], "high", ["CVE-2026-00001"],
-         "unknown", False, "listed"),
+         "unknown", True, "new"),
         # unknown, critical but not known exploited: listed
         ([["garbage", "N/A"]], "critical", [], "unknown", False, "listed"),
         # unknown, critical, KEV never read: listed
@@ -290,7 +291,7 @@ def test_junk_and_overlong_installed_versions_are_unknown():
         assert item["status"] == "listed"
 
 
-def test_unknown_severity_none_behaves_below_low():
+def test_unknown_exploited_severity_none_wakes():
     facts = make_facts(
         advisories=[advisory(ranges=[["garbage", "N/A"]], severity=None)],
         kev={"all": ["CVE-2026-00001"], "ubiquiti": []},
@@ -298,8 +299,9 @@ def test_unknown_severity_none_behaves_below_low():
     result = run(facts, {}, [ha_rec(T0)], T0)
     item = by_id(result, ADVISORY_ID)
     assert item["severity"] is None
-    assert item["status"] == "listed"
-    assert result.wake == []
+    # Known exploited wakes at any severity, including none.
+    assert item["status"] == "new"
+    assert result.wake == [ADVISORY_ID]
 
 
 # --- Sequences: new, waiting, reminder, ack, quiet, change, new ---
@@ -483,7 +485,7 @@ def test_change_after_ack_needs_table_too():
     assert result.wake == []
 
 
-def test_kev_entry_after_ack_needs_table_too():
+def test_kev_entry_after_ack_wakes_at_any_severity():
     _facts, memory = _acked_advisory(
         {"ranges": [["garbage", "N/A"]], "severity": "high"})
     exploited = make_facts(
@@ -492,8 +494,10 @@ def test_kev_entry_after_ack_needs_table_too():
         kev={"all": ["CVE-2026-00001"], "ubiquiti": []})
     result = run(exploited, memory, [ha_rec(at(hours=2))], at(hours=2))
     assert by_id(result, ADVISORY_ID)["relation"] == "unknown"
-    assert statuses(result)[ADVISORY_ID] == "acked"
-    assert result.wake == []
+    # Entering KEV now meets the table at any severity, so the
+    # acknowledged advisory wakes again as new.
+    assert statuses(result)[ADVISORY_ID] == "new"
+    assert result.wake == [ADVISORY_ID]
 
 
 def test_unknown_to_affected_after_ack_wakes():
@@ -1235,23 +1239,27 @@ def test_other_module_records_are_ignored():
 
 
 @pytest.mark.parametrize(
-    "names,expected",
+    "names,expected,expected_exploited",
     [
         (("home_assistant", "unifi_wifi"),
-         ["apple", "esphome", "ha_phone_apps", "unifi_access",
+         ["esphome", "ha_phone_apps", "zwave_js"],
+         ["apple", "nabu_casa", "ring", "unifi_access",
           "unifi_connect", "unifi_other_devices", "unifi_protect",
-          "unifi_talk", "zwave_js"]),
-        ((), ["apple", "esphome", "ha_phone_apps", "home_assistant",
-              "unifi", "zwave_js"]),
+          "unifi_talk"]),
+        ((), ["esphome", "ha_phone_apps", "home_assistant",
+              "unifi", "zwave_js"],
+         ["apple", "nabu_casa", "ring"]),
         (("home_assistant",),
-         ["apple", "esphome", "ha_phone_apps", "unifi", "zwave_js"]),
+         ["esphome", "ha_phone_apps", "unifi", "zwave_js"],
+         ["apple", "nabu_casa", "ring"]),
         (("unifi_wifi",),
-         ["apple", "esphome", "ha_phone_apps", "home_assistant",
-          "unifi_access", "unifi_connect", "unifi_other_devices",
-          "unifi_protect", "unifi_talk", "zwave_js"]),
+         ["esphome", "ha_phone_apps", "home_assistant", "zwave_js"],
+         ["apple", "nabu_casa", "ring", "unifi_access",
+          "unifi_connect", "unifi_other_devices", "unifi_protect",
+          "unifi_talk"]),
     ],
 )
-def test_not_watched(names, expected):
+def test_not_watched(names, expected, expected_exploited):
     records = []
     for name in names:
         if name == "home_assistant":
@@ -1260,6 +1268,7 @@ def test_not_watched(names, expected):
             records.append(uni_rec(T0))
     result = run(make_facts(), {}, records, T0)
     assert result.not_watched == expected
+    assert result.exploited_only == expected_exploited
 
 
 def test_unmatched_device_models_first_then_unknown_cve_names():

@@ -613,7 +613,7 @@ share code, so each keeps its own copy and uses the same test examples.
 
 Ignore `mobile_app` because HA loads it by default and it covers Android.
 An empty list means this reading found no sign. Apple devices may still be
-present. This command reports one moment. Security Watch leaves Apple signs out of its checks.
+present. This command reports one moment. Muse uses these signs when it reviews Apple items from Security Watch.
 
 ### 9.5 Saved reads
 

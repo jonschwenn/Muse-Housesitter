@@ -35,8 +35,8 @@ Each module can make only its listed requests. See the [Home Assistant setup](IN
 | 1. Ask | A command name and any inputs, such as a note or history window. | Housesitter finds the command and checks that its module is enabled. |
 | 2. Check | The collection attempt and the command inputs. | Housesitter records the start before checking the inputs. Invalid requests fail before a read. |
 | 3. Connect | A house system address and its credentials from a private file on the Pi, or a public feed address for Security Watch. | The connection permits only the listed requests for that system. |
-| 4. Read | UniFi radio and client readings, Home Assistant current or recorded states, installed versions from either system, or public advisories and the latest saved versions for Security Watch. | The module checks that the response has the expected shape. |
-| 5. Select | The readings and context listed below. | The module extracts the fields it needs. Security Watch compares saved versions with published flaws. |
+| 4. Read | UniFi radio and client readings, Home Assistant current or recorded states, installed versions from either system, or public security and release feeds and the latest saved versions for Security Watch. | The module checks that the response has the expected shape. |
+| 5. Select | The readings and context listed below. | The module extracts the fields it needs. Security Watch compares saved versions with published flaws and flags items for Muse to read. |
 | 6. Clean and size | The reply to Muse. | The runner cleans and caps outside text, applies identifier settings and checks that the reply fits. Large replies can be shortened or split into pages. |
 | 7. Save | The full cleaned result, including identifiers. | The runner saves after the answer passes its checks. Later pages can read the saved copy locally. |
 | 8. Record and reply | The outcome of the run and the command reply. | Housesitter records the outcome just before returning the reply. A run interrupted before then may have only a start record. |
@@ -230,17 +230,18 @@ same `source` fields as a snapshot.
 
 ### Security Watch
 
-`housesitter.security_watch.check` reads due feeds and saves the comparison.
+`housesitter.security_watch.check` reads due feeds and saves the results.
 `get` reads a saved check locally. `ack` records how Muse handled an item
 in the watch's own state file.
 
 | Field | Meaning | Unit |
 | --- | --- | --- |
 | `data.installed[]` | Versions used and when they were read. Version and model are **outside text**. | — |
-| `data.items[]` | Flaws that may apply or need review, with version comparisons and source links. Titles and links are **outside text**. | — |
+| `data.items[]` | Flaws and releases that may apply or need review, with version comparisons and source links. Titles and links are **outside text**. | — |
 | `data.wake[]` | IDs Muse should look at now. | — |
 | `data.sources[]` | Feed results and when each last succeeded. | — |
 | `data.problems[]` | Problems with the watch, such as stale versions or a failing feed. | — |
+| `data.exploited_only[]` | Products watched only through CISA’s list of flaws known to be exploited. | — |
 | `data.not_watched[]` | Named gaps in coverage. | — |
 
 ## What it cannot see
@@ -249,7 +250,7 @@ UniFi snapshots give point-in-time readings of its access points and WiFi device
 
 Home Assistant history covers states it recorded and still retains. It cannot show how often a sensor repeated a reading. Housesitter cannot see Home Assistant's device or room records. Home Assistant versions reports installed versions and Apple signs. It gives no Apple version or update availability.
 
-Security Watch covers selected published flaws for Home Assistant and UniFi. It misses unpublished flaws, unsafe settings and products outside its coverage. A quiet check cannot establish that your home is secure.
+Security Watch covers selected flaws and releases for Home Assistant, UniFi, ESPHome and Z-Wave JS. Apple, Nabu Casa, Ring and some UniFi products have coverage only for flaws known to be exploited. It misses unpublished flaws, unsafe settings and products outside its coverage. A quiet check cannot establish that your home is secure.
 
 ## What it saves on the Pi
 

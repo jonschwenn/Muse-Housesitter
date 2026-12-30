@@ -203,7 +203,16 @@ class ScriptedServer:
             except OSError:
                 return
             thread = threading.Thread(target=self._serve_one, args=(raw,), daemon=True)
-            self._workers.append(thread)
+            # Join the finished ones now. Python 3.15 keeps a thread's whole
+            # stack mapped until it is joined, and a shared server serves
+            # thousands of requests: CI ran out of memory for fork().
+            running = []
+            for worker in self._workers:
+                if worker.is_alive():
+                    running.append(worker)
+                else:
+                    worker.join()
+            self._workers = [*running, thread]
             thread.start()
 
     def _serve_one(self, raw):

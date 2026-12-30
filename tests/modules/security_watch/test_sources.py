@@ -165,6 +165,15 @@ def ok_handler(host, target, headers):
             kev_body([("CVE-2026-9001", "Ubiquiti"), ("CVE-2026-9002", "Other")]),
             headers={"Last-Modified": "Mon, 01 Dec 2026 00:00:00 GMT"},
         )
+    if host == "version.home-assistant.io":
+        return json_response(
+            {
+                "homeassistant": {"default": "2026.1.3"},
+                "supervisor": "2026.1.0",
+                "hassos": {"example-board": "17.1"},
+            },
+            headers={"ETag": "stable-v1"},
+        )
     if host == "services.nvd.nist.gov":
         return json_response(nvd_body(["CVE-2026-8001"]))
     if host == "cveawg.mitre.org":
@@ -185,6 +194,7 @@ HOSTS = {
     "kev": "www.cisa.gov",
     "nvd": "services.nvd.nist.gov",
     "cve": "cveawg.mitre.org",
+    "ha_stable": "version.home-assistant.io",
 }
 
 
@@ -200,6 +210,7 @@ def test_first_run_requests_in_order_and_facts_stored():
         "kev",
         "nvd",
         "cve",
+        "ha_stable",
     ]
     for row in result.rows:
         assert set(row) == ROW_KEYS
@@ -208,7 +219,8 @@ def test_first_run_requests_in_order_and_facts_stored():
     assert hosts[:3] == [HOSTS["ha_blog"], HOSTS["ha_advisories"], HOSTS["kev"]]
     assert hosts.count("services.nvd.nist.gov") == 4
     assert hosts[3:7] == ["services.nvd.nist.gov"] * 4
-    assert hosts[-1] == "cveawg.mitre.org"
+    assert hosts[-1] == "version.home-assistant.io"
+    assert "cveawg.mitre.org" in hosts
     for _host, target, headers in fake.calls:
         assert headers["User-Agent"] == "feed-reader/1.0"
         assert "%" not in target and " " not in target
@@ -216,7 +228,11 @@ def test_first_run_requests_in_order_and_facts_stored():
     assert blog_row["result"] == "read"
     assert blog_row["last_success_at"] == fmt(NOW)
     facts = result.saved["facts"]
-    assert set(facts) == {"blog", "advisories", "kev", "cves", "pending"}
+    assert set(facts) == {
+        "blog", "advisories", "kev", "cves", "pending", "ha_stable",
+        "esphome_advisories", "zwave_js_advisories",
+        "zwave_js_ui_advisories", "esphome_releases", "zwave_js_releases",
+        "zwave_js_ui_releases"}
     assert [post["id"] for post in facts["blog"]] == ["ha_blog:post-1"]
     assert [adv["id"] for adv in facts["advisories"]] == ["GHSA-ab12-cd34-ef56"]
     assert facts["kev"]["all"] == ["CVE-2026-9001", "CVE-2026-9002"]
@@ -234,6 +250,7 @@ def test_first_run_targets_match_the_table():
     for host, target, _headers in fake.calls:
         by_host.setdefault(host, []).append(target)
     assert by_host["www.home-assistant.io"] == ["/atom.xml"]
+    assert by_host["version.home-assistant.io"] == ["/stable.json"]
     assert by_host["api.github.com"] == [
         "/repos/home-assistant/core/security-advisories?per_page=100"
     ]
@@ -290,6 +307,7 @@ def test_enabled_variants_and_kev_always_on():
         "ha_blog",
         "ha_advisories",
         "kev",
+        "ha_stable",
     ]
 
 
@@ -663,6 +681,7 @@ FEED_HOSTS = {
     "ha_advisories": "api.github.com",
     "kev": "www.cisa.gov",
     "nvd": "services.nvd.nist.gov",
+    "ha_stable": "version.home-assistant.io",
 }
 
 
@@ -888,6 +907,7 @@ def test_advisories_and_kev_are_replaced_by_full_read():
     assert result.saved["facts"]["kev"] == {
         "all": ["CVE-2026-1111"],
         "ubiquiti": [],
+        "vendors": [],
     }
 
 

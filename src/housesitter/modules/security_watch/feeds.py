@@ -14,7 +14,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from .products import advisory_product
+from .products import advisory_product, normalise_name
+from .versions import parse_version
 
 
 class Parsed(NamedTuple):
@@ -400,8 +401,277 @@ def parse_advisories(data):
         return None
 
 
+_SECURITY_WORD_RE = re.compile(
+    r"(?<![A-Za-z0-9_])"
+    r"(security|vulnerability|vulnerabilities)"
+    r"(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_CVE_MENTION_RE = re.compile(
+    r"(?<![A-Za-z0-9_])CVE-[0-9]{4}-[0-9]{4,12}(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_GHSA_MENTION_RE = re.compile(
+    r"(?<![A-Za-z0-9_])GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}"
+    r"(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+
+
+def _mentions_security(*texts):
+    """True if any text has a whole security word or a CVE/GHSA id."""
+    for text in texts:
+        if not isinstance(text, str):
+            continue
+        try:
+            if _SECURITY_WORD_RE.search(text):
+                return True
+            if _CVE_MENTION_RE.search(text):
+                return True
+            if _GHSA_MENTION_RE.search(text):
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _project_advisory(record, ghsa_id, ranges):
+    severity = record.get("severity")
+    cve_id = record.get("cve_id")
+    return {
+        "id": ghsa_id,
+        "title": _advisory_title(record.get("summary"), ghsa_id),
+        "url": safe_url(record.get("html_url"), ("github.com",)),
+        "published_at": stamp(record.get("published_at")),
+        "severity": severity if severity in _SEVERITIES else None,
+        "cve": cve_id if _is_full_cve(cve_id) else None,
+        "ranges": ranges,
+    }
+
+
+def _parse_project_advisories(data, collect_ranges):
+    """Shared parser for the ESPHome and Z-Wave JS advisory feeds."""
+    try:
+        if not isinstance(data, list):
+            return None
+        records = []
+        skipped = 0
+        seen = set()
+        for record in data:
+            try:
+                if not isinstance(record, dict):
+                    skipped += 1
+                    continue
+                ghsa_id = record.get("ghsa_id")
+                if not isinstance(ghsa_id, str) or (
+                    _GHSA_RE.fullmatch(ghsa_id) is None
+                ):
+                    skipped += 1
+                    continue
+                vulnerabilities = record.get("vulnerabilities")
+                if collect_ranges and not isinstance(vulnerabilities, list):
+                    skipped += 1
+                    continue
+                if record.get("withdrawn_at") is not None:
+                    continue
+                if stamp(record.get("published_at")) is None:
+                    skipped += 1
+                    continue
+                if ghsa_id in seen:
+                    continue
+                ranges = []
+                if collect_ranges:
+                    for entry in vulnerabilities:
+                        if not isinstance(entry, dict):
+                            continue
+                        package = entry.get("package")
+                        if not isinstance(package, dict):
+                            continue
+                        if normalise_name(package.get("name")) != "esphome":
+                            continue
+                        ranges.append([
+                            _range_text(entry.get("vulnerable_version_range")),
+                            _range_text(entry.get("patched_versions")),
+                        ])
+                seen.add(ghsa_id)
+                records.append(_project_advisory(record, ghsa_id, ranges))
+            except Exception:
+                skipped += 1
+        if data and skipped == len(data):
+            return None
+        return Parsed(records, skipped)
+    except Exception:
+        return None
+
+
+def parse_esphome_advisories(data):
+    """Parse the esphome/esphome security-advisories list, or None.
+
+    Only ranges for package ``esphome`` are kept. Records with an
+    unreadable ``published_at`` are skipped.
+    """
+    return _parse_project_advisories(data, True)
+
+
+def parse_zwave_advisories(data):
+    """Parse a zwave-js advisory list, or None.
+
+    Z-Wave JS advisories are never compared, so no ranges are kept.
+    Records with an unreadable ``published_at`` are skipped.
+    """
+    return _parse_project_advisories(data, False)
+
+
+def _release_version(tag):
+    """Plain version in a release tag, or None for an odd tag."""
+    if not isinstance(tag, str) or len(tag) > 40:
+        return None
+    version = tag[1:] if tag.startswith("v") else tag
+    if parse_version(version) is None:
+        return None
+    return version
+
+
+def parse_github_releases(data):
+    """Parse a GitHub releases list, keeping security mentions, or None.
+
+    Drafts, prereleases and odd tags are ignored without counting
+    as skipped. A record of the wrong type or with an unreadable
+    ``published_at`` is skipped. The notes are never stored. If
+    the body is not a list, or every record in a non-empty list is
+    broken, the read fails (None).
+    """
+    try:
+        if not isinstance(data, list):
+            return None
+        records = []
+        skipped = 0
+        seen = set()
+        for record in data:
+            try:
+                if not isinstance(record, dict):
+                    skipped += 1
+                    continue
+                draft = record.get("draft")
+                prerelease = record.get("prerelease")
+                tag = record.get("tag_name")
+                if (
+                    not isinstance(draft, bool)
+                    or not isinstance(prerelease, bool)
+                    or not isinstance(tag, str)
+                ):
+                    skipped += 1
+                    continue
+                if draft or prerelease:
+                    continue
+                version = _release_version(tag)
+                if version is None:
+                    continue
+                published = stamp(record.get("published_at"))
+                if published is None:
+                    skipped += 1
+                    continue
+                if tag in seen:
+                    continue
+                if not _mentions_security(
+                    record.get("name"), record.get("body")
+                ):
+                    continue
+                seen.add(tag)
+                records.append(
+                    {
+                        "tag": tag,
+                        "version": version,
+                        "published_at": published,
+                    }
+                )
+            except Exception:
+                skipped += 1
+        if data and skipped == len(data):
+            return None
+        return Parsed(records, skipped)
+    except Exception:
+        return None
+
+
+_KEV_HOSTS = (
+    "apple.com",
+    "ui.com",
+    "ring.com",
+    "nabucasa.com",
+    "home-assistant.io",
+    "github.com",
+)
+_KEV_DATE_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
+_RING_WORD_RE = re.compile(
+    r"(?<![A-Za-z0-9_])ring(?![A-Za-z0-9_])", re.IGNORECASE
+)
+_KEV_VENDOR_PRODUCTS = {
+    "ubiquiti": "unifi_other",
+    "homeassistant": "ha_other",
+    "openhomefoundation": "ha_other",
+    "apple": "apple",
+    "nabucasa": "nabu_casa",
+    "ring": "ring",
+}
+
+
+def _kev_product(vendor, product):
+    """Coverage section 3 product for a KEV vendor/product pair, or None.
+
+    The vendor matches on its whole normalised name. ``Amazon``
+    counts only when the product has the whole word "Ring".
+    """
+    normalised = normalise_name(vendor)
+    mapped = _KEV_VENDOR_PRODUCTS.get(normalised)
+    if mapped is not None:
+        return mapped
+    if normalised == "amazon" and isinstance(product, str):
+        if _RING_WORD_RE.search(product):
+            return "ring"
+    return None
+
+
+def _kev_date(value):
+    """``YYYY-MM-DD`` (ASCII digits, a real date) to midnight UTC, or None."""
+    if not isinstance(value, str):
+        return None
+    match = _KEV_DATE_RE.fullmatch(value)
+    if match is None:
+        return None
+    try:
+        year, month, day = (int(part) for part in match.groups())
+        datetime(year, month, day)
+    except Exception:
+        return None
+    return f"{year:04d}-{month:02d}-{day:02d}T00:00:00Z"
+
+
+def _kev_url(notes):
+    """First notes link ``safe_url`` accepts for the section 4.1 hosts."""
+    if not isinstance(notes, str):
+        return None
+    for token in re.split(r"[;\s]+", notes):
+        if not token:
+            continue
+        url = safe_url(token, _KEV_HOSTS)
+        if url is not None:
+            return url
+    return None
+
+
 def parse_kev(data):
-    """Parse CISA KEV data into all/ubiquiti CVE id lists, or None."""
+    """Parse CISA KEV data into CVE id lists plus vendor facts, or None.
+
+    ``all`` holds every readable CVE id and ``ubiquiti`` those whose
+    whole normalised vendor name is Ubiquiti. ``vendors`` holds one
+    saved fact per section 3 vendor entry with a readable
+    ``dateAdded``: id, product, cleaned title, the date at midnight
+    UTC, and the first acceptable notes link. A section 3 entry
+    without a readable date counts as skipped and saves no fact,
+    but its CVE id still counts as known exploited and it does not
+    make the whole feed unreadable.
+    """
     try:
         if not isinstance(data, dict):
             return None
@@ -410,23 +680,103 @@ def parse_kev(data):
             return None
         all_ids = set()
         ubiquiti_ids = set()
+        vendors = {}
         skipped = 0
+        unreadable = 0
         for entry in vulnerabilities:
             try:
                 cve_id = entry.get("cveID") if isinstance(entry, dict) else None
                 if not _is_full_cve(cve_id):
                     skipped += 1
+                    unreadable += 1
                     continue
                 all_ids.add(cve_id)
-                if entry.get("vendorProject") == "Ubiquiti":
+                product = _kev_product(
+                    entry.get("vendorProject"), entry.get("product")
+                )
+                if product == "unifi_other":
                     ubiquiti_ids.add(cve_id)
+                if product is None or cve_id in vendors:
+                    continue
+                published = _kev_date(entry.get("dateAdded"))
+                if published is None:
+                    skipped += 1
+                    continue
+                vendors[cve_id] = {
+                    "id": cve_id,
+                    "product": product,
+                    "title": _advisory_title(
+                        entry.get("vulnerabilityName"), cve_id
+                    ),
+                    "published_at": published,
+                    "url": _kev_url(entry.get("notes")),
+                }
             except Exception:
                 skipped += 1
-        if vulnerabilities and skipped == len(vulnerabilities):
+                unreadable += 1
+        if vulnerabilities and unreadable == len(vulnerabilities):
             return None
         return Parsed(
-            {"all": sorted(all_ids), "ubiquiti": sorted(ubiquiti_ids)}, skipped
+            {
+                "all": sorted(all_ids),
+                "ubiquiti": sorted(ubiquiti_ids),
+                "vendors": [vendors[key] for key in sorted(vendors)],
+            },
+            skipped,
         )
+    except Exception:
+        return None
+
+
+def parse_ha_stable(data):
+    """Parse version.home-assistant.io/stable.json, or None.
+
+    Returns ``Parsed`` holding a dict of the usable plain versions by
+    product (``ha_core``, ``ha_supervisor``, ``ha_os``). ``ha_core``
+    is ``homeassistant.default`` only; ``ha_os`` is the highest plain
+    version among the ``hassos`` values compared as numbers, with
+    unusable boards ignored. Each product that is missing or not
+    plain counts once in ``skipped``. If none of the three is
+    usable, or the document is not a dict, the read fails (None).
+    """
+    try:
+        if not isinstance(data, dict):
+            return None
+        records = {}
+        skipped = 0
+        homeassistant = data.get("homeassistant")
+        core = (
+            homeassistant.get("default")
+            if isinstance(homeassistant, dict)
+            else None
+        )
+        if parse_version(core) is not None:
+            records["ha_core"] = core
+        else:
+            skipped += 1
+        supervisor = data.get("supervisor")
+        if parse_version(supervisor) is not None:
+            records["ha_supervisor"] = supervisor
+        else:
+            skipped += 1
+        best = None
+        best_tuple = None
+        hassos = data.get("hassos")
+        if isinstance(hassos, dict):
+            for value in hassos.values():
+                parsed = parse_version(value)
+                if parsed is None:
+                    continue
+                if best_tuple is None or parsed > best_tuple:
+                    best = value
+                    best_tuple = parsed
+        if best is not None:
+            records["ha_os"] = best
+        else:
+            skipped += 1
+        if not records:
+            return None
+        return Parsed(records, skipped)
     except Exception:
         return None
 

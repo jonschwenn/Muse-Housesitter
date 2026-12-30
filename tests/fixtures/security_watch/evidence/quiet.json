@@ -17,6 +17,12 @@
       "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
       "status": 200,
       "body": "{\"vulnerabilities\": []}"
+    },
+    {
+      "host": "version.home-assistant.io",
+      "path": "/stable.json",
+      "status": 200,
+      "body": "{\"homeassistant\": {\"default\": \"2026.12.4\"}, \"supervisor\": \"2026.12.4\", \"hassos\": {\"rpi5-64\": \"18.5\", \"ova\": \"18.4\"}}"
     }
   ],
   "installed": {

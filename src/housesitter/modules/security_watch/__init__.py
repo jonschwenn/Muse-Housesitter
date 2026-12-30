@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from housesitter import sdk
 from housesitter.modules.security_watch import engine, sources
+from housesitter.modules.security_watch.products import community_watch
 from housesitter.modules.security_watch.saved import (
     fmt,
     parse_stamp,
@@ -89,6 +90,7 @@ def _check_fields() -> tuple:
         f("data.not_watched[]", "string", nullable=False),
         f("data.unmatched[]", "string", nullable=False,
           untrusted=True, max_len=64),
+        f("data.exploited_only[]", "string", nullable=False),
     )
 
 
@@ -129,6 +131,17 @@ class SecurityWatch(sdk.Module):
         "stale_after_hours": sdk.Setting(
             type="integer", default=48, minimum=24, maximum=336
         ),
+        "also_watch": sdk.Setting(
+            type="object",
+            default={},
+            properties={
+                "apple": sdk.Setting(type="boolean", default=True),
+                "nabu_casa": sdk.Setting(type="boolean", default=True),
+                "ring": sdk.Setting(type="boolean", default=True),
+                "esphome": sdk.Setting(type="boolean", default=False),
+                "zwave_js": sdk.Setting(type="boolean", default=False),
+            },
+        ),
     }
     http_allow = (
         sdk.Allow(
@@ -156,6 +169,47 @@ class SecurityWatch(sdk.Module):
             "GET",
             r"/api/cve/CVE-[0-9]{4}-[0-9]{4,}",
             host="cveawg.mitre.org",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/stable\.json",
+            host="version.home-assistant.io",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/esphome/esphome/security\-advisories",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/esphome/esphome/releases",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js/security\-advisories",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js/releases",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js\-ui/security\-advisories",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js\-ui/releases",
+            allow_query=True,
+            host="api.github.com",
         ),
     )
     commands = (
@@ -268,6 +322,7 @@ class SecurityWatch(sdk.Module):
         del params
         now = ctx.now()
         stale_after = ctx.config.get("stale_after_hours", 48)
+        also_watch = ctx.config.get("also_watch", {})
         try:
             doc = ctx.state.load()
         except sdk.CommandError as exc:
@@ -296,9 +351,11 @@ class SecurityWatch(sdk.Module):
         def time_left():
             return ctx.deadline
 
+        previous_memory = {} if first_run else doc["memory"]
+        watched = community_watch(installed, also_watch, previous_memory)
         try:
             collected = sources.collect(
-                initial_saved, enabled, get, time_left, now
+                initial_saved, enabled, get, time_left, now, watched
             )
         except sdk.CommandError:
             raise
@@ -316,7 +373,12 @@ class SecurityWatch(sdk.Module):
             facts["failing"] = list(collected.failing)
             try:
                 evaluation = engine.evaluate(
-                    facts, current_memory, installed, stale_after, now
+                    facts,
+                    current_memory,
+                    installed,
+                    stale_after,
+                    now,
+                    also_watch,
                 )
             except sdk.CommandError:
                 raise
@@ -347,6 +409,7 @@ class SecurityWatch(sdk.Module):
             "installed": evaluation.installed,
             "not_watched": list(evaluation.not_watched),
             "unmatched": list(evaluation.unmatched),
+            "exploited_only": list(evaluation.exploited_only),
         }
         return sdk.Result(
             data=data,
