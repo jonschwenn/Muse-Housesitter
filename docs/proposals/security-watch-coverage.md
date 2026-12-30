@@ -1,10 +1,8 @@
 # Security watch: closing the coverage gaps
 
-**Planned.** Jon approved this spec, including both choices in §12, on
-2026-12-30. Nothing here is built yet. Move these rules into the
-[module spec](../modules/security_watch.md) once built. Section references to
-existing rules point to that spec. Anonymous requests verified the feed
-details on 2026-12-29.
+**Built.** The [module spec](../modules/security_watch.md) is the current
+reference. This proposal records the design Jon approved on 2026-12-30
+and the feed checks from 2026-12-29.
 
 ## 1. What changes
 

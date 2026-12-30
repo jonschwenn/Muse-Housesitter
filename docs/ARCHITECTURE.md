@@ -7,7 +7,8 @@ implemented, along with three built-in modules.
 - `unifi_wifi` and `home_assistant` collect current readings and installed
   versions and read saved results.
 - `security_watch` reads public security feeds and compares them with
-  saved versions from the two house modules.
+  saved versions from the two house modules. It also flags selected
+  exploited flaws and releases for Muse to read.
 
 Home Assistant also collects recorded states over a requested window.
 The conformance suite is implemented in `tests/conformance/`. The

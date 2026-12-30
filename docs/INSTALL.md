@@ -161,9 +161,18 @@ this entry under `modules`:
 ```
 
 Security Watch is off by default. It reads public feeds over HTTPS and
-compares them with the saved versions. Feed operators see your public
+compares flaws with saved versions where it can. It also flags known
+exploited flaws and newer stable Home Assistant releases for Muse to read. Feed operators see your public
 IP address and which feeds you read. Feed requests carry no installed versions
 or local addresses.
+
+In the `security_watch` entry, the optional `also_watch` object has five
+switches. `apple`, `nabu_casa` and `ring` default to true. Each watches
+that vendor through CISA's list of flaws known to be exploited.
+`esphome` and `zwave_js` default to false. Each watches advisories and
+releases that mention security. They turn on by themselves when Home
+Assistant reports the product. Set either to true to watch it even if
+Home Assistant doesn't report it.
 
 Ask Muse to run `housesitter.security_watch.check` and propose a schedule.
 The suggested schedule checks feeds every 30 minutes and reads each

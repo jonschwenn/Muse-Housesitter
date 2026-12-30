@@ -138,7 +138,7 @@ records at each request. A browser reload never checks the controller.
    port from `base_url` and use port 443 when omitted. Show no username,
    secret name, or URL userinfo. Show the full declared HTTP allow-list
    with Method, Host, Path pattern and Use columns. The Host column shows
-   a dash when the rule names no host. Security Watch lists its five public
+   a dash when the rule names no host. Security Watch lists its public
    feed hosts in this column. The Use column marks sign-in and
    sign-out, including sign-out by GET.
    Explain the site placeholder, if used, and label rules used only by
