@@ -25,8 +25,10 @@ supplies them:
 - **Housesitter gathers** measurements from local systems and facts from public
   security feeds. It shapes the data into documented fields, saves a local
   copy, and returns it.
-- **A human acts.** Housesitter is read-only, and Muse's recommendations are
-  applied by a person.
+- **A human acts today.** Housesitter's commands are read-only, and a
+  person applies Muse's recommendations. **Planned** (D65). New skills
+  will teach Muse to explore Home Assistant directly and make a change
+  only with the owner's yes in chat for that specific change.
 
 ## 2. Pieces
 
