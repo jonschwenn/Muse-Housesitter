@@ -35,6 +35,12 @@
       "path": "/api/cve/CVE-2026-10002",
       "status": 200,
       "body": "{\"cveMetadata\": {\"cveId\": \"CVE-2026-10002\", \"state\": \"PUBLISHED\", \"datePublished\": \"{days_ago:10}\"}, \"containers\": {\"cna\": {\"affected\": [{\"product\": \"UniFi Network Application\", \"versions\": [{\"version\": \"0\", \"lessThan\": \"10.6.0\", \"status\": \"affected\"}]}, {\"product\": \"Dream Machines\", \"versions\": [{\"version\": \"0\", \"lessThan\": \"5.1.20\", \"status\": \"affected\"}]}], \"references\": [{\"url\": \"https://www.ui.com/releases/bulletin-example-2026/\"}], \"metrics\": [{\"cvssV3_1\": {\"baseSeverity\": \"high\"}}]}}}"
+    },
+    {
+      "host": "version.home-assistant.io",
+      "path": "/stable.json",
+      "status": 200,
+      "body": "{\"homeassistant\": {\"default\": \"2026.12.4\"}, \"supervisor\": \"2026.12.4\", \"hassos\": {\"rpi5-64\": \"18.5\", \"ova\": \"18.4\"}}"
     }
   ],
   "installed": {

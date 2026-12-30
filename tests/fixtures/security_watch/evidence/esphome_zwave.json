@@ -1,0 +1,84 @@
+{
+  "routes": [
+    {
+      "host": "www.home-assistant.io",
+      "path": "/atom.xml",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><title>New release highlights example</title><id>https://www.home-assistant.io/blog/2026/01/02/release-highlights-example/</id><updated>{days_ago:3}</updated><link rel=\"alternate\" href=\"https://www.home-assistant.io/blog/2026/01/02/release-highlights-example/\"/><summary>Example notes.</summary></entry></feed>"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/home-assistant/core/security-advisories",
+      "status": 200,
+      "body": "[]"
+    },
+    {
+      "host": "www.cisa.gov",
+      "path": "/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "status": 200,
+      "body": "{\"vulnerabilities\": []}"
+    },
+    {
+      "host": "version.home-assistant.io",
+      "path": "/stable.json",
+      "status": 200,
+      "body": "{\"homeassistant\": {\"default\": \"2026.12.4\"}, \"supervisor\": \"2026.12.4\", \"hassos\": {\"rpi5-64\": \"18.5\", \"ova\": \"18.4\"}}"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/esphome/esphome/security-advisories",
+      "status": 200,
+      "body": "[{\"ghsa_id\": \"GHSA-aa11-bb22-cc33\", \"cve_id\": null, \"summary\": \"Example flaw in esphome\", \"html_url\": \"https://github.com/advisories/GHSA-aa11-bb22-cc33\", \"published_at\": \"{days_ago:7}\", \"withdrawn_at\": null, \"severity\": \"high\", \"vulnerabilities\": [{\"package\": {\"ecosystem\": \"other\", \"name\": \"esphome\"}, \"vulnerable_version_range\": \"< 2026.11.0b2\", \"patched_versions\": \"2026.11.0b2\"}]}]"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/esphome/esphome/releases",
+      "status": 200,
+      "body": "[{\"tag_name\": \"2026.12.2\", \"name\": \"2026.12.2\", \"body\": \"Fixes a security problem.\", \"draft\": false, \"prerelease\": false, \"published_at\": \"{days_ago:6}\"}, {\"tag_name\": \"2026.12.1\", \"name\": \"2026.12.1\", \"body\": \"Small fixes.\", \"draft\": false, \"prerelease\": false, \"published_at\": \"{days_ago:6}\"}]"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/zwave-js/zwave-js/security-advisories",
+      "status": 200,
+      "body": "[]"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/zwave-js/zwave-js/releases",
+      "status": 200,
+      "body": "[{\"tag_name\": \"v15.99.1\", \"name\": \"v15.99.1\", \"body\": \"Fixes a vulnerability in the example driver.\", \"draft\": false, \"prerelease\": false, \"published_at\": \"{days_ago:6}\"}, {\"tag_name\": \"v15.99.0\", \"name\": \"v15.99.0\", \"body\": \"Adds an example device.\", \"draft\": false, \"prerelease\": false, \"published_at\": \"{days_ago:6}\"}]"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/zwave-js/zwave-js-ui/security-advisories",
+      "status": 200,
+      "body": "[{\"ghsa_id\": \"GHSA-dd44-ee55-ff66\", \"cve_id\": null, \"summary\": \"Example flaw in zwave-js-ui\", \"html_url\": \"https://github.com/advisories/GHSA-dd44-ee55-ff66\", \"published_at\": \"{days_ago:7}\", \"withdrawn_at\": null, \"severity\": \"low\", \"vulnerabilities\": [{\"package\": {\"ecosystem\": \"other\", \"name\": \"zwave-js-ui\"}, \"vulnerable_version_range\": \"< 11.99.0\", \"patched_versions\": \"11.99.0\"}]}]"
+    },
+    {
+      "host": "api.github.com",
+      "path": "/repos/zwave-js/zwave-js-ui/releases",
+      "status": 200,
+      "body": "[]"
+    }
+  ],
+  "installed": {
+    "home_assistant": [
+      {
+        "title": "Home Assistant Core",
+        "version": "2026.12.4",
+        "count": 1
+      },
+      {
+        "title": "ESPHome",
+        "version": "2026.10.3",
+        "count": 2
+      },
+      {
+        "title": "Z-Wave JS",
+        "version": "1.13.1",
+        "count": 1
+      }
+    ]
+  },
+  "modules": {}
+}
