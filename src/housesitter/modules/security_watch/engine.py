@@ -329,6 +329,17 @@ _KEV_PRODUCTS = frozenset({
     "apple", "ha_other", "nabu_casa", "ring", "unifi_other",
 })
 _MAX_KEV_NEW = 50
+_HA_RELEASE_PRODUCTS = ("ha_core", "ha_supervisor", "ha_os")
+_HA_RELEASE_NAMES = {
+    "ha_core": "Home Assistant Core",
+    "ha_supervisor": "Home Assistant Supervisor",
+    "ha_os": "Home Assistant Operating System",
+}
+_HA_RELEASE_REPOS = {
+    "ha_core": "core",
+    "ha_supervisor": "supervisor",
+    "ha_os": "operating-system",
+}
 
 
 def _also_on(also_watch, key):
@@ -736,6 +747,98 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
                         "version_usable": version_usable,
                     }
                 )
+
+    # Newer HA release: ha_release:<product>:<version> items
+    # (coverage section 4.2). An item shows only when the save is
+    # usable and fresh, the installed version is plain, a stable
+    # version is known, and the installed one is lower. When the
+    # two versions cannot be compared now, nothing shows and
+    # everything remembered is kept, so the item comes back as
+    # waiting or reminder rather than new. When they can be
+    # compared, an unacknowledged item for another version is
+    # forgotten, as is the current one once the home has caught up
+    # or the stable version went back. Acknowledged ids are always
+    # remembered for exactly 400 days from the ack; switching
+    # home_assistant off forgets unacknowledged items.
+    try:
+        ha_now_utc = now.astimezone(timezone.utc)
+    except Exception:
+        ha_now_utc = now
+    ha_stable_facts = facts.get("ha_stable") if isinstance(facts, dict) else None
+    if not isinstance(ha_stable_facts, dict):
+        ha_stable_facts = {}
+    ha_can_compare = {}
+    for product in _HA_RELEASE_PRODUCTS:
+        stable_text = ha_stable_facts.get(product)
+        stable_tuple = parse_version(stable_text)
+        rows = rows_by_product.get(product) or []
+        can = bool(
+            ha_usable
+            and rows
+            and stable_tuple is not None
+            and not rows[0][1]
+            and parse_version(rows[0][0].version) is not None
+        )
+        ha_can_compare[product] = can
+        if not can:
+            continue
+        row = rows[0][0]
+        if parse_version(row.version) >= stable_tuple:
+            continue
+        candidates.append(
+            {
+                "kind": "ha_release",
+                "module": "home_assistant",
+                "id": f"ha_release:{product}:{stable_text}",
+                "product": product,
+                "title": f"{_HA_RELEASE_NAMES[product]} {stable_text}",
+                "url": (
+                    "https://github.com/home-assistant/"
+                    f"{_HA_RELEASE_REPOS[product]}"
+                    f"/releases/tag/{stable_text}"
+                ),
+                "published_at": None,
+                "installed_version": row.version,
+                "fixed_version": None,
+                "fixed_source": None,
+                "relation": "unknown",
+                "needs_reading": True,
+                "severity": None,
+                "known_exploited": None,
+                "cves": [],
+                "cve_count": 0,
+                "version_usable": True,
+            }
+        )
+    for old_id in list(old_items):
+        if not isinstance(old_id, str) or not old_id.startswith("ha_release:"):
+            continue
+        prev = old_items.get(old_id)
+        if not isinstance(prev, dict):
+            continue
+        parts = old_id.split(":", 2)
+        old_product = parts[1] if len(parts) == 3 else None
+        if prev.get("acked_at") is not None:
+            ack_dt = _parse(prev.get("acked_at"))
+            if ack_dt is not None:
+                try:
+                    ack_age = ha_now_utc - ack_dt
+                except Exception:
+                    ack_age = timedelta(0)
+                if ack_age > timedelta(days=400):
+                    # The 400 days are up: forget it, so a version
+                    # that returns later is new again.
+                    old_items[old_id] = None
+                    continue
+            new_items[old_id] = prev
+            continue
+        if "home_assistant" not in enabled:
+            continue
+        if old_product not in _HA_RELEASE_PRODUCTS:
+            continue
+        if ha_can_compare.get(old_product):
+            continue
+        new_items[old_id] = prev
 
     # Exploited flaws: kev:<CVE id> items (coverage sections 4.1
     # and 5.2). An item exists once it has appeared while recent,

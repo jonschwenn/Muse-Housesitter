@@ -17,7 +17,15 @@ from typing import NamedTuple
 
 from housesitter.sdk import UpstreamError
 
-from .feeds import parse_advisories, parse_blog, parse_cve, parse_kev, parse_nvd
+from .feeds import (
+    parse_advisories,
+    parse_blog,
+    parse_cve,
+    parse_ha_stable,
+    parse_kev,
+    parse_nvd,
+)
+from .versions import parse_version
 
 _FEED_DUE = timedelta(minutes=25)
 _NVD_SUCCESS_DUE = timedelta(hours=20)
@@ -171,7 +179,14 @@ def _normalise_state(raw):
 
 def _normalise_facts(saved):
     """Deep-copied facts with the exact shape the engine reads."""
-    facts = {"blog": [], "advisories": [], "kev": None, "cves": {}, "pending": {}}
+    facts = {
+        "blog": [],
+        "advisories": [],
+        "kev": None,
+        "cves": {},
+        "pending": {},
+        "ha_stable": {},
+    }
     if not isinstance(saved, dict):
         return facts
     raw = saved.get("facts")
@@ -209,6 +224,13 @@ def _normalise_facts(saved):
                 }
             else:
                 facts["pending"][key] = {"failures": 0, "runs": 0}
+    ha_stable = raw.get("ha_stable")
+    if isinstance(ha_stable, dict):
+        for key, value in ha_stable.items():
+            if key in ("ha_core", "ha_supervisor", "ha_os") and (
+                parse_version(value) is not None
+            ):
+                facts["ha_stable"][key] = value
     return facts
 
 
@@ -286,7 +308,7 @@ class _Runner:
         self, name, host, target, kind, response_header, request_header,
         conditional=True,
     ):
-        """One single-request feed: ha_blog, ha_advisories or kev.
+        """One single-request feed: ha_blog, ha_advisories, kev or ha_stable.
 
         ``conditional`` is False for KEV when the stored facts lack
         the vendor details (coverage section 2): the request then
@@ -336,6 +358,9 @@ class _Runner:
             elif kind == "advisories":
                 parsed = parse_advisories(data)
                 error_code = "upstream_unexpected"
+            elif kind == "ha_stable":
+                parsed = parse_ha_stable(data)
+                error_code = "upstream_unexpected"
             else:
                 parsed = parse_kev(data)
                 error_code = "upstream_unexpected"
@@ -344,6 +369,11 @@ class _Runner:
             return self.row(name, "failed", error_code, state)
         if kind == "blog":
             fresh_facts = self._merged_blog(parsed.records)
+        elif kind == "ha_stable":
+            # A partly readable file updates the versions it has and
+            # keeps the last known version for the rest.
+            fresh_facts = dict(self.facts.get("ha_stable") or {})
+            fresh_facts.update(parsed.records)
         else:
             fresh_facts = copy.deepcopy(parsed.records)
         if _json_size(fresh_facts) > _MAX_FEED_BYTES:
@@ -610,6 +640,17 @@ class _Runner:
             rows.append(self.nvd())
             self.seed_pending_from_kev()
             rows.append(self.cve())
+        if ha_on:
+            rows.append(
+                self.feed(
+                    "ha_stable",
+                    "version.home-assistant.io",
+                    "/stable.json",
+                    "ha_stable",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
         self.prune()
         saved = {"facts": self.facts, "sources": self.sources}
         failing = [

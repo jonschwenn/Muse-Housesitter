@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from .products import advisory_product, normalise_name
+from .versions import parse_version
 
 
 class Parsed(NamedTuple):
@@ -530,6 +531,59 @@ def parse_kev(data):
             },
             skipped,
         )
+    except Exception:
+        return None
+
+
+def parse_ha_stable(data):
+    """Parse version.home-assistant.io/stable.json, or None.
+
+    Returns ``Parsed`` holding a dict of the usable plain versions by
+    product (``ha_core``, ``ha_supervisor``, ``ha_os``). ``ha_core``
+    is ``homeassistant.default`` only; ``ha_os`` is the highest plain
+    version among the ``hassos`` values compared as numbers, with
+    unusable boards ignored. Each product that is missing or not
+    plain counts once in ``skipped``. If none of the three is
+    usable, or the document is not a dict, the read fails (None).
+    """
+    try:
+        if not isinstance(data, dict):
+            return None
+        records = {}
+        skipped = 0
+        homeassistant = data.get("homeassistant")
+        core = (
+            homeassistant.get("default")
+            if isinstance(homeassistant, dict)
+            else None
+        )
+        if parse_version(core) is not None:
+            records["ha_core"] = core
+        else:
+            skipped += 1
+        supervisor = data.get("supervisor")
+        if parse_version(supervisor) is not None:
+            records["ha_supervisor"] = supervisor
+        else:
+            skipped += 1
+        best = None
+        best_tuple = None
+        hassos = data.get("hassos")
+        if isinstance(hassos, dict):
+            for value in hassos.values():
+                parsed = parse_version(value)
+                if parsed is None:
+                    continue
+                if best_tuple is None or parsed > best_tuple:
+                    best = value
+                    best_tuple = parsed
+        if best is not None:
+            records["ha_os"] = best
+        else:
+            skipped += 1
+        if not records:
+            return None
+        return Parsed(records, skipped)
     except Exception:
         return None
 

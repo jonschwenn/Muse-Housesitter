@@ -216,6 +216,11 @@ def typical_routes():
         "/api/cve/CVE-2026-10002": _json_response(
             cve_obj("CVE-2026-10002", "critical")
         ),
+        "/stable.json": _json_response({
+            "homeassistant": {"default": "2026.1.3"},
+            "supervisor": "2026.1.0",
+            "hassos": {"example-board": "17.1"},
+        }),
     }
 
 
@@ -446,6 +451,7 @@ def test_identity_config_and_allow_list():
         ("GET", r"/rest/json/cves/2\.0", True, "services.nvd.nist.gov"),
         ("GET", r"/api/cve/CVE-[0-9]{4}-[0-9]{4,}", False,
          "cveawg.mitre.org"),
+        ("GET", r"/stable\.json", False, "version.home-assistant.io"),
     ]
 
 
@@ -644,7 +650,7 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
 
     assert data["problems"] == []
     assert [s["name"] for s in data["sources"]] == [
-        "ha_blog", "ha_advisories", "kev", "nvd", "cve"]
+        "ha_blog", "ha_advisories", "kev", "nvd", "cve", "ha_stable"]
     assert all(s["result"] == "read" for s in data["sources"])
     assert {r["product"] for r in data["installed"]} == {
         "ha_core", "ha_supervisor", "ha_os", "unifi_network", "unifi_os"}
@@ -677,7 +683,8 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
         ("https", 443)}
     assert {c["host"] for c in info["factory_calls"]} == {
         "www.home-assistant.io", "api.github.com", "www.cisa.gov",
-        "services.nvd.nist.gov", "cveawg.mitre.org"}
+        "services.nvd.nist.gov", "cveawg.mitre.org",
+        "version.home-assistant.io"}
 
     saved_path = (
         home / ".local" / "share" / "housesitter" / "security_watch"
@@ -693,7 +700,7 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
     assert doc["last_check_at"] == fmt(T0)
     assert set(doc["saved"]) == {"facts", "sources"}
     assert set(doc["saved"]["facts"]) == {
-        "blog", "advisories", "kev", "cves", "pending"}
+        "blog", "advisories", "kev", "cves", "pending", "ha_stable"}
     assert set(doc["memory"]) == {"items", "problems"}
     assert HA_ADVISORY_ID in doc["memory"]["items"]
 
@@ -720,7 +727,7 @@ def test_check_only_home_assistant(tmp_path):
         tmp_path, enable_unifi=False, unifi=None)
     data = outcome.envelope["data"]
     assert [s["name"] for s in data["sources"]] == [
-        "ha_blog", "ha_advisories", "kev"]
+        "ha_blog", "ha_advisories", "kev", "ha_stable"]
     assert item_by_id(data, HA_ADVISORY_ID) is not None
     assert "unifi" in data["not_watched"]
     assert "unifi_protect" not in data["not_watched"]

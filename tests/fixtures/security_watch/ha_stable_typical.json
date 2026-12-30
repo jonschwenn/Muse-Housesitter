@@ -1,0 +1,9 @@
+{
+  "homeassistant": {
+    "default": "2026.5.3"
+  },
+  "supervisor": "2026.6.0",
+  "hassos": {
+    "example-board": "17.1"
+  }
+}

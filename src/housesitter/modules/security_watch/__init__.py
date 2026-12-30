@@ -167,6 +167,11 @@ class SecurityWatch(sdk.Module):
             r"/api/cve/CVE-[0-9]{4}-[0-9]{4,}",
             host="cveawg.mitre.org",
         ),
+        sdk.Allow(
+            "GET",
+            r"/stable\.json",
+            host="version.home-assistant.io",
+        ),
     )
     commands = (
         sdk.Command(

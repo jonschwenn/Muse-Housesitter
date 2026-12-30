@@ -38,18 +38,21 @@ _RELATIONS = frozenset({"affected", "unknown", "not_affected"})
 _ITEM_RELATIONS = frozenset({"affected", "unknown"})
 _FIXED_SOURCES = frozenset({"vendor", "muse_read"})
 _STATUSES = frozenset({"new", "reminder", "waiting", "acked", "listed"})
-_SOURCES = frozenset({"ha_blog", "ha_advisories", "kev", "nvd", "cve"})
+_SOURCES = frozenset(
+    {"ha_blog", "ha_advisories", "kev", "nvd", "cve", "ha_stable"}
+)
 _RESULTS = frozenset({"read", "unchanged", "not_due", "failed"})
 _PROBLEM_CODES = frozenset({
     "source_failing", "versions_missing", "versions_unreadable",
     "versions_stale", "model_unknown", "cve_backlog",
 })
-_ITEM_PREFIXES = ("ha_blog:", "ha_advisory:", "unifi:", "kev:")
+_ITEM_PREFIXES = ("ha_blog:", "ha_advisory:", "unifi:", "kev:", "ha_release:")
 _REMOVED = ("Cc", "Cf", "Cs")
 
 _STATE_KEYS = frozenset({"version", "last_check_at", "saved", "memory"})
 _SAVED_KEYS = frozenset({"facts", "sources"})
 _FACT_KEYS = frozenset({"blog", "advisories", "kev", "cves", "pending"})
+_FACT_KEYS_NEW = _FACT_KEYS | {"ha_stable"}
 _SOURCE_STATE_KEYS = frozenset({
     "last_attempt_at", "last_success_at", "failures_in_a_row",
     "records_skipped", "validator",
@@ -108,6 +111,30 @@ _SAVED_FILE_KEYS = frozenset({
     "schema", "module", "module_version", "housesitter_version",
     "collected_at", "label", "source", "data", "warnings",
 })
+
+
+def _plain_version(text):
+    """Plain-version tuple for a saved stable version, or None.
+
+    Same shape as ``versions.parse_version``: 2 to 4 dot-separated
+    groups of 1 to 9 ASCII digits and nothing else.
+    """
+    if not isinstance(text, str) or not 3 <= len(text) <= 39:
+        return None
+    parts = text.split(".")
+    if not 2 <= len(parts) <= 4:
+        return None
+    values = []
+    for part in parts:
+        if not 1 <= len(part) <= 9:
+            return None
+        for char in part:
+            if char < "0" or char > "9":
+                return None
+        values.append(int(part))
+    while len(values) < 4:
+        values.append(0)
+    return tuple(values)
 
 
 def _bad():
@@ -234,7 +261,21 @@ def _validate_sources(sources):
 
 
 def _validate_facts(facts):
-    _exact(facts, _FACT_KEYS)
+    # A state file written before the stable versions were saved
+    # has no ``ha_stable`` yet; it reads as empty. New files carry
+    # it and are checked strictly.
+    if not isinstance(facts, dict) or set(facts) not in (
+        _FACT_KEYS, _FACT_KEYS_NEW,
+    ):
+        _bad()
+    ha_stable = facts.get("ha_stable", {})
+    if not isinstance(ha_stable, dict):
+        _bad()
+    for product, version in ha_stable.items():
+        if product not in _HA_PRODUCTS:
+            _bad()
+        if not isinstance(version, str) or _plain_version(version) is None:
+            _bad()
     blog = facts["blog"]
     if not isinstance(blog, list):
         _bad()
