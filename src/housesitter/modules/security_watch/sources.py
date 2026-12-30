@@ -282,8 +282,17 @@ class _Runner:
         state["last_attempt_at"] = self.now_text
         state["failures_in_a_row"] += 1
 
-    def feed(self, name, host, target, kind, response_header, request_header):
-        """One single-request feed: ha_blog, ha_advisories or kev."""
+    def feed(
+        self, name, host, target, kind, response_header, request_header,
+        conditional=True,
+    ):
+        """One single-request feed: ha_blog, ha_advisories or kev.
+
+        ``conditional`` is False for KEV when the stored facts lack
+        the vendor details (coverage section 2): the request then
+        omits ``If-Modified-Since`` so CISA answers in full instead
+        of 304 and the details can be saved.
+        """
         state = self.state(name)
         attempt = _parse(state["last_attempt_at"])
         if not _due_since(attempt, self.now, _FEED_DUE):
@@ -294,7 +303,7 @@ class _Runner:
         headers = {"User-Agent": _USER_AGENT}
         sent_conditional = False
         stored = state["validator"]
-        if request_header is not None and _valid_validator(stored):
+        if conditional and request_header is not None and _valid_validator(stored):
             headers[request_header] = stored
             sent_conditional = True
         try:
@@ -582,6 +591,10 @@ class _Runner:
                     "If-None-Match",
                 )
             )
+        stored_kev = self.facts.get("kev")
+        kev_conditional = isinstance(stored_kev, dict) and (
+            "vendors" in stored_kev
+        )
         rows.append(
             self.feed(
                 "kev",
@@ -590,6 +603,7 @@ class _Runner:
                 "kev",
                 "last-modified",
                 "If-Modified-Since",
+                conditional=kev_conditional,
             )
         )
         if unifi_on:

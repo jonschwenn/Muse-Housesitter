@@ -23,6 +23,14 @@ _GHSA_RE = re.compile(r"GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}")
 _PRODUCTS = frozenset({
     "ha_core", "ha_supervisor", "ha_os", "unifi_network", "unifi_os",
     "unifi_gateway", "unifi_ap", "unifi_switch",
+    "apple", "ha_other", "nabu_casa", "ring", "unifi_other",
+})
+_INSTALLED_PRODUCTS = frozenset({
+    "ha_core", "ha_supervisor", "ha_os", "unifi_network", "unifi_os",
+    "unifi_gateway", "unifi_ap", "unifi_switch",
+})
+_KEV_PRODUCTS = frozenset({
+    "apple", "ha_other", "nabu_casa", "ring", "unifi_other",
 })
 _HA_PRODUCTS = frozenset({"ha_core", "ha_supervisor", "ha_os"})
 _SEVERITIES = frozenset({"critical", "high", "medium", "low"})
@@ -36,7 +44,7 @@ _PROBLEM_CODES = frozenset({
     "source_failing", "versions_missing", "versions_unreadable",
     "versions_stale", "model_unknown", "cve_backlog",
 })
-_ITEM_PREFIXES = ("ha_blog:", "ha_advisory:", "unifi:")
+_ITEM_PREFIXES = ("ha_blog:", "ha_advisory:", "unifi:", "kev:")
 _REMOVED = ("Cc", "Cf", "Cs")
 
 _STATE_KEYS = frozenset({"version", "last_check_at", "saved", "memory"})
@@ -50,7 +58,11 @@ _BLOG_KEYS = frozenset({"id", "title", "url", "published_at"})
 _ADVISORY_KEYS = frozenset({
     "id", "title", "url", "published_at", "severity", "cve", "products",
 })
-_KEV_KEYS = frozenset({"all", "ubiquiti"})
+_KEV_KEYS = frozenset({"all", "ubiquiti", "vendors"})
+_KEV_KEYS_OLD = frozenset({"all", "ubiquiti"})
+_KEV_VENDOR_KEYS = frozenset({
+    "id", "product", "title", "published_at", "url",
+})
 _CVE_KEYS = frozenset({
     "id", "rejected", "bulletin", "title", "url", "published_at",
     "severity", "products",
@@ -74,6 +86,10 @@ _ACK_FACTS_KEYS = frozenset({
 _PROBLEM_MEMORY_KEYS = frozenset({"since"})
 
 _DATA_KEYS = frozenset({
+    "wake", "items", "problems", "sources", "installed", "not_watched",
+    "unmatched", "exploited_only",
+})
+_DATA_KEYS_OLD = frozenset({
     "wake", "items", "problems", "sources", "installed", "not_watched",
     "unmatched",
 })
@@ -267,11 +283,32 @@ def _validate_facts(facts):
                         _text(part, 64)
     kev = facts["kev"]
     if kev is not None:
-        _exact(kev, _KEV_KEYS)
+        # A state file written before the vendor facts were saved
+        # has no ``vendors`` yet; it reads as an empty list. New
+        # files carry the facts and are checked strictly.
+        if not isinstance(kev, dict) or set(kev) not in (
+            _KEV_KEYS, _KEV_KEYS_OLD,
+        ):
+            _bad()
         _str_list(kev["all"], 64)
         _str_list(kev["ubiquiti"], 64)
         for cve_id in kev["all"] + kev["ubiquiti"]:
             if _CVE_RE.fullmatch(cve_id) is None:
+                _bad()
+        vendors = kev.get("vendors", [])
+        if not isinstance(vendors, list):
+            _bad()
+        for vendor in vendors:
+            _exact(vendor, _KEV_VENDOR_KEYS)
+            if not isinstance(vendor["id"], str) or (
+                _CVE_RE.fullmatch(vendor["id"]) is None
+            ):
+                _bad()
+            if vendor["product"] not in _KEV_PRODUCTS:
+                _bad()
+            _text(vendor["title"], 160)
+            _text(vendor["url"], 300, allow_none=True)
+            if not _is_stamp(vendor["published_at"]):
                 _bad()
     cves = facts["cves"]
     if not isinstance(cves, dict):
@@ -403,7 +440,12 @@ def validate_saved(saved):
         _bad()
     for warning in warnings:
         _text(warning, 200)
-    data = _exact(saved["data"], _DATA_KEYS)
+    raw_data = saved["data"]
+    if not isinstance(raw_data, dict) or set(raw_data) not in (
+        _DATA_KEYS, _DATA_KEYS_OLD,
+    ):
+        _bad()
+    data = raw_data
     result = {
         "wake": _str_list(data["wake"], 200),
         "items": _validate_items(data["items"]),
@@ -414,6 +456,8 @@ def validate_saved(saved):
         "unmatched": _str_list(
             data["unmatched"], 64, maximum=50, must_be_clean=True
         ),
+        # Saves written before this field existed read as empty.
+        "exploited_only": _str_list(data.get("exploited_only", []), 64),
     }
     return result, label, collected_at, list(warnings)
 
@@ -513,7 +557,7 @@ def _validate_installed(rows):
     out = []
     for row in rows:
         _exact(row, _INSTALLED_ROW_KEYS)
-        if row["product"] not in _PRODUCTS:
+        if row["product"] not in _INSTALLED_PRODUCTS:
             _bad()
         _text(row["model"], 64, allow_none=True, must_be_clean=True)
         _text(row["version"], 64, allow_none=True, must_be_clean=True)

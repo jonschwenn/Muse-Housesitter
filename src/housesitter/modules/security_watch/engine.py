@@ -38,6 +38,7 @@ class Evaluation(NamedTuple):
     not_watched: list
     unmatched: list
     memory: dict
+    exploited_only: list
 
 
 def _fmt(value):
@@ -122,18 +123,23 @@ def _highest_fix(fixes):
 
 
 def _meets_table(candidate):
-    """Whether a candidate meets the wake table in spec section 5.4."""
+    """Whether a candidate meets the wake table in spec section 5.4.
+
+    Coverage section 5.1: an ``unknown`` item known to be exploited
+    wakes at any severity, and any new item with ``needs_reading``
+    wakes. An ``unknown`` item that is not exploited and has
+    nothing to read still does not wake.
+    """
     if candidate["kind"] == "blog_reading":
+        return True
+    if candidate.get("needs_reading"):
         return True
     if candidate["relation"] == "affected":
         return candidate["fixed_version"] is not None or (
             candidate["known_exploited"] is True
         )
     if candidate["relation"] == "unknown":
-        return (
-            candidate["known_exploited"] is True
-            and candidate["severity"] == "critical"
-        )
+        return candidate["known_exploited"] is True
     return False
 
 
@@ -222,7 +228,13 @@ def _place_candidate(candidate, prev, now, hold):
         else:
             status = "listed"
     elif acked_at is not None:
-        if meets and _changed_since_ack(candidate, ack_facts):
+        # A kev: item never reopens after ack (coverage section
+        # 5.2): a higher severity does not reopen it.
+        if (
+            candidate["kind"] != "kev"
+            and meets
+            and _changed_since_ack(candidate, ack_facts)
+        ):
             status = "new"
             woke_at = _fmt(now)
             acked_at = None
@@ -313,7 +325,31 @@ def _pick_row(results):
     return best
 
 
-def evaluate(facts, memory, installed, stale_after_hours, now):
+_KEV_PRODUCTS = frozenset({
+    "apple", "ha_other", "nabu_casa", "ring", "unifi_other",
+})
+_MAX_KEV_NEW = 50
+
+
+def _also_on(also_watch, key):
+    """True unless an ``also_watch`` switch is explicitly off.
+
+    Missing switches default on. The module entry point validates
+    the setting strictly before calling ``evaluate``.
+    """
+    getter = getattr(also_watch, "get", None)
+    if callable(getter):
+        return getter(key, True) is True
+    return True
+
+
+def _count_value(value):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return 0
+    return value
+
+
+def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
     """Evaluate once: items, problems, wake list, installed and memory."""
     old_items, old_problems = _memory_parts(memory)
     records = []
@@ -701,6 +737,180 @@ def evaluate(facts, memory, installed, stale_after_hours, now):
                     }
                 )
 
+    # Exploited flaws: kev:<CVE id> items (coverage sections 4.1
+    # and 5.2). An item exists once it has appeared while recent,
+    # even if only listed, and then stays past day 30 until it
+    # closes or is acknowledged. Closing without an ack forgets
+    # it; an acked id is remembered, unlisted, for 400 days.
+    try:
+        now_utc = now.astimezone(timezone.utc)
+    except Exception:
+        now_utc = now
+    kev_facts = facts.get("kev") if isinstance(facts, dict) else None
+    vendor_by_id = {}
+    if isinstance(kev_facts, dict) and isinstance(
+        kev_facts.get("vendors"), list
+    ):
+        for vendor_fact in kev_facts["vendors"]:
+            if not isinstance(vendor_fact, dict):
+                continue
+            vendor_id = vendor_fact.get("id")
+            if not isinstance(vendor_id, str):
+                continue
+            if vendor_fact.get("product") not in _KEV_PRODUCTS:
+                continue
+            vendor_by_id.setdefault(vendor_id, vendor_fact)
+
+    def kev_watched(vendor_product):
+        if vendor_product == "unifi_other":
+            return "unifi_wifi" in enabled
+        if vendor_product == "ha_other":
+            return "home_assistant" in enabled
+        return _also_on(also_watch, vendor_product)
+
+    unifi_rows_all = []
+    for _product in _UNIFI_PRODUCTS:
+        unifi_rows_all.extend(rows_by_product.get(_product) or [])
+    unifi_unmatched_home = any(
+        bool(getattr(inventory, "unmatched", ()))
+        or getattr(inventory, "console_known", None) is False
+        for inventory in inventories.get("unifi_wifi") or []
+    )
+
+    def kev_eligibility(cve_id, vendor_product):
+        """Return (mode, severity): item, close or wait."""
+        if vendor_product == "ha_other":
+            for advisory in facts.get("advisories") or []:
+                if not isinstance(advisory, dict):
+                    continue
+                if advisory.get("cve") != cve_id:
+                    continue
+                for adv_product in advisory.get("products") or {}:
+                    if rows_by_product.get(adv_product):
+                        return "close", None
+            return "item", None
+        if vendor_product != "unifi_other":
+            return "item", None
+        record = cves_fact.get(cve_id)
+        if not isinstance(record, dict):
+            record = None
+        severity = None
+        if record is not None and record.get("severity") in _SEVERITY_RANK:
+            severity = record["severity"]
+        if record is not None and record.get("rejected") is True:
+            return "close", None
+        if not usable.get("unifi_wifi", False):
+            return "item", severity
+        if record is not None:
+            names = [
+                entry["name"]
+                for entry in record.get("products") or []
+                if isinstance(entry, dict)
+                and isinstance(entry.get("name"), str)
+            ]
+            if any(
+                cve_name_status(name) in ("unknown", "not_watched")
+                for name in names
+            ):
+                return "item", severity
+            if any(
+                cve_matches(name, row)
+                for name in names
+                for row, _stale in unifi_rows_all
+            ):
+                return "close", None
+            if unifi_unmatched_home:
+                return "item", severity
+            return "close", None
+        waiting = pending.get(cve_id) if isinstance(pending, dict) else None
+        failures = (
+            _count_value(waiting.get("failures"))
+            if isinstance(waiting, dict)
+            else 0
+        )
+        runs = (
+            _count_value(waiting.get("runs"))
+            if isinstance(waiting, dict)
+            else 0
+        )
+        if failures >= 2 or runs >= 3:
+            return "item", None
+        return "wait", None
+
+    kev_ids = set(vendor_by_id)
+    for old_id in old_items:
+        if isinstance(old_id, str) and old_id.startswith("kev:"):
+            kev_ids.add(old_id[4:])
+    for cve_id in sorted(kev_ids):
+        item_id = f"kev:{cve_id}"
+        prev = old_items.get(item_id)
+        if not isinstance(prev, dict):
+            prev = None
+        ack_dt = _parse(prev.get("acked_at")) if prev else None
+        if prev is not None and prev.get("acked_at") is not None and ack_dt is not None:
+            try:
+                ack_age = now_utc - ack_dt
+            except Exception:
+                ack_age = timedelta(0)
+            if ack_age <= timedelta(days=400):
+                new_items[item_id] = copy.deepcopy(prev)
+                continue
+            prev = None
+            old_items[item_id] = None
+        vendor_fact = vendor_by_id.get(cve_id)
+        if vendor_fact is None:
+            continue
+        vendor_product = vendor_fact.get("product")
+        if not kev_watched(vendor_product):
+            continue
+        published_dt = _parse(vendor_fact.get("published_at"))
+        if published_dt is None:
+            continue
+        try:
+            facts_age = now_utc - published_dt
+        except Exception:
+            continue
+        if facts_age > timedelta(days=400):
+            continue
+        mode, severity = kev_eligibility(cve_id, vendor_product)
+        if mode == "wait":
+            if prev is not None:
+                new_items[item_id] = copy.deepcopy(prev)
+            continue
+        if mode == "close":
+            continue
+        if prev is None and (
+            now_utc.date() - published_dt.date()
+        ).days > 30:
+            continue
+        title = vendor_fact.get("title")
+        if not isinstance(title, str) or not title:
+            title = cve_id
+        url = vendor_fact.get("url")
+        if not isinstance(url, str):
+            url = None
+        candidates.append(
+            {
+                "kind": "kev",
+                "module": "kev",
+                "id": item_id,
+                "product": vendor_product,
+                "title": title,
+                "url": url,
+                "published_at": vendor_fact.get("published_at"),
+                "installed_version": None,
+                "fixed_version": None,
+                "fixed_source": None,
+                "relation": "unknown",
+                "needs_reading": True,
+                "severity": severity,
+                "known_exploited": True,
+                "cves": [cve_id],
+                "cve_count": 1,
+                "version_usable": False,
+            }
+        )
+
     items = []
     for candidate in candidates:
         item, entry = _place_candidate(
@@ -708,6 +918,22 @@ def evaluate(facts, memory, installed, stale_after_hours, now):
         )
         items.append(item)
         new_items[candidate["id"]] = entry
+
+    # Coverage section 5.1: at most 50 new kev: items start waking
+    # Muse in one check, oldest first. The rest are listed, with
+    # no wake time recorded, and wake on a later check. Reminders
+    # and other kinds of item do not count towards the limit.
+    kev_new = [
+        (item, new_items[item["id"]])
+        for item in items
+        if item["id"].startswith("kev:") and item["status"] == "new"
+    ]
+    kev_new.sort(
+        key=lambda pair: (pair[0]["published_at"] or "", pair[0]["id"])
+    )
+    for item, entry in kev_new[_MAX_KEV_NEW:]:
+        item["status"] = "listed"
+        entry["woke_at"] = None
 
     # Preserve remembered items that could not be compared this run:
     # their module is off, has no usable save, or has no row for the
@@ -808,9 +1034,15 @@ def evaluate(facts, memory, installed, stale_after_hours, now):
                 seen_unmatched.add(name)
                 unmatched.append(name)
 
-    not_watched = {"apple", "esphome", "ha_phone_apps", "zwave_js"}
+    not_watched = {"esphome", "ha_phone_apps", "zwave_js"}
+    exploited_only = set()
+    for also_key in ("apple", "nabu_casa", "ring"):
+        if _also_on(also_watch, also_key):
+            exploited_only.add(also_key)
+        else:
+            not_watched.add(also_key)
     if "unifi_wifi" in enabled:
-        not_watched.update(
+        exploited_only.update(
             {
                 "unifi_access",
                 "unifi_connect",
@@ -845,6 +1077,7 @@ def evaluate(facts, memory, installed, stale_after_hours, now):
         not_watched=sorted(not_watched),
         unmatched=unmatched,
         memory=new_memory,
+        exploited_only=sorted(exploited_only),
     )
 
 

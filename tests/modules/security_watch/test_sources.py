@@ -888,6 +888,7 @@ def test_advisories_and_kev_are_replaced_by_full_read():
     assert result.saved["facts"]["kev"] == {
         "all": ["CVE-2026-1111"],
         "ubiquiti": [],
+        "vendors": [],
     }
 
 

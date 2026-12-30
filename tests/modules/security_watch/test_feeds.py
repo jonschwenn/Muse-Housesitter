@@ -830,24 +830,42 @@ def test_kev_none_shapes(data):
 
 
 def test_kev_empty():
-    assert parse_kev({"vulnerabilities": []}) == Parsed({"all": [], "ubiquiti": []}, 0)
+    assert parse_kev({"vulnerabilities": []}) == Parsed(
+        {"all": [], "ubiquiti": [], "vendors": []}, 0
+    )
 
 
-def test_kev_sorted_distinct_and_ubiquiti_exact():
+def test_kev_sorted_distinct_and_ubiquiti_normalised():
+    # Vendor matching uses the whole normalised name (coverage
+    # section 3), so case and surrounding spaces no longer matter.
+    dated = {"dateAdded": "2026-01-01"}
     data = {
         "vulnerabilities": [
-            {"cveID": "CVE-2026-0002", "vendorProject": "Ubiquiti"},
-            {"cveID": CVE, "vendorProject": "ubiquiti"},
-            {"cveID": "CVE-2026-0002", "vendorProject": "UBIQUITI"},
-            {"cveID": "CVE-2025-9999", "vendorProject": "Ubiquiti "},
-            {"cveID": "CVE-2025-9999", "vendorProject": "Ubiquiti"},
+            {"cveID": "CVE-2026-0002", "vendorProject": "Ubiquiti", **dated},
+            {"cveID": CVE, "vendorProject": "ubiquiti", **dated},
+            {"cveID": "CVE-2026-0002", "vendorProject": "UBIQUITI", **dated},
+            {"cveID": "CVE-2025-9999", "vendorProject": "Ubiquiti ", **dated},
+            {"cveID": "CVE-2025-9999", "vendorProject": "Ubiquiti", **dated},
             {"cveID": "CVE-2026-0003"},
         ]
     }
+
+    def vendor(cve_id):
+        return {
+            "id": cve_id,
+            "product": "unifi_other",
+            "title": cve_id,
+            "published_at": "2026-01-01T00:00:00Z",
+            "url": None,
+        }
+
     assert parse_kev(data) == Parsed(
         {
             "all": ["CVE-2025-9999", CVE, "CVE-2026-0002", "CVE-2026-0003"],
-            "ubiquiti": ["CVE-2025-9999", "CVE-2026-0002"],
+            "ubiquiti": ["CVE-2025-9999", CVE, "CVE-2026-0002"],
+            "vendors": [
+                vendor("CVE-2025-9999"), vendor(CVE), vendor("CVE-2026-0002"),
+            ],
         },
         0,
     )
@@ -884,8 +902,12 @@ def test_kev_cve_length_boundaries():
         ]
     }
     result = parse_kev(data)
-    assert result.skipped == 0
+    # The Ubiquiti entry has no readable dateAdded, so it saves no
+    # vendor fact and counts as skipped, but its id still counts
+    # as a Ubiquiti CVE for record reading.
+    assert result.skipped == 1
     assert result.records["ubiquiti"] == ["CVE-2026-" + "1" * 12]
+    assert result.records["vendors"] == []
 
 
 # --------------------------------------------------------------------- nvd
@@ -1380,22 +1402,52 @@ def test_advisories_read_patched_versions_not_first_patched_version():
 
 
 def test_kev_reads_cveID_not_cveId():
+    dated = {"dateAdded": "2026-01-01"}
+
+    def vendor(cve_id):
+        return {
+            "id": cve_id,
+            "product": "unifi_other",
+            "title": cve_id,
+            "published_at": "2026-01-01T00:00:00Z",
+            "url": None,
+        }
+
     data = {
         "vulnerabilities": [
             {"cveId": CVE},
-            {"cveID": "CVE-2026-0002", "vendorProject": "Ubiquiti"},
+            {
+                "cveID": "CVE-2026-0002",
+                "vendorProject": "Ubiquiti",
+                **dated,
+            },
         ]
     }
     assert parse_kev(data) == Parsed(
-        {"all": ["CVE-2026-0002"], "ubiquiti": ["CVE-2026-0002"]}, 1
+        {
+            "all": ["CVE-2026-0002"],
+            "ubiquiti": ["CVE-2026-0002"],
+            "vendors": [vendor("CVE-2026-0002")],
+        },
+        1,
     )
     both = {
         "vulnerabilities": [
-            {"cveId": CVE, "cveID": "CVE-2026-0003", "vendorProject": "Ubiquiti"}
+            {
+                "cveId": CVE,
+                "cveID": "CVE-2026-0003",
+                "vendorProject": "Ubiquiti",
+                **dated,
+            }
         ]
     }
     assert parse_kev(both) == Parsed(
-        {"all": ["CVE-2026-0003"], "ubiquiti": ["CVE-2026-0003"]}, 0
+        {
+            "all": ["CVE-2026-0003"],
+            "ubiquiti": ["CVE-2026-0003"],
+            "vendors": [vendor("CVE-2026-0003")],
+        },
+        0,
     )
 
 
@@ -1432,11 +1484,13 @@ def test_advisories_all_skipped_is_none_but_empty_and_mixed_are_not():
 
 
 def test_kev_all_skipped_is_none_but_empty_and_mixed_are_not():
-    empty = {"all": [], "ubiquiti": []}
+    empty = {"all": [], "ubiquiti": [], "vendors": []}
     assert parse_kev({"vulnerabilities": []}) == Parsed(empty, 0)
     assert parse_kev({"vulnerabilities": [{"cveID": "bad"}, "x"]}) is None
     mixed = {"vulnerabilities": [{"cveID": "bad"}, {"cveID": CVE}]}
-    assert parse_kev(mixed) == Parsed({"all": [CVE], "ubiquiti": []}, 1)
+    assert parse_kev(mixed) == Parsed(
+        {"all": [CVE], "ubiquiti": [], "vendors": []}, 1
+    )
 
 
 def test_nvd_all_skipped_is_none_but_empty_and_mixed_are_not():
@@ -1453,8 +1507,10 @@ def test_nvd_all_skipped_is_none_but_empty_and_mixed_are_not():
 
 
 @pytest.mark.parametrize(
-    "vendor", ["Not Ubiquiti", "Ubiquiti Inc", " Ubiquiti", None, ["Ubiquiti"]]
+    "vendor", ["Not Ubiquiti", "Ubiquiti Inc", None, ["Ubiquiti"]]
 )
 def test_kev_other_vendor_is_not_ubiquiti(vendor):
+    # " Ubiquiti" used to be here; whole-name normalisation now
+    # matches it, covered by the normalised vendor test above.
     parsed = parse_kev({"vulnerabilities": [{"cveID": CVE, "vendorProject": vendor}]})
-    assert parsed == Parsed({"all": [CVE], "ubiquiti": []}, 0)
+    assert parsed == Parsed({"all": [CVE], "ubiquiti": [], "vendors": []}, 0)

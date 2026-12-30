@@ -140,6 +140,7 @@ U marks untrusted text. The last four rows of this table belong to `ack`.
 | `installed` | array of objects | The versions used for the comparison. |
 | `not_watched[]` | string | Constant names, sorted: `apple`, `esphome`, `ha_phone_apps` and `zwave_js` always; `unifi_access`, `unifi_connect`, `unifi_other_devices`, `unifi_protect` and `unifi_talk` with `unifi_wifi` on. `home_assistant` or `unifi` if that module is off. |
 | `unmatched[]` | string, U | Product names and device models from §5.2 that the module can't place. At most 50, each up to 64 characters. |
+| `exploited_only[]` | string | Constant names, sorted: products watched only through exploited-flaw listings, as in coverage §6. |
 | `id` | string, U | The item `ack` recorded. |
 | `outcome` | string | `told_owner` or `no_action`, as sent. |
 | `relation` | string | `affected`, `unknown` or `not_affected`. |

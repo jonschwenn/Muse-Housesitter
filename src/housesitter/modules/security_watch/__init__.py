@@ -89,6 +89,7 @@ def _check_fields() -> tuple:
         f("data.not_watched[]", "string", nullable=False),
         f("data.unmatched[]", "string", nullable=False,
           untrusted=True, max_len=64),
+        f("data.exploited_only[]", "string", nullable=False),
     )
 
 
@@ -118,6 +119,44 @@ def _is_first_run(doc) -> bool:
     return doc is None or doc == {}
 
 
+_ALSO_WATCH_KEYS = ("apple", "nabu_casa", "ring")
+
+
+def _also_watch(ctx) -> dict:
+    """The validated ``also_watch`` switches, defaulting on.
+
+    Core config validation already refuses an unknown key or a
+    non-boolean value; checking again here keeps the command's own
+    error a ``config_invalid`` however it was reached.
+    """
+    raw = ctx.config.get("also_watch", {})
+    getter = getattr(raw, "get", None)
+    if not callable(getter):
+        raise sdk.CommandError(
+            "config_invalid", "Those settings are not valid."
+        )
+    try:
+        keys = list(raw.keys())  # type: ignore[attr-defined]
+    except Exception:
+        raise sdk.CommandError(
+            "config_invalid", "Those settings are not valid."
+        ) from None
+    result = {}
+    for key in keys:
+        if key not in _ALSO_WATCH_KEYS:
+            raise sdk.CommandError(
+                "config_invalid", "Those settings are not valid."
+            )
+    for key in _ALSO_WATCH_KEYS:
+        value = getter(key, True)
+        if not isinstance(value, bool):
+            raise sdk.CommandError(
+                "config_invalid", "Those settings are not valid."
+            )
+        result[key] = value
+    return result
+
+
 class SecurityWatch(sdk.Module):
     """Watch saved versions against published security flaws."""
 
@@ -128,6 +167,15 @@ class SecurityWatch(sdk.Module):
     config = {
         "stale_after_hours": sdk.Setting(
             type="integer", default=48, minimum=24, maximum=336
+        ),
+        "also_watch": sdk.Setting(
+            type="object",
+            default={},
+            properties={
+                "apple": sdk.Setting(type="boolean", default=True),
+                "nabu_casa": sdk.Setting(type="boolean", default=True),
+                "ring": sdk.Setting(type="boolean", default=True),
+            },
         ),
     }
     http_allow = (
@@ -268,6 +316,7 @@ class SecurityWatch(sdk.Module):
         del params
         now = ctx.now()
         stale_after = ctx.config.get("stale_after_hours", 48)
+        also_watch = _also_watch(ctx)
         try:
             doc = ctx.state.load()
         except sdk.CommandError as exc:
@@ -316,7 +365,12 @@ class SecurityWatch(sdk.Module):
             facts["failing"] = list(collected.failing)
             try:
                 evaluation = engine.evaluate(
-                    facts, current_memory, installed, stale_after, now
+                    facts,
+                    current_memory,
+                    installed,
+                    stale_after,
+                    now,
+                    also_watch,
                 )
             except sdk.CommandError:
                 raise
@@ -347,6 +401,7 @@ class SecurityWatch(sdk.Module):
             "installed": evaluation.installed,
             "not_watched": list(evaluation.not_watched),
             "unmatched": list(evaluation.unmatched),
+            "exploited_only": list(evaluation.exploited_only),
         }
         return sdk.Result(
             data=data,

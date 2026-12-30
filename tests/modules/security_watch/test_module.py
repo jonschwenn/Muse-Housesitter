@@ -158,7 +158,14 @@ def advisory_obj(ghsa="GHSA-aaaa-bbbb-cccc", summary="Example flaw",
 
 def kev_obj(entries):
     return {"vulnerabilities": [
-        {"cveID": cve_id, "vendorProject": vendor}
+        {
+            "cveID": cve_id,
+            "vendorProject": vendor,
+            "product": "Example product",
+            "vulnerabilityName": f"Example flaw {cve_id}",
+            "dateAdded": "2025-12-31",
+            "notes": "",
+        }
         for cve_id, vendor in entries
     ]}
 
@@ -414,7 +421,14 @@ def test_identity_config_and_allow_list():
     assert SecurityWatch.title == "Security watch"
     assert SecurityWatch.version == "0.1.0"
     assert SecurityWatch.reads_installed is True
-    assert set(SecurityWatch.config) == {"stale_after_hours"}
+    assert set(SecurityWatch.config) == {"stale_after_hours", "also_watch"}
+    also = SecurityWatch.config["also_watch"]
+    assert also.type == "object"
+    assert set(also.properties) == {"apple", "nabu_casa", "ring"}
+    assert all(
+        sub.type == "boolean" and sub.default is True
+        for sub in also.properties.values()
+    )
     stale = SecurityWatch.config["stale_after_hours"]
     assert (stale.type, stale.default, stale.minimum, stale.maximum,
             stale.required) == ("integer", 48, 24, 336, False)
@@ -509,6 +523,7 @@ def _expected_check_fields():
         f("data.not_watched[]", "string", nullable=False),
         f("data.unmatched[]", "string", nullable=False,
           untrusted=True, max_len=64),
+        f("data.exploited_only[]", "string", nullable=False),
     )
 
 
@@ -635,9 +650,11 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
         "ha_core", "ha_supervisor", "ha_os", "unifi_network", "unifi_os"}
     assert data["installed"][0]["read_at"] == fmt(T0)
     assert data["not_watched"] == [
-        "apple", "esphome", "ha_phone_apps", "unifi_access",
+        "esphome", "ha_phone_apps", "zwave_js"]
+    assert data["exploited_only"] == [
+        "apple", "nabu_casa", "ring", "unifi_access",
         "unifi_connect", "unifi_other_devices", "unifi_protect",
-        "unifi_talk", "zwave_js"]
+        "unifi_talk"]
     assert data["unmatched"] == []
 
     got = targets(info)
@@ -717,7 +734,8 @@ def test_check_only_unifi(tmp_path):
     assert item_by_id(data, HA_ADVISORY_ID) is None
     assert item_by_id(data, BLOG_ID) is None
     assert "home_assistant" in data["not_watched"]
-    assert "unifi_protect" in data["not_watched"]
+    assert "unifi_protect" in data["exploited_only"]
+    assert "unifi_protect" not in data["not_watched"]
 
 
 def test_check_versions_missing_blog_still_wakes(tmp_path):
