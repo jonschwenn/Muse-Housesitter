@@ -86,7 +86,9 @@ the stored facts.
 - **Due.** 25 minutes after the last attempt, or 20 hours after the last success
   for `nvd`, which also waits 25 minutes after a failed attempt. A recorded time
   in the future counts as due.
-- **Time.** Each request gets 15 seconds. No request starts with less than 20
+- **Time.** Connecting, and each wait for more data, may take 15 seconds. Only
+  the whole command's limit stops a feed that keeps sending slowly, and then the
+  check fails and saves nothing. No request starts with less than 20
   seconds left. A feed not reached in time counts as failed with `timeout`.
   CVE records not reached stay waiting.
 - **Failure.** Anything but a readable 200, or a 304 to a conditional request, is
@@ -95,8 +97,10 @@ the stored facts.
 - **Size.** Facts from one feed may take 256 KB of the state file, one CVE record
   64 KB and all CVE records 1 MB. Anything over that is a failed read of that
   feed or record. At most 10,000 CVE ids can wait. A search that would pass that
-  has failed, and ids from KEV join as others are read. The file can't pass 4 MB, and one full file would stop every
-  check.
+  has failed, and ids from KEV join as others are read. Keep the newest 500 KEV
+  entries of the watched vendors and the newest 200 matching releases of each
+  project. More than 100 advisories from one project is a failed read. These
+  limits keep the file under its 4 MB limit. One full file would stop every check.
 - **NVD search.** `keywordSearch=UniFi`. The first run covers the last 365 days
   by publication date, in windows of at most 120 days. Later runs ask for
   records modified since the last success, minus 2 days. After 100 days without a
@@ -426,7 +430,8 @@ below the installed one. An `ack` for a replaced open item gives
   comparison rules with product `esphome`. Fill in the comparison fields
   and set `needs_reading` false. Without an ESPHome row in a usable save,
   make a recent advisory an item to read. If a row later shows it is
-  affected, the same item wakes Muse again, even after acknowledgement.
+  affected, and it names a fix or is known to be exploited, the same item
+  wakes Muse again, even after acknowledgement.
   If the row shows it does not apply, the item stays closed if the row
   later disappears. If the row disappears before an acknowledgement, a recent
   item becomes one to read.
@@ -494,7 +499,9 @@ advisories do not count towards this limit.
 - Close it silently if coverage is turned off, the installed version
   catches up, or another item covers it. Close it if the advisory is
   withdrawn, the CVE is rejected, a successful read drops the KEV entry
-  or advisory, or its dated facts are over 400 days old.
+  or advisory, or its dated facts are over 400 days old. A KEV item that
+  comes back within 400 days of waking Muse keeps its reminders. An empty KEV
+  list after a full one is a failed read.
 - Hide Home Assistant release items while the saved version is unusable,
   stale or non-plain. Keep their memory.
 - After `ack`, the KEV, release and unread advisory items disappear.

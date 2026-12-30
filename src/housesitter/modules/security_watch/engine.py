@@ -375,8 +375,8 @@ _HA_RELEASE_REPOS = {
 def _also_on(also_watch, key):
     """True unless an ``also_watch`` switch is explicitly off.
 
-    Missing switches default on. The module entry point validates
-    the setting strictly before calling ``evaluate``.
+    Missing switches default on. The core config
+    validates the setting before the module runs.
     """
     getter = getattr(also_watch, "get", None)
     if callable(getter):
@@ -1283,6 +1283,14 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
             old_items[item_id] = None
         vendor_fact = vendor_by_id.get(cve_id)
         if vendor_fact is None:
+            # Gone from the list. Remember an unanswered alert, unlisted,
+            # so an entry that comes back keeps its reminders and is not
+            # held to the 30-day rule again.
+            woke_dt = _parse(prev.get("woke_at")) if prev else None
+            if woke_dt is not None and (
+                now_utc - woke_dt <= timedelta(days=400)
+            ):
+                new_items[item_id] = copy.deepcopy(prev)
             continue
         vendor_product = vendor_fact.get("product")
         if not kev_watched(vendor_product):

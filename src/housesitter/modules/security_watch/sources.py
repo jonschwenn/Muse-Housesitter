@@ -48,6 +48,11 @@ _MAX_CVE_BYTES = 64 * 1024
 _MAX_ALL_CVES_BYTES = 1024 * 1024
 # CVE ids waiting to be read; about 0.5 MB at most.
 _MAX_PENDING = 10_000
+# Each saved flaw or release can also take a memory entry, so their
+# number is limited too. Real lists are far shorter.
+_MAX_KEV_VENDORS = 500
+_MAX_RELEASES = 200
+_MAX_ADVISORIES = 100  # what one page was asked for
 _ADVISORY_KINDS = frozenset({
     "esphome_advisories", "zwave_js_advisories", "zwave_js_ui_advisories",
 })
@@ -281,6 +286,15 @@ def _windows(start, end):
     return result
 
 
+def _newest(records, limit):
+    """The ``limit`` newest records, or all of them in feed order."""
+    if len(records) <= limit:
+        return records
+    return sorted(
+        records, key=lambda record: record["published_at"], reverse=True
+    )[:limit]
+
+
 class _Runner:
     def __init__(self, saved, enabled, get, time_left, now, watched=None):
         self.watched = watched if isinstance(watched, dict) else {}
@@ -416,6 +430,17 @@ class _Runner:
             fresh_facts.update(parsed.records)
         else:
             fresh_facts = copy.deepcopy(parsed.records)
+        if kind == "kev":
+            before = self.facts.get("kev")
+            if not fresh_facts["all"] and before and before.get("all"):
+                # CISA never empties its list: a broken answer.
+                self.mark_failure(state)
+                return self.row(name, "failed", "upstream_unexpected", state)
+            fresh_facts["vendors"] = _newest(
+                fresh_facts["vendors"], _MAX_KEV_VENDORS)
+        if kind in _ADVISORY_KINDS and len(fresh_facts) > _MAX_ADVISORIES:
+            self.mark_failure(state)
+            return self.row(name, "failed", "upstream_unexpected", state)
         if _json_size(fresh_facts) > _MAX_FEED_BYTES:
             self.mark_failure(state)
             return self.row(name, "failed", "upstream_unexpected", state)
@@ -445,7 +470,7 @@ class _Runner:
             else:
                 positions[tag] = len(releases)
                 releases.append(copy.deepcopy(record))
-        return releases
+        return _newest(releases, _MAX_RELEASES)
 
     def _merged_blog(self, records):
         blog = list(self.facts["blog"])

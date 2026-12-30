@@ -1612,3 +1612,49 @@ def test_zwave_items_keep_reminding_past_day_30(tmp_path):
     data = check_with(home_dir, routes, now=T0 + timedelta(days=40))[2]
     assert ids <= set(data["wake"])
     assert {item_by_id(data, i)["status"] for i in ids} == {"reminder"}
+
+
+def test_new_sources_at_their_limits_leave_room_in_the_state_file(tmp_path):
+    home_dir = home(
+        tmp_path, also_watch={"esphome": True, "zwave_js": True})
+    day = T0.strftime("%Y-%m-%d")
+
+    def releases(repo):
+        return [
+            release(f"v{repo}.{i}.0", body="security", published=fmt(
+                T0 - timedelta(minutes=i)))
+            for i in range(1500)
+        ]
+
+    def advisories(count):
+        return [
+            esp_advisory(ghsa=f"GHSA-aaaa-bbbb-{i:04d}", summary="x" * 160)
+            for i in range(count)
+        ]
+
+    routes = community_routes(
+        esp_adv=advisories(100), zw_adv=advisories(100),
+        zwui_adv=advisories(100), esp_rel=releases(1), zw_rel=releases(2),
+        zwui_rel=releases(3), kev_entries=[
+            kev_entry(f"CVE-2026-{i:05d}", "Apple", date_added=day)
+            for i in range(10000, 11500)
+        ])
+    data = check_with(home_dir, routes)[2]
+    assert "failed" not in {row["result"] for row in data["sources"]}
+    doc = state_doc(home_dir)
+    facts = doc["saved"]["facts"]
+    assert [r["tag"] for r in facts["zwave_js_releases"]] == [
+        f"v2.{i}.0" for i in range(200)]
+    assert len(facts["kev"]["vendors"]) == 500
+    assert len(json.dumps(doc)) < 1_000_000
+    # The next check can still read and save it.
+    assert check_with(
+        home_dir, routes, now=T0 + timedelta(hours=1))[2]["wake"]
+
+
+def test_more_advisories_than_requested_is_a_failed_read(tmp_path):
+    home_dir = home(tmp_path, also_watch={"zwave_js": True})
+    routes = community_routes(zw_adv=[
+        zw_advisory(ghsa=f"GHSA-aaaa-bbbb-{i:04d}") for i in range(101)])
+    data = check_with(home_dir, routes)[2]
+    assert source_row(data, "zwave_js_advisories")["result"] == "failed"
