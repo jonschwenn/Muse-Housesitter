@@ -119,44 +119,6 @@ def _is_first_run(doc) -> bool:
     return doc is None or doc == {}
 
 
-_ALSO_WATCH_KEYS = ("apple", "nabu_casa", "ring")
-
-
-def _also_watch(ctx) -> dict:
-    """The validated ``also_watch`` switches, defaulting on.
-
-    Core config validation already refuses an unknown key or a
-    non-boolean value; checking again here keeps the command's own
-    error a ``config_invalid`` however it was reached.
-    """
-    raw = ctx.config.get("also_watch", {})
-    getter = getattr(raw, "get", None)
-    if not callable(getter):
-        raise sdk.CommandError(
-            "config_invalid", "Those settings are not valid."
-        )
-    try:
-        keys = list(raw.keys())  # type: ignore[attr-defined]
-    except Exception:
-        raise sdk.CommandError(
-            "config_invalid", "Those settings are not valid."
-        ) from None
-    result = {}
-    for key in keys:
-        if key not in _ALSO_WATCH_KEYS:
-            raise sdk.CommandError(
-                "config_invalid", "Those settings are not valid."
-            )
-    for key in _ALSO_WATCH_KEYS:
-        value = getter(key, True)
-        if not isinstance(value, bool):
-            raise sdk.CommandError(
-                "config_invalid", "Those settings are not valid."
-            )
-        result[key] = value
-    return result
-
-
 class SecurityWatch(sdk.Module):
     """Watch saved versions against published security flaws."""
 
@@ -316,7 +278,7 @@ class SecurityWatch(sdk.Module):
         del params
         now = ctx.now()
         stale_after = ctx.config.get("stale_after_hours", 48)
-        also_watch = _also_watch(ctx)
+        also_watch = ctx.config.get("also_watch", {})
         try:
             doc = ctx.state.load()
         except sdk.CommandError as exc:

@@ -150,7 +150,7 @@ subdomain. Otherwise it is null.
 
 | The record | Result |
 | --- | --- |
-| Names a product the watch can't place, or one of the not-compared apps (§1 of the module spec) | A `kev:` item, with the record's severity |
+| Names no product, one the watch can't place, or one of the not-compared apps (§1 of the module spec) | A `kev:` item, with the record's severity |
 | Names only known products | No `kev:` item. The `unifi:` item covers the installed ones, and other models don't apply to this home. |
 | Names only known products, none matches an installed one, and the home has a console or device model the watch can't place | A `kev:` item, because that model may be the one affected |
 | Is rejected | No item, whatever else applies |

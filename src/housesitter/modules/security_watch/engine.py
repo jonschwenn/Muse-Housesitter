@@ -808,7 +808,8 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
                 if isinstance(entry, dict)
                 and isinstance(entry.get("name"), str)
             ]
-            if any(
+            # A record that names no product can't be ruled out either.
+            if not names or any(
                 cve_name_status(name) in ("unknown", "not_watched")
                 for name in names
             ):
