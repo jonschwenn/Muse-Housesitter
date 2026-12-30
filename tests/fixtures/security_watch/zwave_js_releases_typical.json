@@ -1,0 +1,11 @@
+[
+  {
+    "tag_name": "v15.0.0",
+    "name": "Z-Wave JS 15.0.0",
+    "body": "Fixes a vulnerability in example handling.",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2025-12-29T00:00:00Z",
+    "html_url": "https://github.com/zwave-js/zwave-js/releases/tag/v15.0.0"
+  }
+]

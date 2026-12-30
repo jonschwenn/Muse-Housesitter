@@ -1,0 +1,20 @@
+[
+  {
+    "tag_name": "v2026.2.0",
+    "name": "ESPHome 2026.2.0",
+    "body": "Security fix for an example flaw.",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2025-12-29T00:00:00Z",
+    "html_url": "https://github.com/esphome/esphome/releases/tag/v2026.2.0"
+  },
+  {
+    "tag_name": "2026.1.0",
+    "name": "ESPHome 2026.1.0",
+    "body": "Bug fixes only.",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2025-12-01T00:00:00Z",
+    "html_url": "https://github.com/esphome/esphome/releases/tag/2026.1.0"
+  }
+]

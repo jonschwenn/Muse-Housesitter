@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from housesitter import sdk
 from housesitter.modules.security_watch import engine, sources
+from housesitter.modules.security_watch.products import community_watch
 from housesitter.modules.security_watch.saved import (
     fmt,
     parse_stamp,
@@ -137,6 +138,8 @@ class SecurityWatch(sdk.Module):
                 "apple": sdk.Setting(type="boolean", default=True),
                 "nabu_casa": sdk.Setting(type="boolean", default=True),
                 "ring": sdk.Setting(type="boolean", default=True),
+                "esphome": sdk.Setting(type="boolean", default=False),
+                "zwave_js": sdk.Setting(type="boolean", default=False),
             },
         ),
     }
@@ -171,6 +174,42 @@ class SecurityWatch(sdk.Module):
             "GET",
             r"/stable\.json",
             host="version.home-assistant.io",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/esphome/esphome/security\-advisories",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/esphome/esphome/releases",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js/security\-advisories",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js/releases",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js\-ui/security\-advisories",
+            allow_query=True,
+            host="api.github.com",
+        ),
+        sdk.Allow(
+            "GET",
+            r"/repos/zwave\-js/zwave\-js\-ui/releases",
+            allow_query=True,
+            host="api.github.com",
         ),
     )
     commands = (
@@ -312,9 +351,11 @@ class SecurityWatch(sdk.Module):
         def time_left():
             return ctx.deadline
 
+        previous_memory = {} if first_run else doc["memory"]
+        watched = community_watch(installed, also_watch, previous_memory)
         try:
             collected = sources.collect(
-                initial_saved, enabled, get, time_left, now
+                initial_saved, enabled, get, time_left, now, watched
             )
         except sdk.CommandError:
             raise

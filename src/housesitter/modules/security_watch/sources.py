@@ -21,9 +21,12 @@ from .feeds import (
     parse_advisories,
     parse_blog,
     parse_cve,
+    parse_esphome_advisories,
+    parse_github_releases,
     parse_ha_stable,
     parse_kev,
     parse_nvd,
+    parse_zwave_advisories,
 )
 from .versions import parse_version
 
@@ -45,6 +48,16 @@ _MAX_CVE_BYTES = 64 * 1024
 _MAX_ALL_CVES_BYTES = 1024 * 1024
 # CVE ids waiting to be read; about 0.5 MB at most.
 _MAX_PENDING = 10_000
+_ADVISORY_KINDS = frozenset({
+    "esphome_advisories", "zwave_js_advisories", "zwave_js_ui_advisories",
+})
+_RELEASE_KINDS = frozenset({
+    "esphome_releases", "zwave_js_releases", "zwave_js_ui_releases",
+})
+_NEW_FACT_LISTS = (
+    "esphome_advisories", "zwave_js_advisories", "zwave_js_ui_advisories",
+    "esphome_releases", "zwave_js_releases", "zwave_js_ui_releases",
+)
 
 
 class Collected(NamedTuple):
@@ -186,6 +199,12 @@ def _normalise_facts(saved):
         "cves": {},
         "pending": {},
         "ha_stable": {},
+        "esphome_advisories": [],
+        "zwave_js_advisories": [],
+        "zwave_js_ui_advisories": [],
+        "esphome_releases": [],
+        "zwave_js_releases": [],
+        "zwave_js_ui_releases": [],
     }
     if not isinstance(saved, dict):
         return facts
@@ -231,6 +250,12 @@ def _normalise_facts(saved):
                 parse_version(value) is not None
             ):
                 facts["ha_stable"][key] = value
+    for key in _NEW_FACT_LISTS:
+        value = raw.get(key)
+        if isinstance(value, list):
+            facts[key] = [
+                copy.deepcopy(item) for item in value if isinstance(item, dict)
+            ]
     return facts
 
 
@@ -257,7 +282,8 @@ def _windows(start, end):
 
 
 class _Runner:
-    def __init__(self, saved, enabled, get, time_left, now):
+    def __init__(self, saved, enabled, get, time_left, now, watched=None):
+        self.watched = watched if isinstance(watched, dict) else {}
         self.get = get
         self.time_left = time_left
         self.now = now.astimezone(timezone.utc)
@@ -274,6 +300,9 @@ class _Runner:
             except TypeError:
                 self.enabled = set()
         self.states = {}
+
+    def is_watched(self, key):
+        return self.watched.get(key) is True
 
     def state(self, name):
         if name not in self.states:
@@ -361,6 +390,15 @@ class _Runner:
             elif kind == "ha_stable":
                 parsed = parse_ha_stable(data)
                 error_code = "upstream_unexpected"
+            elif kind == "esphome_advisories":
+                parsed = parse_esphome_advisories(data)
+                error_code = "upstream_unexpected"
+            elif kind in _ADVISORY_KINDS:
+                parsed = parse_zwave_advisories(data)
+                error_code = "upstream_unexpected"
+            elif kind in _RELEASE_KINDS:
+                parsed = parse_github_releases(data)
+                error_code = "upstream_unexpected"
             else:
                 parsed = parse_kev(data)
                 error_code = "upstream_unexpected"
@@ -369,6 +407,8 @@ class _Runner:
             return self.row(name, "failed", error_code, state)
         if kind == "blog":
             fresh_facts = self._merged_blog(parsed.records)
+        elif kind in _RELEASE_KINDS:
+            fresh_facts = self._merged_releases(kind, parsed.records)
         elif kind == "ha_stable":
             # A partly readable file updates the versions it has and
             # keeps the last known version for the rest.
@@ -386,6 +426,26 @@ class _Runner:
             fresh = _header(getattr(response, "headers", None), response_header)
             state["validator"] = fresh if _valid_validator(fresh) else None
         return self.row(name, "read", None, state)
+
+    def _merged_releases(self, kind, records):
+        # Matching releases are kept from first sight, even after
+        # they leave the feed (coverage section 4.5).
+        releases = list(self.facts.get(kind) or [])
+        positions = {}
+        for index, release in enumerate(releases):
+            tag = release.get("tag") if isinstance(release, dict) else None
+            if isinstance(tag, str) and tag not in positions:
+                positions[tag] = index
+        for record in records:
+            tag = record.get("tag") if isinstance(record, dict) else None
+            if not isinstance(tag, str):
+                continue
+            if tag in positions:
+                releases[positions[tag]] = copy.deepcopy(record)
+            else:
+                positions[tag] = len(releases)
+                releases.append(copy.deepcopy(record))
+        return releases
 
     def _merged_blog(self, records):
         blog = list(self.facts["blog"])
@@ -581,6 +641,10 @@ class _Runner:
             return now - published <= _MAX_AGE
 
         self.facts["blog"] = [post for post in self.facts["blog"] if keep(post)]
+        for key in _NEW_FACT_LISTS:
+            self.facts[key] = [
+                record for record in self.facts.get(key) or [] if keep(record)
+            ]
         kev = self.facts["kev"]
         if kev is None:
             return
@@ -651,6 +715,70 @@ class _Runner:
                     "If-None-Match",
                 )
             )
+        if self.is_watched("esphome"):
+            rows.append(
+                self.feed(
+                    "esphome_advisories",
+                    "api.github.com",
+                    "/repos/esphome/esphome/security-advisories?per_page=100",
+                    "esphome_advisories",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
+            rows.append(
+                self.feed(
+                    "esphome_releases",
+                    "api.github.com",
+                    "/repos/esphome/esphome/releases?per_page=30",
+                    "esphome_releases",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
+        if self.is_watched("zwave_js"):
+            rows.append(
+                self.feed(
+                    "zwave_js_advisories",
+                    "api.github.com",
+                    "/repos/zwave-js/zwave-js/security-advisories"
+                    "?per_page=100",
+                    "zwave_js_advisories",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
+            rows.append(
+                self.feed(
+                    "zwave_js_releases",
+                    "api.github.com",
+                    "/repos/zwave-js/zwave-js/releases?per_page=30",
+                    "zwave_js_releases",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
+            rows.append(
+                self.feed(
+                    "zwave_js_ui_advisories",
+                    "api.github.com",
+                    "/repos/zwave-js/zwave-js-ui/security-advisories"
+                    "?per_page=100",
+                    "zwave_js_ui_advisories",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
+            rows.append(
+                self.feed(
+                    "zwave_js_ui_releases",
+                    "api.github.com",
+                    "/repos/zwave-js/zwave-js-ui/releases?per_page=30",
+                    "zwave_js_ui_releases",
+                    "etag",
+                    "If-None-Match",
+                )
+            )
         self.prune()
         saved = {"facts": self.facts, "sources": self.sources}
         failing = [
@@ -659,6 +787,6 @@ class _Runner:
         return Collected(saved=saved, rows=rows, failing=failing)
 
 
-def collect(saved, enabled, get, time_left, now):
+def collect(saved, enabled, get, time_left, now, watched=None):
     """Collect due feeds into a new saved value with source rows."""
-    return _Runner(saved, enabled, get, time_left, now).run()
+    return _Runner(saved, enabled, get, time_left, now, watched).run()

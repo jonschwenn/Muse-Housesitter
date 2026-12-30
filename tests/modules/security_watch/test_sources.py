@@ -229,7 +229,10 @@ def test_first_run_requests_in_order_and_facts_stored():
     assert blog_row["last_success_at"] == fmt(NOW)
     facts = result.saved["facts"]
     assert set(facts) == {
-        "blog", "advisories", "kev", "cves", "pending", "ha_stable"}
+        "blog", "advisories", "kev", "cves", "pending", "ha_stable",
+        "esphome_advisories", "zwave_js_advisories",
+        "zwave_js_ui_advisories", "esphome_releases", "zwave_js_releases",
+        "zwave_js_ui_releases"}
     assert [post["id"] for post in facts["blog"]] == ["ha_blog:post-1"]
     assert [adv["id"] for adv in facts["advisories"]] == ["GHSA-ab12-cd34-ef56"]
     assert facts["kev"]["all"] == ["CVE-2026-9001", "CVE-2026-9002"]

@@ -211,6 +211,7 @@ def test_installed_products_home_assistant_and_network():
             Installed("ha_supervisor", None, "2026.2.0"),
             Installed("ha_os", None, None),
             Installed("unifi_network", None, "10.1.89"),
+            Installed("esphome", None, "2.0.0"),
         ),
         (),
         None,

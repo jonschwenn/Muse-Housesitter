@@ -13,7 +13,12 @@ import copy
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 
-from .products import cve_matches, cve_name_status, installed_products
+from .products import (
+    community_watch,
+    cve_matches,
+    cve_name_status,
+    installed_products,
+)
 from .versions import compare_below, compare_cve, compare_ranges, parse_version
 
 _SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
@@ -90,9 +95,10 @@ def _is_stale(collected_at, now, stale_after_hours):
 
 
 def _memory_parts(memory):
-    """Deep-copied (items, problems) dicts from a memory value."""
+    """Deep-copied (items, problems, community_watch) from a memory value."""
     items = {}
     problems = {}
+    watch = {"esphome": False, "zwave_js": False}
     if isinstance(memory, dict):
         raw_items = memory.get("items")
         if isinstance(raw_items, dict):
@@ -100,7 +106,12 @@ def _memory_parts(memory):
         raw_problems = memory.get("problems")
         if isinstance(raw_problems, dict):
             problems = copy.deepcopy(raw_problems)
-    return items, problems
+        raw_watch = memory.get("community_watch")
+        if isinstance(raw_watch, dict):
+            for key in watch:
+                if raw_watch.get(key) is True:
+                    watch[key] = True
+    return items, problems, watch
 
 
 def _version_key(version):
@@ -329,6 +340,25 @@ _KEV_PRODUCTS = frozenset({
     "apple", "ha_other", "nabu_casa", "ring", "unifi_other",
 })
 _MAX_KEV_NEW = 50
+_CAPPED_KINDS = frozenset({
+    "kev", "esphome_reading", "zwave_reading", "release_reading",
+})
+_NEW_ITEM_PREFIXES = (
+    "esphome_advisory:", "zwave_js_advisory:", "zwave_js_ui_advisory:",
+    "esphome_release:", "zwave_js_release:", "zwave_js_ui_release:",
+)
+_RELEASE_PROJECTS = (
+    # facts key, id project, product, display name, repo
+    ("esphome_releases", "esphome", "esphome", "ESPHome", "esphome/esphome"),
+    (
+        "zwave_js_releases", "zwave_js", "zwave_js", "Z-Wave JS",
+        "zwave-js/zwave-js",
+    ),
+    (
+        "zwave_js_ui_releases", "zwave_js_ui", "zwave_js", "Z-Wave JS UI",
+        "zwave-js/zwave-js-ui",
+    ),
+)
 _HA_RELEASE_PRODUCTS = ("ha_core", "ha_supervisor", "ha_os")
 _HA_RELEASE_NAMES = {
     "ha_core": "Home Assistant Core",
@@ -362,7 +392,7 @@ def _count_value(value):
 
 def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
     """Evaluate once: items, problems, wake list, installed and memory."""
-    old_items, old_problems = _memory_parts(memory)
+    old_items, old_problems, _previous_watch = _memory_parts(memory)
     records = []
     try:
         given = list(installed) if installed is not None else []
@@ -845,6 +875,287 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
             continue
         new_items[old_id] = prev
 
+    # ESPHome and Z-Wave JS (coverage sections 3, 4.3 to 4.5).
+    # ESPHome rows are compared like Home Assistant advisories when
+    # a row exists; otherwise its advisories are items to read.
+    # Z-Wave JS is never compared. Items to read are only created
+    # when recent, stay past day 30 until acknowledged or closed,
+    # and are not listed at all after an ack (400 days remembered).
+    watch = community_watch(records, also_watch, memory)
+    esphome_watched = watch.get("esphome") is True
+    zwave_watched = watch.get("zwave_js") is True
+    esp_rows = rows_by_product.get("esphome") or []
+
+    def _prev_for(item_id):
+        prev = old_items.get(item_id)
+        if not isinstance(prev, dict):
+            return None, False
+        if prev.get("acked_at") is not None:
+            ack_dt = _parse(prev.get("acked_at"))
+            if ack_dt is not None:
+                try:
+                    ack_age = ha_now_utc - ack_dt
+                except Exception:
+                    ack_age = timedelta(0)
+                if ack_age > timedelta(days=400):
+                    old_items[item_id] = None
+                    return None, False
+            return prev, True
+        return prev, False
+
+    def _is_recent(published_dt):
+        if published_dt is None:
+            return False
+        try:
+            return (ha_now_utc.date() - published_dt.date()).days <= 30
+        except Exception:
+            return False
+
+    def _facts_too_old(published_dt):
+        if published_dt is None:
+            return False
+        try:
+            return (ha_now_utc - published_dt) > timedelta(days=400)
+        except Exception:
+            return False
+
+    def _reading_known(cve_id):
+        if cve_id is None:
+            return None, []
+        if kev_all is None:
+            return None, [cve_id]
+        return cve_id in kev_all, [cve_id]
+
+    if esphome_watched:
+        for advisory in facts.get("esphome_advisories") or []:
+            if not isinstance(advisory, dict):
+                continue
+            ghsa_id = advisory.get("id")
+            if not isinstance(ghsa_id, str):
+                continue
+            item_id = f"esphome_advisory:{ghsa_id}"
+            published_dt = _parse(advisory.get("published_at"))
+            if esp_rows and ha_usable:
+                ranges = advisory.get("ranges") or []
+                results = []
+                for row, row_stale in esp_rows:
+                    effective = None if row_stale else row.version
+                    relation, fixed = compare_ranges(effective, ranges)
+                    results.append((relation, fixed, row, row_stale))
+                relation, fixed, row, row_stale = _pick_row(results)
+                version_usable = bool(
+                    not row_stale and row.version is not None
+                )
+                if relation == "not_affected":
+                    new_items[item_id] = _closed_entry(
+                        old_items.get(item_id),
+                        {
+                            "severity": advisory.get("severity"),
+                            "known_exploited": _reading_known(
+                                advisory.get("cve"))[0],
+                            "installed_version": row.version,
+                            "version_usable": version_usable,
+                        },
+                    )
+                    continue
+                prev_raw = old_items.get(item_id)
+                if (
+                    isinstance(prev_raw, dict)
+                    and prev_raw.get("acked_at") is not None
+                    and prev_raw.get("last_needs_reading")
+                    and relation != "affected"
+                ):
+                    # Acknowledged while it was an item to read: not
+                    # listed again unless a row proves it affected.
+                    _prev, _acked = _prev_for(item_id)
+                    if _prev is not None:
+                        new_items[item_id] = _prev
+                    continue
+                known_exploited, cve_list = _reading_known(
+                    advisory.get("cve"))
+                candidates.append(
+                    {
+                        "kind": "compared",
+                        "module": "home_assistant",
+                        "id": item_id,
+                        "product": "esphome",
+                        "title": advisory.get("title"),
+                        "url": advisory.get("url"),
+                        "published_at": advisory.get("published_at"),
+                        "installed_version": row.version,
+                        "fixed_version": fixed,
+                        "fixed_source": "vendor" if fixed else None,
+                        "relation": relation,
+                        "needs_reading": False,
+                        "severity": advisory.get("severity"),
+                        "known_exploited": known_exploited,
+                        "cves": cve_list,
+                        "cve_count": len(cve_list),
+                        "version_usable": version_usable,
+                    }
+                )
+                continue
+            prev, acked_recent = _prev_for(item_id)
+            if acked_recent:
+                new_items[item_id] = prev
+                continue
+            if prev is not None and prev.get("closed"):
+                new_items[item_id] = prev
+                continue
+            if prev is not None and not prev.get("last_needs_reading"):
+                # Compared before and the row has gone: quiet, and
+                # remembered as it was.
+                new_items[item_id] = prev
+                continue
+            if published_dt is None or _facts_too_old(published_dt):
+                continue
+            if prev is None and not _is_recent(published_dt):
+                continue
+            known_exploited, cve_list = _reading_known(advisory.get("cve"))
+            candidates.append(
+                {
+                    "kind": "esphome_reading",
+                    "module": "home_assistant",
+                    "id": item_id,
+                    "product": "esphome",
+                    "title": advisory.get("title"),
+                    "url": advisory.get("url"),
+                    "published_at": advisory.get("published_at"),
+                    "installed_version": None,
+                    "fixed_version": None,
+                    "fixed_source": None,
+                    "relation": "unknown",
+                    "needs_reading": True,
+                    "severity": advisory.get("severity"),
+                    "known_exploited": known_exploited,
+                    "cves": cve_list,
+                    "cve_count": len(cve_list),
+                    "version_usable": False,
+                }
+            )
+
+    if zwave_watched:
+        for facts_key, prefix in (
+            ("zwave_js_advisories", "zwave_js_advisory"),
+            ("zwave_js_ui_advisories", "zwave_js_ui_advisory"),
+        ):
+            for advisory in facts.get(facts_key) or []:
+                if not isinstance(advisory, dict):
+                    continue
+                ghsa_id = advisory.get("id")
+                if not isinstance(ghsa_id, str):
+                    continue
+                item_id = f"{prefix}:{ghsa_id}"
+                published_dt = _parse(advisory.get("published_at"))
+                prev, acked_recent = _prev_for(item_id)
+                if acked_recent:
+                    new_items[item_id] = prev
+                    continue
+                if prev is not None and prev.get("closed"):
+                    new_items[item_id] = prev
+                    continue
+                if published_dt is None or _facts_too_old(published_dt):
+                    continue
+                if prev is None and not _is_recent(published_dt):
+                    continue
+                known_exploited, cve_list = _reading_known(
+                    advisory.get("cve"))
+                candidates.append(
+                    {
+                        "kind": "zwave_reading",
+                        "module": "home_assistant",
+                        "id": item_id,
+                        "product": "zwave_js",
+                        "title": advisory.get("title"),
+                        "url": advisory.get("url"),
+                        "published_at": advisory.get("published_at"),
+                        "installed_version": None,
+                        "fixed_version": None,
+                        "fixed_source": None,
+                        "relation": "unknown",
+                        "needs_reading": True,
+                        "severity": advisory.get("severity"),
+                        "known_exploited": known_exploited,
+                        "cves": cve_list,
+                        "cve_count": len(cve_list),
+                        "version_usable": False,
+                    }
+                )
+
+    for facts_key, project, product, display, repo in _RELEASE_PROJECTS:
+        if project == "esphome" and not esphome_watched:
+            continue
+        if project != "esphome" and not zwave_watched:
+            continue
+        for release in facts.get(facts_key) or []:
+            if not isinstance(release, dict):
+                continue
+            tag = release.get("tag")
+            version_text = release.get("version")
+            release_tuple = parse_version(version_text)
+            if not isinstance(tag, str) or release_tuple is None:
+                continue
+            item_id = f"{project}_release:{tag}"
+            published_dt = _parse(release.get("published_at"))
+            prev, acked_recent = _prev_for(item_id)
+            installed_version = None
+            suppressed = False
+            if project == "esphome" and esp_rows:
+                plain_rows = [
+                    (parse_version(row.version), row.version)
+                    for row, _stale in esp_rows
+                    if parse_version(row.version) is not None
+                ]
+                if plain_rows:
+                    lowest_tuple, lowest_text = plain_rows[0]
+                    for cand_tuple, cand_text in plain_rows[1:]:
+                        if cand_tuple < lowest_tuple:
+                            lowest_tuple, lowest_text = cand_tuple, cand_text
+                    installed_version = lowest_text
+                suppressed = all(
+                    parse_version(row.version) is not None
+                    and not row_stale
+                    and parse_version(row.version) >= release_tuple
+                    for row, row_stale in esp_rows
+                )
+            if suppressed:
+                if acked_recent:
+                    new_items[item_id] = prev
+                continue
+            if acked_recent:
+                new_items[item_id] = prev
+                continue
+            if prev is not None and prev.get("closed"):
+                new_items[item_id] = prev
+                continue
+            if published_dt is None or _facts_too_old(published_dt):
+                continue
+            if prev is None and not _is_recent(published_dt):
+                continue
+            candidates.append(
+                {
+                    "kind": "release_reading",
+                    "module": "home_assistant",
+                    "id": item_id,
+                    "product": product,
+                    "title": f"{display} {version_text}",
+                    "url": (
+                        f"https://github.com/{repo}/releases/tag/{tag}"
+                    ),
+                    "published_at": release.get("published_at"),
+                    "installed_version": installed_version,
+                    "fixed_version": None,
+                    "fixed_source": None,
+                    "relation": "unknown",
+                    "needs_reading": True,
+                    "severity": None,
+                    "known_exploited": None,
+                    "cves": [],
+                    "cve_count": 0,
+                    "version_usable": False,
+                }
+            )
+
     # Exploited flaws: kev:<CVE id> items (coverage sections 4.1
     # and 5.2). An item exists once it has appeared while recent,
     # even if only listed, and then stays past day 30 until it
@@ -1021,21 +1332,25 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
         )
 
     items = []
+    kind_by_id = {}
     for candidate in candidates:
         item, entry = _place_candidate(
             candidate, old_items.get(candidate["id"]), now, hold
         )
         items.append(item)
+        kind_by_id[candidate["id"]] = candidate.get("kind")
         new_items[candidate["id"]] = entry
 
-    # Coverage section 5.1: at most 50 new kev: items start waking
-    # Muse in one check, oldest first. The rest are listed, with
-    # no wake time recorded, and wake on a later check. Reminders
-    # and other kinds of item do not count towards the limit.
+    # Coverage section 5.1: at most 50 new kev: items and new items
+    # to read start waking Muse in one check, oldest first. The
+    # rest are listed, with no wake time recorded, and wake on a
+    # later check. Reminders, ha_release: items, blog posts, and
+    # compared ESPHome advisories do not count towards the limit.
     kev_new = [
         (item, new_items[item["id"]])
         for item in items
-        if item["id"].startswith("kev:") and item["status"] == "new"
+        if kind_by_id.get(item["id"]) in _CAPPED_KINDS
+        and item["status"] == "new"
     ]
     kev_new.sort(
         key=lambda pair: (pair[0]["published_at"] or "", pair[0]["id"])
@@ -1060,6 +1375,20 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
                 or product not in rows_by_product
             ):
                 new_items[item_id] = entry
+        elif isinstance(item_id, str) and item_id.startswith(
+            _NEW_ITEM_PREFIXES
+        ):
+            if isinstance(entry, dict) and entry.get("acked_at") is not None:
+                ack_dt = _parse(entry.get("acked_at"))
+                if ack_dt is None:
+                    new_items[item_id] = entry
+                else:
+                    try:
+                        ack_age = ha_now_utc - ack_dt
+                    except Exception:
+                        ack_age = timedelta(0)
+                    if ack_age <= timedelta(days=400):
+                        new_items[item_id] = entry
         elif isinstance(item_id, str) and item_id.startswith("unifi:"):
             parts = item_id.split(":", 2)
             bulletin = parts[1] if len(parts) == 3 else None
@@ -1143,7 +1472,11 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
                 seen_unmatched.add(name)
                 unmatched.append(name)
 
-    not_watched = {"esphome", "ha_phone_apps", "zwave_js"}
+    not_watched = {"ha_phone_apps"}
+    if not esphome_watched:
+        not_watched.add("esphome")
+    if not zwave_watched:
+        not_watched.add("zwave_js")
     exploited_only = set()
     for also_key in ("apple", "nabu_casa", "ring"):
         if _also_on(also_watch, also_key):
@@ -1177,7 +1510,14 @@ def evaluate(facts, memory, installed, stale_after_hours, now, also_watch=None):
     ]
     wake.extend(new_problem_ids)
 
-    new_memory = {"items": new_items, "problems": problems_memory}
+    new_memory = {
+        "items": new_items,
+        "problems": problems_memory,
+        "community_watch": {
+            "esphome": esphome_watched,
+            "zwave_js": zwave_watched,
+        },
+    }
     return Evaluation(
         wake=wake,
         items=items,
@@ -1206,7 +1546,7 @@ def acknowledge(memory, item_id, outcome, fixed_version, now):
         if parse_version(fixed_version) is None:
             raise ValueError("fixed_version must be a plain version")
 
-    items, problems = _memory_parts(memory)
+    items, problems, watch = _memory_parts(memory)
     entry = items.get(item_id)
     if not isinstance(entry, dict):
         return None
@@ -1253,7 +1593,11 @@ def acknowledge(memory, item_id, outcome, fixed_version, now):
         if fixed_version is not None:
             entry["blog_fixed"] = fixed_version
 
-    new_memory = {"items": items, "problems": problems}
+    new_memory = {
+        "items": items,
+        "problems": problems,
+        "community_watch": watch,
+    }
     record = {
         "id": item_id,
         "outcome": outcome,

@@ -1,0 +1,18 @@
+[
+  {
+    "ghsa_id": "GHSA-3333-bbbb-4444",
+    "summary": "Example Z-Wave JS flaw allows a bad thing",
+    "html_url": "https://github.com/advisories/GHSA-3333-bbbb-4444",
+    "published_at": "2025-12-30T00:00:00Z",
+    "severity": "medium",
+    "cve_id": "CVE-2026-4102",
+    "withdrawn_at": null,
+    "vulnerabilities": [
+      {
+        "package": {"ecosystem": "npm", "name": "zwave-js"},
+        "vulnerable_version_range": "< 15.0.0",
+        "patched_versions": "15.0.0"
+      }
+    ]
+  }
+]

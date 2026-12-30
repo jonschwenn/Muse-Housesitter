@@ -511,6 +511,9 @@ def test_state_stays_version_1_with_one_new_key(tmp_path):
     assert doc["version"] == 1
     assert set(doc["saved"]["facts"]) == {
         "blog", "advisories", "kev", "cves", "pending", "ha_stable",
+        "esphome_advisories", "zwave_js_advisories",
+        "zwave_js_ui_advisories", "esphome_releases", "zwave_js_releases",
+        "zwave_js_ui_releases",
     }
     assert doc["saved"]["facts"]["ha_stable"] == {
         "ha_core": "2026.2.0",

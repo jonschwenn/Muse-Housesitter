@@ -429,10 +429,17 @@ def test_identity_config_and_allow_list():
     assert set(SecurityWatch.config) == {"stale_after_hours", "also_watch"}
     also = SecurityWatch.config["also_watch"]
     assert also.type == "object"
-    assert set(also.properties) == {"apple", "nabu_casa", "ring"}
+    assert set(also.properties) == {
+        "apple", "nabu_casa", "ring", "esphome", "zwave_js"}
     assert all(
-        sub.type == "boolean" and sub.default is True
-        for sub in also.properties.values()
+        also.properties[key].type == "boolean"
+        and also.properties[key].default is True
+        for key in ("apple", "nabu_casa", "ring")
+    )
+    assert all(
+        also.properties[key].type == "boolean"
+        and also.properties[key].default is False
+        for key in ("esphome", "zwave_js")
     )
     stale = SecurityWatch.config["stale_after_hours"]
     assert (stale.type, stale.default, stale.minimum, stale.maximum,
@@ -452,6 +459,18 @@ def test_identity_config_and_allow_list():
         ("GET", r"/api/cve/CVE-[0-9]{4}-[0-9]{4,}", False,
          "cveawg.mitre.org"),
         ("GET", r"/stable\.json", False, "version.home-assistant.io"),
+        ("GET", r"/repos/esphome/esphome/security\-advisories",
+         True, "api.github.com"),
+        ("GET", r"/repos/esphome/esphome/releases",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js/security\-advisories",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js/releases",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js\-ui/security\-advisories",
+         True, "api.github.com"),
+        ("GET", r"/repos/zwave\-js/zwave\-js\-ui/releases",
+         True, "api.github.com"),
     ]
 
 
@@ -700,8 +719,12 @@ def test_check_typical_exact_output_state_and_requests(tmp_path):
     assert doc["last_check_at"] == fmt(T0)
     assert set(doc["saved"]) == {"facts", "sources"}
     assert set(doc["saved"]["facts"]) == {
-        "blog", "advisories", "kev", "cves", "pending", "ha_stable"}
-    assert set(doc["memory"]) == {"items", "problems"}
+        "blog", "advisories", "kev", "cves", "pending", "ha_stable",
+        "esphome_advisories", "zwave_js_advisories",
+        "zwave_js_ui_advisories", "esphome_releases", "zwave_js_releases",
+        "zwave_js_ui_releases"}
+    assert set(doc["memory"]) == {
+        "items", "problems", "community_watch"}
     assert HA_ADVISORY_ID in doc["memory"]["items"]
 
 
@@ -1556,10 +1579,14 @@ def test_allow_list_matches_exact_paths_only():
 
 
 def test_allow_list_query_only_where_declared():
-    by_host = {e.host: e for e in SecurityWatch.http_allow}
-    assert http_core.Allow.matches(
-        by_host["api.github.com"], "GET",
-        "/repos/home-assistant/core/security-advisories")
+    github = [
+        e for e in SecurityWatch.http_allow if e.host == "api.github.com"
+    ]
+    assert any(
+        http_core.Allow.matches(
+            e, "GET", "/repos/home-assistant/core/security-advisories")
+        for e in github
+    )
     client = http_core.Client(
         "https", "www.home-assistant.io", 443,
         allow=SecurityWatch.http_allow)
